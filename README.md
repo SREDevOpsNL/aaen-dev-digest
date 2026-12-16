@@ -103,9 +103,12 @@ Starter baseline:
 
 Added in this fork:
 
-- **L01** — provider-reported USD cost per run (shown in the PR list, run
-  history and PR detail), run-scoped severity filters, and per-agent findings
-  previews in the PR list.
+- **L01** — provider-reported USD cost per run (shown in run history and on
+  each run in PR detail), run-scoped severity filters, and per-agent findings
+  previews in the PR list. The PR list's Cost column is a **total**: the sum
+  of the provider-reported cost of every successful review run of that PR,
+  shown as unknown (`—`) if any of those runs has no reported cost — see
+  [PR-list summary](server/docs/pr-list-summary.md#3-score-cost-and-findings).
 - **L02** — reusable review **Skills** (create, version, import, attach to
   agents) and the **Conventions Extractor**, which turns accepted house rules
   into a Skill.
@@ -165,9 +168,10 @@ Flags: `--no-seed` · `--no-client` · `--db-only` · `--help`.
 
 > Add your keys in `server/.env` (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`,
 > `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`) or via the Settings UI at runtime. The
-> seeded agents need `OPENROUTER_API_KEY` to run a review; PR intent and the
-> Conventions Extractor also need a model chosen under **Settings → Feature
-> Models**.
+> seeded agents need `OPENROUTER_API_KEY` to run a review. PR intent and the
+> Conventions Extractor default to OpenAI models (`gpt-4.1` and `gpt-5.4`),
+> so with `OPENAI_API_KEY` set they work as-is; with only an OpenRouter key,
+> choose an OpenRouter model for each under **Settings → Feature Models**.
 
 ## Manual steps (what the script does)
 
@@ -210,10 +214,20 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers
 Postgres); everything else is hermetic. The browser e2e flows live in
-[`e2e/`](e2e/README.md) and run deterministically (no LLM). Run them locally
-with `cd e2e && npm run e2e:hermetic`: it starts an isolated, freshly seeded
-stack on alternate ports with a throwaway Postgres, so it never touches your
-dev database and can run next to a dev stack.
+[`e2e/`](e2e/README.md) and run deterministically (no LLM). To run them
+locally, install the prerequisites once — the runner installs `server/`,
+`client/` and `reviewer-core/` dependencies but not `e2e/`'s, and the flows
+drive the `agent-browser` CLI:
+
+```sh
+npm i -g agent-browser && agent-browser install   # CLI + Chrome for Testing
+cd e2e && npm install
+```
+
+Then run `npm run e2e:hermetic` in `e2e/` (or `./scripts/e2e.sh` from the
+root). It starts an isolated, freshly seeded stack on alternate ports with a
+throwaway Postgres, so it never touches your dev database and can run next to
+a dev stack. Details: [e2e/README.md](e2e/README.md#run-locally).
 
 ## Troubleshooting
 
