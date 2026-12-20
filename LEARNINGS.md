@@ -281,6 +281,29 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   both project subagents reported `tools: ["Read","Grep","Glob"]`, models
   `claude-sonnet-5` / `claude-opus-5`, and answered that they had no write tool.
 
+- **2026-12-20** — Correction to the 2026-10-13 subagent-verification entry:
+  in Claude Code 2.1.318, `system/init` `tools` is not always the frontmatter
+  allowlist. An agent whose allowlist includes Bash starts without Grep and
+  Glob: `implementer` and `test-writer` list `Read, Edit, Write, Bash, Grep,
+  Glob` but report `["Read","Edit","Write","Bash"]`, and the main session has
+  no Grep or Glob either. Agents without Bash keep both. `claude agents` still
+  manages background sessions only. Write the allowlist as the role needs it,
+  but describe effective tools from `system/init`, not from the frontmatter.
+  Evidence: `claude -p --agent <name> --output-format stream-json --verbose`
+  for all eight `.claude/agents/` definitions; `.claude/agents/README.md`
+  (`Catalog`, `Enforcement`).
+
+- **2026-12-20** — A headless `claude -p` session emits a complete
+  `system/init` event (discovered agents, effective tools, resolved model)
+  even when its login has expired. The model call then fails, and the
+  `result` event has `is_error: true`, `total_cost_usd: 0`, and the text
+  `Failed to authenticate: this login reached its time limit…`. That makes
+  `init` a free structural probe. It also means a captured `init` line is no
+  proof that the agent ran: check `result.is_error` before quoting any
+  behavioural answer, and run `claude auth status` (`loggedIn`) before a
+  probe batch. Evidence: eleven probe sessions on 2026-12-20, every `result`
+  identical; `claude auth status` → `"loggedIn": false`.
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

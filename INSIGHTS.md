@@ -200,3 +200,23 @@ says which file a finding goes in.
 
   Evidence: `~/.devdigest/hw2-experiments/integration-20261024b/`
   (`sim/acceptance-matrix.md`, `r1/R1-verification.md`, `x3/steps.log`).
+
+- **2026-12-20 — L03 development harness, PR A (#78).** Six subagents joined
+  the planner and security reviewer. Two things changed what the enforcement
+  table could honestly claim:
+  - **"No commits" is technical for six agents, not zero.** Only the
+    implementer and test-writer have Bash, so for the other six the missing
+    tool enforces it; for those two it is prompt-level. The same split holds
+    for network access. Skills are preloaded through the documented `skills:`
+    field, and no allowlist includes the `Skill` tool, so no agent can load
+    an unlisted skill.
+  - **The probes showed what the frontmatter hides.** Bash agents lose Grep
+    and Glob, and an expired CLI login still yields a full `init` event.
+    Details: [`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes)
+    (2026-12-20, both entries). Probing under `bypassPermissions` was refused
+    by the session's auto-mode classifier. The re-run used the default mode,
+    where a present tool should show as a `tool_use` plus a permission denial
+    and an absent one not at all; with the login expired, that behavioural
+    half is still unobserved.
+
+  Evidence: `.claude/agents/README.md` (`Enforcement`, `Verification`).

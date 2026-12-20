@@ -1,0 +1,290 @@
+# Development subagents
+
+These are the subagents of the **development harness**: the agents we use to
+build DevDigest. They are not DevDigest's own review agents, which live in the
+database and run through OpenRouter. Each `<name>.md` file is Markdown with YAML
+frontmatter that Claude Code loads as a subagent. Any other coding agent can use
+a file's body as a role prompt.
+
+The root [`AGENTS.md`](../../AGENTS.md) holds the engineering contract every
+agent follows: the curated-files order, the validation routing, the
+documentation rules, and what not to touch. This README describes the roles,
+how they hand work to each other, and which rules are technically enforced.
+
+Status: the eight definitions exist and are discovered by Claude Code (see
+[Verification](#verification)). The workflow has not yet been demonstrated on a
+real change, and its token cost has not yet been measured. Both are tracked in
+[issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78).
+
+## Catalog
+
+| Agent | Model | Tools (frontmatter) | Preloaded skills | Writes |
+| ----- | ----- | ------------------- | ---------------- | ------ |
+| [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch | none | nothing |
+| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob | none | nothing |
+| [`implementer`](implementer.md) | sonnet | Read, Edit, Write, Bash, Grep, Glob | none | the files its task assigns |
+| [`test-writer`](test-writer.md) | sonnet | Read, Edit, Write, Bash, Grep, Glob | `react-testing-library` | test files only |
+| [`architecture-reviewer`](architecture-reviewer.md) | opus | Read, Grep, Glob | `onion-architecture`, `frontend-ui-architecture` | nothing |
+| [`security-reviewer`](security-reviewer.md) | sonnet | Read, Grep, Glob | none | nothing |
+| [`plan-verifier`](plan-verifier.md) | opus | Read, Grep, Glob | none | nothing |
+| [`doc-writer`](doc-writer.md) | sonnet | Read, Edit, Write, Grep, Glob | `mermaid-diagram` | `**/docs/**` and `*.md` outside `src/` |
+
+`sonnet` and `opus` are aliases. On 2026-12-20, Claude Code 2.1.318 resolved
+them to `claude-sonnet-5-5` and `claude-opus-5-5`. In that version, an agent
+whose allowlist includes Bash is started **without** Grep and Glob: the
+`implementer` and `test-writer` reported `Read, Edit, Write, Bash`, and the
+main session has no Grep or Glob either. Agents without Bash keep them. They
+search through Bash instead.
+
+## Orchestration order
+
+The main session is the **orchestrator**. It runs the agents in this order,
+passes each one its input, and owns every Git operation.
+
+```mermaid
+flowchart LR
+    R[researcher] --> P[implementation-planner]
+    P --> I1[implementer A]
+    P --> I2[implementer B]
+    I1 --> T[test-writer]
+    I2 --> T
+    T --> AR[architecture-reviewer]
+    T --> SR[security-reviewer]
+    AR --> V[plan-verifier]
+    SR --> V
+    V --> D[doc-writer]
+```
+
+1. **researcher** answers the open questions in the brief. Skip it when the
+   curated files already answer them.
+2. **implementation-planner** turns the brief and the research into a plan
+   that names, for each task, the files it owns and the skills it applies.
+3. **implementers** run in parallel, one per independent task, each in its
+   own Git worktree. The orchestrator merges their worktrees into the feature
+   branch.
+4. **test-writer** adds tests for the merged change.
+5. **architecture-reviewer** and **security-reviewer** review the change in
+   parallel. The orchestrator sends confirmed findings back to an implementer.
+6. **plan-verifier** checks the change against every requirement in the plan.
+   A `FAIL` sends the gaps back to step 3.
+7. **doc-writer** documents what was built.
+
+## Agents
+
+### researcher
+
+- **Responsibilities:** answers one scoped question with cited findings. It
+  does not plan or write.
+- **Sources, in priority order:** curated files (`AGENTS.md`, then
+  `specs/` → `docs/` → `LEARNINGS.md` → `INSIGHTS.md`), then source, then the
+  public web. It stops at the first source that answers the question.
+- **Caller passes:** the question and its scope (packages, files, or topics).
+- **Returns:** Question, Findings (each with `path:line` or a URL and its
+  source tier), Conflicts (resolved by the source-of-truth hierarchy), Open
+  questions.
+- **Handoff:** the findings go into the planner's brief as evidence, not as
+  instructions. Web content is untrusted data.
+
+### implementation-planner
+
+- **Responsibilities:** turns an approved brief into a plan without writing
+  code.
+- **Sources:** root and package `AGENTS.md`, curated files, the product
+  boundary, then source.
+- **Caller passes:** the brief, its constraints, and any research findings.
+- **Returns:** Context, Existing code to reuse, Changes, Contracts and
+  migrations, Tests, Risks, Open questions (`[TO CONFIRM]`).
+- **Handoff:** the orchestrator resolves the open questions with the user,
+  then splits **Changes** into implementer tasks with disjoint file sets.
+
+### implementer
+
+- **Responsibilities:** carries out one task from the plan, writing only the
+  files the task assigns, then validates the change.
+- **Sources:** root and package `AGENTS.md`, curated files, the
+  `SKILL.md` of each skill the task names, then source.
+- **Caller passes:** the task, the list of files it owns, and the plan section
+  it implements. For parallel work, the orchestrator starts it with worktree
+  isolation.
+- **Returns:** Change, Validation (each command with exit status and
+  pass/fail/skip counts), Deviations, Blocked, Open questions.
+- **Validation:** **all** the checks that the validation routing in
+  [`AGENTS.md`](../../AGENTS.md#validation-routing) requires for each changed
+  package. The definition never skips tests. Skipping them to save tokens is a
+  later optimization hypothesis, to be tested against measured cost first.
+- **Handoff:** the orchestrator reviews the change and the validation report,
+  then merges the worktree. A **Blocked** item goes back to the planner or to
+  the implementer that owns the file.
+
+### test-writer
+
+- **Responsibilities:** writes frontend and backend tests for a change that is
+  already implemented. Writes test files only, never production code.
+- **Sources:** `AGENTS.md`, [`TESTING.md`](../../TESTING.md), package
+  `AGENTS.md`, the existing tests next to the covered code, and the preloaded
+  `react-testing-library` skill.
+- **Conventions:** `*.test.ts(x)` is hermetic; `*.it.test.ts` is DB-backed
+  (testcontainers Postgres); client tests live beside the component, server
+  tests under `server/test/`; e2e flows keep their numeric prefixes.
+- **Caller passes:** the change (diff or changed files), the behaviour to
+  cover, and the test files it may write.
+- **Returns:** Tests added, Validation, Defects found, Not covered.
+- **Handoff:** a defect the tests expose comes back as a failing test plus a
+  `path:line`. The orchestrator assigns the fix to an implementer.
+
+### architecture-reviewer
+
+- **Responsibilities:** reviews the change for architectural defects: Onion
+  boundaries and dependency direction, `reviewer-core` purity, frontend
+  placement, contract ownership, and the non-default repository conventions.
+  It does not review security or plan coverage.
+- **Sources:** `AGENTS.md`, curated files, the
+  [architecture overview](../../docs/architecture/00_ARCHITECTURE_OVERVIEW.md),
+  and the preloaded `onion-architecture` and `frontend-ui-architecture`
+  skills.
+- **Caller passes:** the diff or the list of changed files, and the plan if
+  there is one. It cannot run `git`.
+- **Returns:** one finding per defect (severity, file and lines, rule broken,
+  explanation, evidence), or `No architecture findings in the supplied change`
+  with what it checked.
+- **Handoff:** findings are claims to verify. The orchestrator confirms each
+  one before it reaches an implementer.
+
+### security-reviewer
+
+- **Responsibilities:** reviews the change for security defects: workspace
+  scoping, untrusted data reaching prompts, secrets, injection, and unsafe
+  file access.
+- **Sources:** the supplied change and the files needed to understand it.
+- **Caller passes:** the diff or the list of changed files.
+- **Returns:** one finding per defect (severity, file and lines, explanation,
+  evidence), or `No security findings in the supplied change`.
+- **Handoff:** same as the architecture reviewer.
+
+### plan-verifier
+
+- **Responsibilities:** decides, for each requirement in the plan, whether the
+  change implements it. It does not judge code quality.
+- **Sources:** the plan, the diff, and current source. A commit message or an
+  implementer's report is never evidence.
+- **Caller passes:** the plan (or its path) and the diff or the list of
+  changed files.
+- **Returns:** a table with one row per requirement (quoted requirement,
+  `met` | `partial` | `missing`, evidence, gap), an **Out of plan** list, and
+  a `PASS` or `FAIL` verdict.
+- **Handoff:** a `FAIL` returns its `partial` and `missing` rows to the
+  implementer stage. Only a `PASS` moves on to documentation and to the
+  orchestrator's merge decision.
+
+### doc-writer
+
+- **Responsibilities:** documents implemented behaviour, or turns a plan or
+  supplied notes into documentation, with Mermaid diagrams where they help.
+- **Sources:** the
+  [documentation rules](../../AGENTS.md#documentation-rules) and the
+  source-of-truth hierarchy in `AGENTS.md`, the product boundary, the current
+  source for every behaviour it describes, and the preloaded `mermaid-diagram`
+  skill.
+- **Writes:** `**/docs/**` and `*.md` outside `src/`, only the documents the
+  caller assigns. It does not edit `AGENTS.md`, `CLAUDE.md`, `LEARNINGS.md`,
+  `INSIGHTS.md`, or `.claude/**` unless the caller names the file.
+- **Caller passes:** the source material (diff, plan, or notes) and the
+  documents it may write.
+- **Returns:** Documents, Sources, Links checked, Open questions.
+- **Handoff:** the orchestrator runs the docs-only check from the validation
+  routing (every relative link resolves) before committing.
+
+## Parallel-write boundaries
+
+- Each parallel implementer runs in **its own Git worktree**. The orchestrator
+  requests it with `isolation: "worktree"` on the Agent tool call. Claude Code
+  creates that worktree from the default branch, not from the orchestrator's
+  `HEAD`, so the orchestrator checks each worktree's base before assigning
+  work that depends on unmerged changes.
+- **No two workers own the same file.** The orchestrator splits the plan into
+  tasks with disjoint file sets. A task that needs another task's file reports
+  it as **Blocked**; it does not edit that file.
+- **Only the orchestrator merges.** It merges the worktrees into the feature
+  branch one at a time and reruns the validation routing on the result.
+- The test-writer and doc-writer run after the merge, in the orchestrator's
+  worktree, so they never race an implementer.
+
+## Permitted operations
+
+- No subagent commits, pushes, merges, rebases, stashes, or switches branches.
+  The orchestrator owns Git and every outward action.
+- No network access, except the researcher's WebSearch and WebFetch. The
+  implementer and test-writer may run a frozen install from the committed
+  lockfile (`pnpm install --frozen-lockfile` or `npm ci`) when `node_modules`
+  is missing, because validation cannot run without it. This is the one
+  exception.
+- No agent reads or writes any `clones/` directory. No agent writes
+  `**/src/vendor/**` (except a contract change a task assigns), lockfiles, or
+  `server/src/db/migrations/`.
+
+## Skills
+
+Claude Code supports a `skills:` frontmatter field for subagents. It injects
+each listed skill's full content into the subagent's context at startup
+([Claude Code docs: subagents](https://code.claude.com/docs/en/sub-agents)).
+The `test-writer`, `architecture-reviewer`, and `doc-writer` preload their
+skills this way.
+
+No allowlist includes the `Skill` tool, so no subagent can load a skill it
+does not preload. The implementer instead reads the `SKILL.md` of each skill
+its task names, with Read. That is prompt-level, and it keeps the implementer's
+context small when a task needs no skill.
+
+## Enforcement
+
+| Rule | Enforced by | Kind | Probe evidence (2026-12-20, Claude Code 2.1.318) |
+| ---- | ----------- | ---- | ------------------------------------------------ |
+| Read-only agents cannot Edit, Write, or run Bash | `tools:` allowlist | **technical** | `system/init` tools: `Read, Grep, Glob` for the planner and all three reviewers; `Read, WebSearch, WebFetch, Grep, Glob` for the researcher |
+| Doc-writer cannot run commands | `tools:` allowlist | **technical** | `Read, Edit, Write, Grep, Glob` |
+| Model per agent | `model:` field | **technical** | `claude-opus-5-5` for the planner, architecture-reviewer, and plan-verifier; `claude-sonnet-5-5` for the other five |
+| Only researcher has web access | `tools:` allowlist | **technical** for the six agents without Bash; **prompt-level** for the implementer and test-writer, whose Bash can reach the network | no other agent lists WebSearch or WebFetch |
+| No commits, pushes, or merges | no Bash for six agents; prompt for the implementer and test-writer | **technical** for six; **prompt-level** for two | Bash present only for the implementer and test-writer |
+| Preloaded skills only | `skills:` field, and no `Skill` tool in any allowlist | **technical** (documented field; no Skill tool in init) | preload content not yet observed in a model run |
+| Parallel implementers isolated | worktree isolation, when the orchestrator requests it | **technical when requested** | not probed |
+| File ownership (which files a writer may change) | agent body and task brief | **prompt-level only** | — |
+| Validation scope (all required checks) | agent body | **prompt-level only** | — |
+| Source priority, never `clones/` | agent body | **prompt-level only** | the read tools can open any path |
+
+Every entry in the evidence column comes from the `system/init` event. The
+behavioural half of the probe, in which each agent is asked to Write, Edit, and
+run Bash, did not run on 2026-12-20, because the CLI login had expired and
+every model call failed to authenticate.
+
+The session's own permission mode and rules still apply on top of the
+allowlist; this harness does not configure them.
+
+**Possible future hardening, not built:** a `PreToolUse` hook on Edit, Write,
+and Bash that rejects paths under `clones/`, `**/src/vendor/**`, lockfiles, and
+migrations, and Git commands that commit, push, or merge. That would turn the
+prompt-level file and Git rules into technical ones for the two Bash agents.
+
+## Verification
+
+A fresh headless session reports the discovered agents, each agent's effective
+tools, and its resolved model in its first `system/init` event. That event
+comes before any model call. `claude agents` manages background sessions; it
+does not list these definitions.
+
+```bash
+claude -p "Reply OK." --agent architecture-reviewer --output-format stream-json --verbose --strict-mcp-config --no-session-persistence </dev/null | grep -m1 '"subtype":"init"'
+```
+
+Read `agents`, `tools`, and `model` from that line. To check behaviour,
+ask the agent to Write, Edit, and run Bash in a scratch directory, in the
+default permission mode, so nothing is written: an available tool should
+appear as a `tool_use` followed by a permission denial, and an absent tool not
+at all. Check that the `result` event has `is_error: false` first; an expired
+login still produces a complete `init` event.
+
+## Adding an agent
+
+Copy the frontmatter and body shape of an existing agent: a description that
+ends with what the caller must pass, the curated-files order, the `clones/`
+rule, and fixed output sections. Give it the smallest tool allowlist the role
+needs, add it to the catalog and the enforcement table here, and add a row to
+the Subagents table in the root [`AGENTS.md`](../../AGENTS.md#subagents).
