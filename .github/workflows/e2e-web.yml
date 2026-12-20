@@ -114,7 +114,10 @@ jobs:
       # --- agent-browser CLI (Rust + CDP) + Chrome for Testing ---
       - name: Install agent-browser
         run: |
-          npm i -g agent-browser
+          # Pinned: an unpinned install picked up 0.45.1 (2026-12-15), whose hidden
+          # scrollbars and stricter clicks broke flows 07a, 10 and 11 on an unchanged main.
+          # Upgrade on purpose, after a full hermetic run with the new version.
+          npm i -g agent-browser@0.45.1
           agent-browser install --with-deps
 
       - name: Run e2e flows
