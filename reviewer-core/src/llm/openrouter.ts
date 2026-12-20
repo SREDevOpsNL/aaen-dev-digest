@@ -20,6 +20,29 @@ import {
   summarizeGeneration,
   summarizeRouterMetadata,
 } from './openrouter-metadata.js';
+import { ExperimentRequestError, attemptErrorDetail, failedResponseTelemetry, sanitizeText } from './error-detail.js';
+
+/** Bound on a persisted failure reason. */
+const FAILURE_REASON_MAX = 500;
+
+/** Default per-request timeout of the SDK client (also the ceiling for `StructuredRequest.timeoutMs`). */
+export const OPENROUTER_DEFAULT_TIMEOUT_MS = 90_000;
+/** Default timeout of one `GET /generation` read. */
+export const GENERATION_LOOKUP_READ_TIMEOUT_MS = 5_000;
+/** Default timeout of a `GET /models/{model}/endpoints` read. */
+export const METADATA_TIMEOUT_MS = 15_000;
+
+/**
+ * The longest a generation lookup with `policy` can take: its delays between
+ * reads plus one read's timeout. The lookup stops at this deadline whatever
+ * the reads do, so the attempt is reported at most this long after the response.
+ */
+export function generationLookupDeadlineMs(
+  policy: { attempts: number; delayMs: number },
+  readTimeoutMs: number = GENERATION_LOOKUP_READ_TIMEOUT_MS,
+): number {
+  return (Math.max(policy.attempts, 1) - 1) * policy.delayMs + readTimeoutMs;
+}
 
 /**
  * The single OpenAI-compatible structured provider, owned by the engine because
@@ -53,6 +76,12 @@ export interface OpenRouterProviderOptions {
   fetchImpl?: typeof fetch;
   /** Delay between generation-lookup polls; tests inject one. */
   sleep?: (ms: number) => Promise<void>;
+  /** Clock for the generation-lookup deadline; tests inject one. */
+  now?: () => number;
+  /** Timeout of one generation-lookup read (default `GENERATION_LOOKUP_READ_TIMEOUT_MS`). */
+  generationLookupReadTimeoutMs?: number;
+  /** Timeout of a model-endpoints read (default `METADATA_TIMEOUT_MS`). */
+  metadataTimeoutMs?: number;
 }
 
 /**
@@ -80,6 +109,10 @@ export function experimentRequestBody(
       order: options.routing.order,
       only: options.routing.only,
       allow_fallbacks: false,
+      // Never route to an endpoint that would ignore a parameter of this
+      // request (above all the strict json_schema response format): OpenRouter
+      // filters such providers out instead of letting them drop it silently.
+      require_parameters: true,
     },
   } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming;
 }
@@ -93,15 +126,21 @@ export class OpenRouterProvider implements LLMProvider {
   private estimateCost?: OpenRouterProviderOptions['estimateCost'];
   private fetchImpl: typeof fetch;
   private sleep: (ms: number) => Promise<void>;
+  private now: () => number;
+  private lookupReadTimeoutMs: number;
+  private metadataTimeoutMs: number;
 
   constructor(apiKey: string, opts: OpenRouterProviderOptions = {}) {
     this.id = opts.id ?? 'openrouter';
     this.apiKey = apiKey;
     this.baseURL = opts.baseURL ?? 'https://openrouter.ai/api/v1';
     this.estimateCost = opts.estimateCost;
-    this.timeoutMs = opts.timeoutMs ?? 90_000;
+    this.timeoutMs = opts.timeoutMs ?? OPENROUTER_DEFAULT_TIMEOUT_MS;
     this.fetchImpl = opts.fetchImpl ?? ((...args) => fetch(...args));
     this.sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.now = opts.now ?? Date.now;
+    this.lookupReadTimeoutMs = opts.generationLookupReadTimeoutMs ?? GENERATION_LOOKUP_READ_TIMEOUT_MS;
+    this.metadataTimeoutMs = opts.metadataTimeoutMs ?? METADATA_TIMEOUT_MS;
     this.client = new OpenAI({
       apiKey,
       baseURL: this.baseURL,
@@ -218,6 +257,7 @@ export class OpenRouterProvider implements LLMProvider {
       router: null,
       generation: null,
       routerMetadataRaw: null,
+      errorDetail: null,
     };
     const report = (patch: Partial<StructuredAttemptTelemetry>) =>
       req.onAttempt?.({ ...base, ...patch, durationMs: Date.now() - started });
@@ -233,8 +273,15 @@ export class OpenRouterProvider implements LLMProvider {
     }
 
     const body = experimentRequestBody(req, options);
+    // One deadline for the whole request. The SDK's own timeout ends when the
+    // response headers arrive, and OpenRouter sends a 200 and its headers as
+    // soon as the provider accepts the request, before the first token: the
+    // body (the whole generation) would otherwise have no bound at all.
+    const deadlineMs = req.timeoutMs !== undefined && req.timeoutMs > 0 ? Math.min(req.timeoutMs, this.timeoutMs) : this.timeoutMs;
+    const deadline = AbortSignal.timeout(deadlineMs);
     const requestOptions = {
       ...(this.requestOptions(req) ?? {}),
+      signal: req.signal ? AbortSignal.any([req.signal, deadline]) : deadline,
       maxRetries: 0,
       headers: { 'X-OpenRouter-Metadata': 'enabled' },
     };
@@ -246,15 +293,49 @@ export class OpenRouterProvider implements LLMProvider {
       data = result.data as typeof data;
       headers = result.response.headers;
     } catch (err) {
-      const cancelled = req.signal?.aborted || err instanceof OpenAI.APIUserAbortError;
+      const timedOut = deadline.aborted && !req.signal?.aborted;
+      const cancelled = !timedOut && (req.signal?.aborted || err instanceof OpenAI.APIUserAbortError);
       const status = err instanceof OpenAI.APIError && typeof err.status === 'number' ? err.status : null;
+      // The SDK error carries the raw body and headers: persist only sanitized, allowlisted parts.
+      const secrets = [this.apiKey];
+      const apiError = err instanceof OpenAI.APIError ? err : null;
+      const errorDetail = cancelled
+        ? null
+        : attemptErrorDetail({
+            errorBody: apiError?.error,
+            headers: apiError?.headers,
+            requestId: (apiError as { requestID?: unknown } | null)?.requestID ?? apiError?.request_id,
+            secrets,
+          });
+      // With an HTTP status the SDK's message can be the JSON of the whole error
+      // body (the upstream's raw payload included) or a non-JSON body verbatim,
+      // so the reason is rebuilt from the sanitized detail. Without a status the
+      // message is the SDK's or runtime's own text. A cancellation records a
+      // fixed reason: the error it coincided with may be a provider response.
+      const failureReason = cancelled
+        ? 'cancelled during the request'
+        : timedOut
+          ? `request exceeded its ${deadlineMs / 1000} s deadline (headers and body)`
+          : status !== null && errorDetail
+          ? `${status} ${errorDetail.message ?? 'error without a message'}`
+          : (sanitizeText(err instanceof Error ? err.message : null, FAILURE_REASON_MAX, secrets) ?? 'request failed');
       report({
         dispatch: 'dispatched',
-        outcome: cancelled ? 'cancelled' : status !== null ? 'http_error' : 'network_error',
+        outcome: cancelled ? 'cancelled' : timedOut || status === null ? 'network_error' : 'http_error',
         httpStatus: status,
-        failureReason: (err as Error).message,
+        failureReason,
+        errorDetail,
       });
-      throw err;
+      if (cancelled) {
+        // The SDK's abort error carries no status, body or headers. Any other
+        // error that coincides with the caller's abort (an HTTP error answered
+        // before the abort took effect) may, so it is replaced by the signal's
+        // own reason, exactly as a cancellation before dispatch is.
+        if (err instanceof OpenAI.APIUserAbortError) throw err;
+        req.signal?.throwIfAborted();
+        throw new OpenAI.APIUserAbortError();
+      }
+      throw new ExperimentRequestError(failureReason, status);
     }
 
     const usage = data.usage as (OpenAI.Completions.CompletionUsage & { cost?: number }) | undefined;
@@ -278,16 +359,19 @@ export class OpenRouterProvider implements LLMProvider {
       routerMetadataRaw: data.openrouter_metadata ?? null,
       generation: options.generationLookup
         ? generationId
-          ? await this.lookupGeneration(generationId, options.generationLookup)
+          ? await this.lookupGeneration(generationId, options.generationLookup, req.signal)
           : emptyGeneration('unavailable')
         : null,
     };
 
     if (!choice) {
-      const errMsg = (data as unknown as { error?: { message?: string } }).error?.message;
-      const reason = `OpenRouter returned no choices for ${req.schemaName}${errMsg ? `: ${errMsg}` : ''}`;
-      report({ ...dispatched, outcome: 'http_error', failureReason: reason });
-      throw new Error(reason);
+      // An HTTP 200 whose body holds only an `error` (an upstream failure after OpenRouter committed the status).
+      const errorDetail = attemptErrorDetail({ errorBody: (data as unknown as { error?: unknown }).error, headers, secrets: [this.apiKey] });
+      const reason = `OpenRouter returned no choices for ${req.schemaName}${errorDetail.message ? `: ${errorDetail.message}` : ''}`;
+      // A failed generation: no raw `openrouter_metadata`, only bounded identifiers.
+      const failed = failedResponseTelemetry(dispatched as StructuredAttemptTelemetry, [this.apiKey]);
+      report({ ...dispatched, ...failed, outcome: 'http_error', failureReason: reason, errorDetail });
+      throw new ExperimentRequestError(reason, null);
     }
     const raw = choice.message?.content ?? '';
     // A length stop is truncation even if what arrived happens to parse: the
@@ -318,31 +402,69 @@ export class OpenRouterProvider implements LLMProvider {
     };
   }
 
-  /** Bounded polling of `GET /generation?id=`; never throws. */
+  /**
+   * Bounded polling of `GET /generation?id=`: metadata reads only, never a
+   * generation. The record lags the response by tens of seconds (29–38 s in
+   * HW2 Gate 3), so these are read again:
+   * - a 404, a 429 or a 5xx;
+   * - a timed-out or failed read;
+   * - a record that does not list its provider responses yet.
+   *
+   * Polling stops after `policy.attempts` reads, at `generationLookupDeadlineMs`
+   * or on `signal`; any other answer ends it at once. Never throws and never
+   * invents a record. The result is one of:
+   * - `found`: OpenRouter's own record, with no provider responses if it never
+   *   listed any;
+   * - `not_found`: the last read was a 404;
+   * - `unavailable`: otherwise.
+   */
   private async lookupGeneration(
     id: string,
     policy: { attempts: number; delayMs: number },
+    signal?: AbortSignal,
   ): Promise<GenerationMetadataSummary> {
+    const deadline = this.now() + generationLookupDeadlineMs(policy, this.lookupReadTimeoutMs);
+    let found: GenerationMetadataSummary | null = null;
+    let missing: 'not_found' | 'unavailable' = 'not_found';
     for (let attempt = 1; attempt <= Math.max(policy.attempts, 1); attempt++) {
-      if (attempt > 1) await this.sleep(policy.delayMs);
+      if (attempt > 1) {
+        if (this.now() + policy.delayMs >= deadline) break; // never wait past the deadline
+        await this.sleep(policy.delayMs);
+      }
+      const remaining = deadline - this.now();
+      if (signal?.aborted || remaining <= 0) break;
       try {
+        const timeout = AbortSignal.timeout(Math.min(this.lookupReadTimeoutMs, remaining));
         const res = await this.fetchImpl(`${this.baseURL}/generation?id=${encodeURIComponent(id)}`, {
           headers: { Authorization: `Bearer ${this.apiKey}` },
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
-        if (res.status === 404) continue; // metadata can lag the response
-        if (!res.ok) return emptyGeneration('unavailable');
-        return summarizeGeneration(await res.json());
+        if (res.status === 404) {
+          missing = 'not_found'; // metadata can lag the response
+          continue;
+        }
+        if (res.status === 429 || res.status >= 500) {
+          missing = 'unavailable';
+          continue;
+        }
+        if (!res.ok) return found ?? emptyGeneration('unavailable');
+        const summary = summarizeGeneration(await res.json());
+        if (summary.status !== 'found') return found ?? summary;
+        found = summary;
+        if (summary.providerResponses.length > 0) return summary;
       } catch {
-        return emptyGeneration('unavailable');
+        missing = 'unavailable';
       }
     }
-    return emptyGeneration('not_found');
+    return found ?? emptyGeneration(signal?.aborted ? 'unavailable' : missing);
   }
 
   /** Per-provider endpoints of `model` with prices and limits (free metadata call). */
   async listEndpoints(model: string): Promise<OpenRouterEndpointInfo[]> {
+    // Bounded: the experiment preflight waits for it before dispatch.
     const res = await this.fetchImpl(`${this.baseURL}/models/${model}/endpoints`, {
       headers: { Authorization: `Bearer ${this.apiKey}` },
+      signal: AbortSignal.timeout(this.metadataTimeoutMs),
     });
     if (!res.ok) throw new Error(`OpenRouter /models/${model}/endpoints returned ${res.status}`);
     return parseEndpoints(await res.json());

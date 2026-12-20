@@ -81,6 +81,20 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   (fetch stub), `e2e/specs/07a-findings-preview-scroll.flow.json:28` (scrollbar
   drag).
 
+- **2026-10-23** — `next dev -p <port>` without `-H` listens on every
+  interface (`*:<port>` in `ss`, dual-stack). An HW2 `--serve` stack therefore
+  exposed its UI even where the API was meant to be local, and the UI's
+  server side calls the API. With `-H 127.0.0.1`, the whole `next dev` process
+  tree held exactly one listener, `127.0.0.1:<port>`. A request to the host's
+  non-loopback address was refused, and `localhost` still answered: here
+  `/etc/hosts` maps `localhost` to 127.0.0.1 only.
+
+  Check a bind by reading the kernel's sockets (`ss -Hltn`, `/proc/net/tcp*`),
+  not by the URL a client uses. Evidence: `scripts/e2e.sh`
+  (`WEB_HOST_ARGS`, `assert_loopback_listeners`),
+  `server/test/experiment-loopback.test.ts`; a probe of `next dev -H 127.0.0.1`
+  on port 3298 (2026-10-22).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
@@ -120,6 +134,39 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   `e2e/specs/07a-findings-preview-scroll.flow.json` (last step),
   `e2e/test-results/11-skills-lab-fail.png` from the failing run (not
   committed).
+
+- **2026-12-20** — Extension of the 2026-10-20 viewport entry above: restoring
+  the viewport in a flow's last step is not enough, because a flow that fails
+  earlier never reaches it. On 2026-12-20, `07a` failed before its last step,
+  and flow 10 then failed at 760 px too. The runner now restores 1280x577
+  after every flow, pass or fail. Evidence: `e2e/run.ts` (`DEFAULT_VIEWPORT`).
+
+- **2026-12-20** — CI installed agent-browser unpinned (`npm i -g
+  agent-browser`). Release 0.45.1 (2026-12-15) failed three flows on an
+  unchanged `main`, which had last passed on 2026-10-24 (then 0.39.x); 0.27.0
+  still passes. Three behaviours changed:
+  - **Hidden scrollbars.** Headless Chrome now launches with native
+    scrollbars hidden (`--hide-scrollbars`, default `true`). The list's
+    `clientWidth` equalled its `offsetWidth` (334), so `07a` had no scrollbar
+    thumb to drag. The runner sets `AGENT_BROWSER_HIDE_SCROLLBARS=false`.
+  - **No click on an element without visible area.** At 760 px the PR list's
+    title column has no width. `find text <title> click` failed there, while
+    earlier versions clicked it. `07a` now narrows the viewport only after
+    opening the PR.
+  - **Clicks during a CSS animation.** The vendored `Drawer` slides in for
+    0.2 s. `find role button click --name "Open details"` reported success,
+    but the click landed on the backdrop and closed the drawer: the page
+    stayed on `/skills`. Flow 11 first waits for
+    `document.getAnimations()` to finish.
+
+  The runner showed only `Command failed: <argv>`. The reason is on stderr,
+  after a `⚠` config warning that 0.45 prints on every command. The runner now
+  prints the last non-warning stderr line. CI pins the verified version, so
+  upgrade on purpose, after a full hermetic run with it
+  (`AGENT_BROWSER_BIN=<path> ./scripts/e2e.sh` runs any version without
+  replacing the global one). Evidence: CI runs 50608894784 (`main` `ba43a7d`)
+  and 50609068406, the failure screenshots, and local hermetic runs: 0.45.1
+  12/15 before, 15/15 twice after; 0.27.0 15/15 after.
 
 ## Session Notes
 

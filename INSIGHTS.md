@@ -113,3 +113,90 @@ says which file a finding goes in.
   Evidence: `server/test/reviews.it.test.ts` (PR-list FINDINGS matrix),
   `server/src/modules/pulls/status.ts:81` (`compareReviewRuns`), and
   `e2e/specs/written/01-pr-findings-ui.md`.
+
+- **2026-10-22 — HW2 Gate 3 on stack X2.** Two separately authorized slots ran:
+  - experiment 18 without Skill completed;
+  - experiment 17 with Skill failed with a 429, attributed by PR #31's
+    diagnostics to DeepInfra's shared pool.
+
+  Two unpaid audits found problems that a paid run would only have revealed
+  later:
+  - **Offline settlement:** the guide's example merged duplicate slot ids
+    across stacks and undercharged by up to $0.01, depending on the order of
+    the ledgers.
+  - **Gate 4 eligibility:** the rule cannot verify any slot under OpenRouter's
+    observed metadata and the current 4 s generation-lookup window.
+
+  Details: [`server/LEARNINGS.md`](server/LEARNINGS.md#codebase-patterns--tool--library-notes)
+  (2026-10-22, both entries) and
+  [`HW2-gate3-plan.md`](docs/plans/HW2-gate3-plan.md#gate-3-status-and-remaining-work).
+
+- **2026-10-23 — HW2 Gate 4 provenance blocker: two causes, one draft fix.**
+  Applying the eligibility rule to the generation records that Gate 3 read
+  29–38 s after each response showed that a longer lookup alone would not
+  have been enough. The rule also compared the record's dated model with the
+  requested slug, so even a found record failed. The draft fix bounds the
+  lookup at about 65 s and freezes the served model. Details:
+  [`server/LEARNINGS.md`](server/LEARNINGS.md#codebase-patterns--tool--library-notes)
+  (2026-10-23, the extension of the eligibility entry) and
+  [`reviewer-core/LEARNINGS.md`](reviewer-core/LEARNINGS.md#codebase-patterns--tool--library-notes)
+  (what OpenRouter documents).
+
+- **2026-10-23 — HW2 integration review: two chains merged, one held.** Each
+  approved chain was reviewed as one change, on its merge with the current
+  `main`, and the trees CI tested were checked against the tested ones.
+  - **Test outcomes cannot show a test that writes to the development
+    database.** With the setup file and the guard of #38/#42 removed, the full
+    server suite still passed, while connecting 459 times to a decoy database
+    loaded from a decoy `server/.env`. With them, it made 0 connections and
+    opened no decoy key file (an inotify watch). Prove isolation with a decoy
+    that counts contacts, not with a green run.
+  - **The accounting chain (#37/#40/#43) was held.** Two stacks could both be
+    authorized against the same remaining envelope. The fix and its
+    `server/LEARNINGS.md` entry are in draft #45.
+  - **A rule set scored on its own design probes is overfitted.** Expected-
+    finding rules v2 scored 19/19 on the probes it was written against, but
+    18/22 on 22 probes written afterwards (v1: 19/22). Narrowing v1's
+    number-to-string keyword had added a miss. Judge a rule set only on probes
+    written after it.
+
+  Evidence: `~/.devdigest/hw2-experiments/integration-20261023c/`
+  (`validation-log.md`, `logs/iso-mutation-S2c.log`,
+  `rules/heldout-probes.md`).
+
+- **2026-10-24 — HW2 final integration.** The accounting chain (#37 → #45),
+  #46 and #47 were merged. The pre-merge audits found two limits that tests
+  alone had not stated:
+  - **The global lock covers only the X3 block.** Three other `authorize`
+    paths in the guide, and a hand-run `cli.ts authorize`, bypass it, so the
+    guide now scopes its claim.
+  - **A poll can still overshoot the runner deadline** by up to one request
+    bound; draft #48 caps a poll at the time left.
+
+  **Expected-finding rules.** On 50 blinded, frozen cases written by a
+  reviewer who saw neither rule set, v1 scored 45/50 and v2 43/50. With the
+  earlier held-out set, that is two independent sets on which v2 is not
+  better. Evidence: `~/.devdigest/hw2-experiments/integration-20261024/`
+  (`rules/rules-review-blinded.md`, `validation-log.md`,
+  `security-review.md`).
+
+- **2026-10-24 — HW2: end-to-end simulation, R1, X3 Phase 0.**
+  - **Simulation.** The real `scripts/e2e.sh --serve`, server, runner CLI and
+    the guide's blocks ran verbatim against a local TLS mock of OpenRouter.
+    A Node preload redirected `openrouter.ai` and refused any other egress;
+    python and curl used an allow-one-host proxy. HOME was a temp dir with a
+    fake key.
+    - It passed on 10 disposable stacks: the happy path, 8 provider and
+      stack faults, and 19 operator-level faults.
+    - It found what tests could not: the API's rate limit is off under
+      `NODE_ENV=test`, and on a dev-mode stack it refused the runner's own
+      polls and once a pre-dispatch check (draft #51).
+  - **R1.** No Chrome extension was connected, so a local headless browser
+    (agent-browser) clicked the DeepInfra copy control on the model page. A
+    wrapper around the page's `navigator.clipboard.writeText` recorded the
+    value: `deepinfra/fp8`.
+  - **X3 Phase 0** then passed on a real stack: R2–R10, previews identical
+    to X2's, key usage unchanged, nothing authorized.
+
+  Evidence: `~/.devdigest/hw2-experiments/integration-20261024b/`
+  (`sim/acceptance-matrix.md`, `r1/R1-verification.md`, `x3/steps.log`).

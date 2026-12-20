@@ -41,6 +41,12 @@ const EnvSchema = z.object({
 export type AppConfig = {
   databaseUrl: string;
   apiPort: number;
+  /**
+   * Interface the API listens on: `0.0.0.0` normally, and loopback only
+   * (`EXPERIMENT_API_HOST`) in experiment mode, whose runner and UI reach it at
+   * 127.0.0.1. Not configurable, so an experiment stack cannot be exposed.
+   */
+  apiHost: string;
   webPort: number;
   /** Absolute path where repos are cloned (~/.devdigest/workspace by default). */
   cloneDir: string;
@@ -75,7 +81,14 @@ export interface ExperimentConfig {
   provider: string;
   /** Expected serving-provider display name; null until exploration freezes it. */
   providerName: string | null;
+  /** The requested model slug; the chat response's `model` echoes it. */
   model: string;
+  /**
+   * The served model version OpenRouter's own records name (router
+   * `selected.model`, generation `model`, each response's `model_permaslug`),
+   * e.g. `deepseek/deepseek-v4-flash-20260423`; null until exploration freezes it.
+   */
+  servedModel: string | null;
   maxOutputTokens: number;
   /** Frozen prices: USD per input token, per output token, per request. */
   prices: { input: number; output: number; request: number };
@@ -87,6 +100,9 @@ export interface ExperimentConfig {
    */
   capabilityPath: string;
 }
+
+/** The only interface an experiment-mode API listens on. */
+export const EXPERIMENT_API_HOST = '127.0.0.1';
 
 const EXPERIMENT_REQUIRED = [
   'DEVDIGEST_EXPERIMENT_STACK_ID',
@@ -102,6 +118,7 @@ const ExperimentEnv = z.object({
   DEVDIGEST_EXPERIMENT_PROVIDER: z.string().regex(/^[a-z0-9][a-z0-9._/-]*$/),
   DEVDIGEST_EXPERIMENT_PROVIDER_NAME: z.string().min(1).optional(),
   DEVDIGEST_EXPERIMENT_MODEL: z.string().min(1),
+  DEVDIGEST_EXPERIMENT_SERVED_MODEL: z.string().min(1).optional(),
   DEVDIGEST_EXPERIMENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(200_000),
   DEVDIGEST_EXPERIMENT_PRICE_INPUT: z.coerce.number().positive(),
   DEVDIGEST_EXPERIMENT_PRICE_OUTPUT: z.coerce.number().positive(),
@@ -109,6 +126,23 @@ const ExperimentEnv = z.object({
   DEVDIGEST_EXPERIMENT_GENERATION_LOOKUP: z.enum(['0', '1']).default('1'),
   DEVDIGEST_EXPERIMENT_CAPABILITY_PATH: z.string().min(1).optional(),
 });
+
+/**
+ * Generation-metadata polling: OpenRouter's record appeared 29–38 s after the
+ * response in HW2 Gate 3, so up to 13 reads 5 s apart (60 s, plus one read's
+ * timeout; `generationLookupDeadlineMs` in reviewer-core).
+ */
+export const EXPERIMENT_GENERATION_LOOKUP = { attempts: 13, delayMs: 5_000 } as const;
+
+/**
+ * Timeout of one experiment request (the SDK's whole-request timeout; a
+ * non-streamed answer arrives only when it is complete).
+ * - In HW2 Gate 3, DeepInfra produced 8.8–14.4 tokens/s.
+ * - Complete reviews from this model have run to about 2,750 output tokens.
+ * - The 90 s default would end any answer longer than about 790 tokens at the
+ *   slowest rate; 360 s covers about 3,100.
+ */
+export const EXPERIMENT_REQUEST_TIMEOUT_MS = 360_000;
 
 /**
  * Experiment mode is all-or-nothing: no variable set → null; some set but a
@@ -131,13 +165,14 @@ export function loadExperimentConfig(env: NodeJS.ProcessEnv): ExperimentConfig |
     provider: e.DEVDIGEST_EXPERIMENT_PROVIDER,
     providerName: e.DEVDIGEST_EXPERIMENT_PROVIDER_NAME ?? null,
     model: e.DEVDIGEST_EXPERIMENT_MODEL,
+    servedModel: e.DEVDIGEST_EXPERIMENT_SERVED_MODEL ?? null,
     maxOutputTokens: e.DEVDIGEST_EXPERIMENT_MAX_OUTPUT_TOKENS,
     prices: {
       input: e.DEVDIGEST_EXPERIMENT_PRICE_INPUT,
       output: e.DEVDIGEST_EXPERIMENT_PRICE_OUTPUT,
       request: e.DEVDIGEST_EXPERIMENT_PRICE_REQUEST,
     },
-    generationLookup: e.DEVDIGEST_EXPERIMENT_GENERATION_LOOKUP === '1' ? { attempts: 5, delayMs: 1_000 } : null,
+    generationLookup: e.DEVDIGEST_EXPERIMENT_GENERATION_LOOKUP === '1' ? { ...EXPERIMENT_GENERATION_LOOKUP } : null,
     capabilityPath:
       e.DEVDIGEST_EXPERIMENT_CAPABILITY_PATH ??
       join(homedir(), '.devdigest', 'hw2-experiments', e.DEVDIGEST_EXPERIMENT_STACK_ID, 'capability.json'),
@@ -153,13 +188,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
+    apiHost: experiment ? EXPERIMENT_API_HOST : '0.0.0.0',
     webPort: parsed.WEB_PORT,
     cloneDir,
     // An experiment stack reads only its dedicated key file (no env fallback, see
     // container.ts), so it can never spend through the everyday key.
-    secretsPath: experiment
-      ? join(homedir(), '.devdigest', 'hw2-experiments', 'secrets.json')
-      : join(homedir(), '.devdigest', 'secrets.json'),
+    // A test run never reads the developer's key files: it gets the test-owned
+    // file from test/setup/isolate-database.ts, or nothing (/dev/null).
+    secretsPath:
+      parsed.NODE_ENV === 'test' || env.VITEST || process.env.VITEST
+        ? (env.DEVDIGEST_TEST_SECRETS_PATH ?? process.env.DEVDIGEST_TEST_SECRETS_PATH ?? '/dev/null')
+        : experiment
+          ? join(homedir(), '.devdigest', 'hw2-experiments', 'secrets.json')
+          : join(homedir(), '.devdigest', 'secrets.json'),
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL ?? (parsed.NODE_ENV === 'test' ? 'silent' : 'info'),
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,

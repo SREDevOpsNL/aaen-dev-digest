@@ -1,4 +1,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,6 +13,7 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
+import { INTENT_PROMPT_VERSION, OpenRouterProvider } from '@devdigest/reviewer-core';
 import { buildApp } from '../src/app.js';
 import { MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
 import { seed } from '../src/db/seed.js';
@@ -19,8 +22,9 @@ import * as t from '../src/db/schema.js';
 import { loadConfig } from '../src/platform/config.js';
 import { diffFromPrFiles } from '../src/modules/reviews/diff-loader.js';
 import type { ReviewRepository } from '../src/modules/reviews/repository.js';
-import { sha256 } from '../src/modules/_shared/experiment.js';
-import { writeCapability } from '../src/experiments/hw2/cli.js';
+import { canonicalJson, sha256 } from '../src/modules/_shared/experiment.js';
+import { expectedSkillFingerprint, writeCapability } from '../src/experiments/hw2/cli.js';
+import { evaluateSlot } from '../src/experiments/hw2/eligibility.js';
 import { dockerAvailable, startPg, type PgFixture } from './helpers/pg.js';
 
 const hasDocker = await dockerAvailable();
@@ -83,6 +87,7 @@ class FakeExperimentProvider implements LLMProvider {
       router: { selected: [{ provider: 'DeepInfra', model: MODEL }], attempt: 1, attemptsCount: 1, requested: MODEL, strategy: 'direct' },
       generation: null,
       routerMetadataRaw: null,
+      errorDetail: null,
     };
     req.onAttempt?.(attempt);
     if (this.mode === 'fail-after-dispatch') throw new Error('socket hang up');
@@ -124,6 +129,8 @@ d('HW2 experiment mode (disposable devdigest_test database, fake provider)', () 
   let token = '';
   /** Write the operator's capability for a phase (what `cli.ts authorize` does after a gate is authorized). */
   const authorize = (phase: 'exploration' | 'confirmatory', budgetUsd = phase === 'exploration' ? 0.5 : 1, hours = 2) => {
+    // An authorize never replaces a capability: revoke the previous one and drop its token first, as the operator does.
+    for (const f of ['capability.json', 'capability.token']) rmSync(join(capHome, '.devdigest', 'hw2-experiments', 'hw2f-itest1', f), { force: true });
     writeCapability({ stackId: 'hw2f-itest1', phase, budgetUsd, hours, home: capHome });
     token = readFileSync(join(capHome, '.devdigest', 'hw2-experiments', 'hw2f-itest1', 'capability.token'), 'utf8');
   };
@@ -299,8 +306,8 @@ d('HW2 experiment mode (disposable devdigest_test database, fake provider)', () 
       max_output_tokens: 4000,
       in_flight_slot: null,
     });
-    // The dedicated key file only (no env fallback); the key itself is never returned.
-    expect(identity.secrets_path).toMatch(/\/\.devdigest\/hw2-experiments\/secrets\.json$/);
+    // In a test run, the test-owned key file (test/setup/isolate-database.ts), never the real one; the key itself is never returned.
+    expect(identity.secrets_path).toBe(process.env.DEVDIGEST_TEST_SECRETS_PATH);
     expect(typeof identity.openrouter_key_configured).toBe('boolean');
     expect(JSON.stringify(identity)).not.toMatch(/sk-or-/);
   });
@@ -374,12 +381,76 @@ d('HW2 experiment mode (disposable devdigest_test database, fake provider)', () 
     expect(run).toMatchObject({ status: 'failed', tokensIn: 0, tokensOut: 0, costUsd: 0 });
   });
 
-  it('refuses an agent that is not single-pass with repo intel off', async () => {
+  it.each([
+    ['repo intel on', { strategy: 'single-pass', repo_intel: true }, /repo intel must be off/],
+    ['a map-reduce strategy', { strategy: 'map-reduce', repo_intel: false }, /strategy must be single-pass/],
+  ])('refuses an explicitly invalid agent (%s) before any model request', async (label, config, reason) => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/agents',
+      payload: { name: `Invalid reviewer: ${label}`, provider: 'openrouter', model: MODEL, system_prompt: 'Review.', ...config },
+    });
+    expect(created.statusCode).toBeLessThan(300);
+    expect(created.json()).toMatchObject(config);
     const before = modelCalls();
-    const response = await start({ pr_id: pr501, agent_id: tqrAgent, experiment: '17', expected_diff_sha256: await fixtureDiffSha(501) });
-    const { trace } = await settledTrace(response.json().run_id);
+    const response = await start({ agent_id: created.json().id });
+    const { run, trace } = await settledTrace(response.json().run_id);
     expect(modelCalls()).toBe(before);
-    expect(trace.experiment.refusal_reason).toMatch(/single-pass|repo intel/);
+    expect(trace.experiment.dispatch_state).toBe('refused');
+    expect(trace.experiment.refusal_reason).toMatch(reason);
+    expect(run).toMatchObject({ status: 'failed', tokensIn: 0, tokensOut: 0, costUsd: 0 });
+  });
+
+  it('the seeded Test Quality Reviewer is experiment-ready: a free preview of experiment 17 passes', async () => {
+    const [tqr] = await pg.handle.db.select().from(t.agents).where(eq(t.agents.id, tqrAgent));
+    expect(tqr).toMatchObject({ strategy: 'single-pass', repoIntel: false });
+    const before = modelCalls();
+    const runsBefore = (await pg.handle.db.select().from(t.agentRuns)).length;
+    const preview = await app.inject({
+      method: 'POST',
+      url: '/experiments/preview',
+      payload: { pr_id: pr501, agent_id: tqrAgent, experiment: '17', condition: 'without', phase: 'exploration', reservation_usd: 0.05, expected_diff_sha256: await fixtureDiffSha(501) },
+    });
+    expect(preview.statusCode).toBe(200);
+    const body = preview.json();
+    expect(body).toMatchObject({
+      ok: true,
+      reason: null,
+      block: { non_skill_fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/), skill_fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    });
+    expect(body.block.preflight.worst_case_usd).toBeGreaterThan(0);
+    expect(body.block.preflight.worst_case_usd).toBeLessThanOrEqual(0.05);
+    expect(modelCalls()).toBe(before);
+    expect((await pg.handle.db.select().from(t.agentRuns)).length).toBe(runsBefore);
+  });
+
+  it('a preview reflects the linked skills, not its condition label', async () => {
+    const links = (await app.inject({ url: `/agents/${tqrAgent}/skills` })).json() as Array<{ skill_id: string; skill: { name: string } }>;
+    const target = links.find((l) => l.skill.name === 'Edge Cases and Error Paths')!.skill_id;
+    const previewWith = async (skillIds: string[], condition: 'with' | 'without') => {
+      await app.inject({ method: 'POST', url: `/agents/${tqrAgent}/skills`, payload: { skill_ids: skillIds } });
+      const response = await app.inject({
+        method: 'POST',
+        url: '/experiments/preview',
+        payload: { pr_id: pr501, agent_id: tqrAgent, experiment: '17', condition, phase: 'exploration', reservation_usd: 0.05, expected_diff_sha256: await fixtureDiffSha(501) },
+      });
+      return response.json().block as { non_skill_fingerprint: string; skill_fingerprint: string; preflight: { input_upper_bound: number } };
+    };
+    try {
+      const labelledWithButUnlinked = await previewWith([], 'with');
+      const labelledWithoutButLinked = await previewWith([target], 'without');
+      const empty = sha256(canonicalJson([]));
+      expect(labelledWithButUnlinked.skill_fingerprint).toBe(empty); // the label "with" added no Skill
+      expect(labelledWithoutButLinked.skill_fingerprint).not.toBe(empty); // the label "without" removed none
+      // The runner's Phase 0 check recomputes this value from the target skill.
+      const [skill] = await pg.handle.db.select().from(t.skills).where(eq(t.skills.id, target));
+      expect(labelledWithoutButLinked.skill_fingerprint).toBe(expectedSkillFingerprint('with', skill!));
+      expect(labelledWithButUnlinked.skill_fingerprint).toBe(expectedSkillFingerprint('without', skill!));
+      expect(labelledWithoutButLinked.preflight.input_upper_bound).toBeGreaterThan(labelledWithButUnlinked.preflight.input_upper_bound);
+      expect(labelledWithButUnlinked.non_skill_fingerprint).toBe(labelledWithoutButLinked.non_skill_fingerprint);
+    } finally {
+      await app.inject({ method: 'POST', url: `/agents/${tqrAgent}/skills`, payload: { skill_ids: links.map((l) => l.skill_id) } });
+    }
   });
 
   it('refuses when the cached intent is not fresh, and never derives one', async () => {
@@ -539,5 +610,232 @@ d('HW2 experiment mode (disposable devdigest_test database, fake provider)', () 
     expect(notDisposable.statusCode).toBe(422);
     expect(notDisposable.json().error.message).toMatch(/holds other repositories/);
     await pg.handle.db.delete(t.repos).where(and(eq(t.repos.workspaceId, workspaceId), eq(t.repos.fullName, 'someone/real')));
+  });
+
+  /** The real provider's key in the loopback slots below: it must never be persisted. */
+  const LOOPBACK_KEY = 'sk-or-v1-itest0123456789abcdef0123456789';
+  /**
+   * One experiment slot through the real OpenRouterProvider, SDK and extractor
+   * against a loopback stand-in for OpenRouter: endpoint metadata for the
+   * preflight, `chat` for the one generation and, when given, `lookup` for the
+   * generation record (`GET /generation`, read n = 1, 2, …; the provider's
+   * clock and sleep are fakes, so 5 s between reads costs no time). Returns
+   * what was persisted.
+   */
+  async function loopbackSlot(
+    chat: (req: IncomingMessage, res: ServerResponse) => void,
+    lookup?: (read: number) => Promise<{ status: number; body?: unknown }> | { status: number; body?: unknown },
+  ) {
+    const chats: Array<{ authorization: string | undefined }> = [];
+    const generationReads: string[] = [];
+    let clock = 0;
+    const server: Server = createServer((req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        if (lookup && req.method === 'GET' && req.url?.startsWith('/v1/generation?id=')) {
+          generationReads.push(new URL(req.url, 'http://loopback').searchParams.get('id') ?? '');
+          const answer = await lookup(generationReads.length);
+          res.writeHead(answer.status, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(answer.body ?? {}));
+          return;
+        }
+        if (req.method === 'GET' && req.url === `/v1/models/${MODEL}/endpoints`) {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ data: { endpoints: [{ provider_name: 'DeepInfra', tag: 'deepinfra', quantization: 'fp8', context_length: 128_000, max_completion_tokens: 16_384, pricing: { prompt: '0.00000014', completion: '0.00000028', request: '0' } }] } }));
+          return;
+        }
+        if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+          chats.push({ authorization: req.headers.authorization });
+          chat(req, res);
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const real = await buildApp({
+      config: loadConfig({
+        ...process.env,
+        NODE_ENV: 'test',
+        DEVDIGEST_CLONE_DIR: cloneDir,
+        ...EXPERIMENT_ENV,
+        DEVDIGEST_EXPERIMENT_GENERATION_LOOKUP: lookup ? '1' : '0',
+        DEVDIGEST_EXPERIMENT_CAPABILITY_PATH: join(capHome, '.devdigest', 'hw2-experiments', 'hw2f-itest1', 'capability.json'),
+      } as NodeJS.ProcessEnv),
+      db: pg.handle.db,
+      overrides: {
+        git: new MockGitClient({ diff: '' }),
+        github: new MockGitHubClient(),
+        // maxRetries 2 on the client: the experiment path must still send exactly one request.
+        llm: {
+          openrouter: new OpenRouterProvider(LOOPBACK_KEY, {
+            baseURL: `http://127.0.0.1:${port}/v1`,
+            maxRetries: 2,
+            sleep: async (ms) => {
+              clock += ms;
+            },
+            now: () => clock,
+          }),
+        },
+      },
+    });
+    try {
+      const slotId = nextSlot();
+      const response = await real.inject({
+        method: 'POST',
+        url: '/experiments/runs',
+        headers: { 'x-hw2-capability': token },
+        payload: {
+          pr_id: pr502, agent_id: apiAgent, slot_id: slotId, experiment: '18', condition: 'without', phase: 'exploration',
+          manifest_fingerprint: 'a'.repeat(64), reservation_usd: 0.01, expected_diff_sha256: await fixtureDiffSha(502), expected_non_skill_fingerprint: null,
+        },
+      });
+      expect(response.statusCode).toBe(202);
+      const runId = response.json().run_id as string;
+      const { run, trace } = await vi.waitFor(
+        async () => {
+          const [row] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+          const tr = await real.inject({ url: `/runs/${runId}/trace` });
+          const body = tr.statusCode === 200 ? tr.json() : null;
+          if (!row || row.status === 'running' || !body?.experiment || body.experiment.dispatch_state === 'dispatching') throw new Error('not settled');
+          return { run: row, trace: body };
+        },
+        { timeout: 15_000, interval: 100 },
+      );
+      const slot = (await real.inject({ url: `/experiments/slots/${slotId}` })).json();
+      // Every persisted or served form of the failure: run row (error), trace (log, attempts, refusal reason), slot lookup.
+      return { chats, generationReads, run, trace, slot, serialized: [JSON.stringify(run), JSON.stringify(trace), JSON.stringify(slot)] };
+    } finally {
+      await real.close();
+      await new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); });
+    }
+  }
+
+  it('a provider 429 through the real provider, SDK and extractor: one request, sanitized detail persisted, the key nowhere', async () => {
+    const { chats, run, trace, serialized } = await loopbackSlot((req, res) => {
+      res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '20', 'x-ratelimit-remaining': '0', 'x-request-id': 'req_itest_1', 'set-cookie': 'session=itestsecret' });
+      // No `message`: the SDK then builds its error message from the whole body, echoed credential included.
+      res.end(JSON.stringify({ error: { code: 429, metadata: { error_type: 'rate_limit_exceeded', provider_code: 'rate_limited', provider_name: 'DeepInfra', raw: `upstream saw ${req.headers.authorization}` } } }));
+    });
+    expect(chats).toHaveLength(1); // one generation request, no SDK retry
+    expect(chats[0]!.authorization).toBe(`Bearer ${LOOPBACK_KEY}`);
+    expect(run).toMatchObject({ status: 'failed', costUsd: null });
+    expect(run.error).toMatch(/^429 /);
+    expect(trace.experiment).toMatchObject({ dispatch_state: 'failed', usage_known: false });
+    expect(trace.experiment.attempts).toHaveLength(1);
+    expect(trace.experiment.attempts[0]).toMatchObject({
+      dispatch: 'dispatched',
+      outcome: 'http_error',
+      httpStatus: 429,
+      errorDetail: {
+        origin: 'upstream_provider',
+        code: 429,
+        errorType: 'rate_limit_exceeded',
+        providerCode: 'rate_limited',
+        providerName: 'DeepInfra',
+        upstreamRawPresent: true,
+        requestId: 'req_itest_1',
+        retryAfter: '20',
+        rateLimit: { 'x-ratelimit-remaining': '0' },
+      },
+    });
+    for (const text of serialized) for (const leaked of [LOOPBACK_KEY, 'itestsecret', 'upstream saw']) expect(text).not.toContain(leaked);
+    expect(trace.log.some((line: { msg: string }) => /Run failed: 429 /.test(line.msg))).toBe(true);
+  });
+
+  it('an HTTP 200 error body persists no openrouter_metadata and no unsafe identifier', async () => {
+    const { chats, run, trace, serialized } = await loopbackSlot((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'x-generation-id': `gen-${LOOPBACK_KEY}` });
+      res.end(JSON.stringify({
+        id: `gen-err ${req.headers.authorization}`,
+        model: '<model>',
+        error: { code: 502, message: 'Provider returned error', metadata: { provider_name: 'DeepInfra' } },
+        openrouter_metadata: {
+          requested: MODEL,
+          strategy: 'direct',
+          attempt: 1,
+          attempts: [{}],
+          endpoints: { available: [{ provider: 'DeepInfra', model: `echo ${req.headers.authorization}`, selected: true }] },
+          debug: { echoed_authorization: req.headers.authorization, internal: 'routing-itest-marker' },
+        },
+      }));
+    });
+    expect(chats).toHaveLength(1);
+    expect(run).toMatchObject({ status: 'failed', costUsd: null });
+    expect(trace.experiment).toMatchObject({ dispatch_state: 'failed', usage_known: false });
+    expect(trace.experiment.attempts[0]).toMatchObject({
+      outcome: 'http_error',
+      httpStatus: 200,
+      routerMetadataRaw: null,
+      responseId: null,
+      generationIdHeader: null,
+      servedModel: null,
+      router: { selected: [{ provider: 'DeepInfra', model: '[redacted]' }], attempt: 1, requested: MODEL, strategy: 'direct' },
+      errorDetail: { origin: 'upstream_provider', code: 502, providerName: 'DeepInfra' },
+    });
+    for (const text of serialized) for (const leaked of [LOOPBACK_KEY, 'routing-itest-marker', 'echoed_authorization', 'echo Bearer']) expect(text).not.toContain(leaked);
+  });
+
+  /** The served version OpenRouter's records name, as in HW2 Gate 3. */
+  const SERVED = 'deepseek/deepseek-v4-flash-20260423';
+  /** A completed generation as Gate 3 saw it: router metadata with `attempt: 1` and no `attempts` array. */
+  const completedChat = (_req: IncomingMessage, res: ServerResponse) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({
+      id: 'gen-itest-late-1',
+      model: MODEL,
+      choices: [{ message: { content: JSON.stringify({ verdict: 'approve', summary: 'ok', score: 100, findings: [] }) }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 900, completion_tokens: 120, cost: 0.0002 },
+      openrouter_metadata: { requested: MODEL, strategy: 'direct', attempt: 1, endpoints: { total: 15, available: [{ provider: 'DeepInfra', model: SERVED, selected: true }] } },
+    }));
+  };
+  const generationRecord = {
+    data: { id: 'gen-itest-late-1', model: SERVED, provider_name: 'DeepInfra', finish_reason: 'stop', tokens_prompt: 900, tokens_completion: 120, total_cost: 0.0002, provider_responses: [{ provider_name: 'DeepInfra', endpoint_id: 'ep-1', model_permaslug: SERVED, status: 200 }] },
+  };
+  /** What `cli.ts report` expects of a counted experiment-18 slot. */
+  const expectations18 = async () => {
+    const fixture = EXPERIMENT_FIXTURES.find((f) => f.number === 502)!;
+    return {
+      providerName: 'DeepInfra',
+      model: MODEL,
+      servedModel: SERVED,
+      intent: { derivation_id: null, head_sha: fixture.headSha, prompt_version: INTENT_PROMPT_VERSION, analysis_sha: sha256(canonicalJson(fixture.intent.analysis)) },
+      expectedDiffSha256: await fixtureDiffSha(502),
+    };
+  };
+  const runningRuns = async () => (await pg.handle.db.select({ id: t.agentRuns.id }).from(t.agentRuns).where(eq(t.agentRuns.status, 'running'))).length;
+
+  it('a generation record that appears 35 s after the response is found, persisted with the trace, and makes the slot eligible', async () => {
+    const runningDuringLookup: number[] = [];
+    const { chats, generationReads, run, trace, slot } = await loopbackSlot(completedChat, async (read) => {
+      runningDuringLookup.push(await runningRuns());
+      return read < 8 ? { status: 404 } : { status: 200, body: generationRecord }; // reads 5 s apart: the 8th is at 35 s
+    });
+    expect(chats).toHaveLength(1); // the lookup reads metadata only: no second generation
+    expect(generationReads).toEqual(Array(8).fill('gen-itest-late-1'));
+    // While the lookup ran the run was not terminal, so the runner could not settle the slot without the record.
+    expect(runningDuringLookup.every((n) => n >= 1)).toBe(true);
+    expect(run).toMatchObject({ status: 'done', costUsd: 0.0002 });
+    expect(trace.experiment).toMatchObject({ dispatch_state: 'completed', usage_known: true });
+    expect(trace.experiment.attempts[0].generation).toEqual({
+      status: 'found', providerName: 'DeepInfra', model: SERVED, finishReason: 'stop', tokensPrompt: 900, tokensCompletion: 120, totalCost: 0.0002,
+      providerResponses: [{ providerName: 'DeepInfra', endpointId: 'ep-1', modelPermaslug: SERVED, status: 200 }],
+    });
+    // The report evaluates what the slot lookup serves.
+    const [served] = slot.runs;
+    expect(evaluateSlot(served, await expectations18())).toEqual({ eligible: true, provenance: 'verified', sources: ['router_metadata', 'generation'], reasons: [] });
+  });
+
+  it('a generation record that never appears is recorded as not_found: the cost stays known, nothing is invented, the slot is not counted', async () => {
+    const { chats, generationReads, run, trace, slot } = await loopbackSlot(completedChat, () => ({ status: 404 }));
+    expect(chats).toHaveLength(1);
+    expect(generationReads).toHaveLength(13);
+    expect(run).toMatchObject({ status: 'done', costUsd: 0.0002 });
+    expect(trace.experiment).toMatchObject({ dispatch_state: 'completed', usage_known: true });
+    expect(trace.experiment.attempts[0].generation).toMatchObject({ status: 'not_found', providerName: null, model: null, providerResponses: [] });
+    const verdict = evaluateSlot(slot.runs[0], await expectations18());
+    expect(verdict).toMatchObject({ eligible: false, provenance: 'unverified', sources: ['router_metadata'] });
   });
 });

@@ -39,11 +39,21 @@ const RESULTS_DIR = join(HERE, "test-results");
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const BIN = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
 const STEP_TIMEOUT = Number(process.env.E2E_STEP_TIMEOUT ?? 60_000);
+/**
+ * Since 0.45, agent-browser launches headless Chrome with native scrollbars
+ * hidden (they take no width and cannot be grabbed). Flow 07a drags a real
+ * scrollbar thumb, so keep them, as Chrome shows them to users. Older
+ * versions ignore the variable. An explicit value in the environment wins.
+ */
+const AB_ENV = { ...process.env, AGENT_BROWSER_HIDE_SCROLLBARS: process.env.AGENT_BROWSER_HIDE_SCROLLBARS ?? "false" };
+/** agent-browser's default viewport (1280x577 inner, in a 1280x720 window); every flow starts from it. */
+const DEFAULT_VIEWPORT = { width: 1280, height: 577 };
 
 /** Run one agent-browser command; resolve with its stdout, reject on non-zero exit. */
 async function ab(args: string[]): Promise<string> {
   const { stdout } = await exec(BIN, args, {
     cwd: HERE,
+    env: AB_ENV,
     timeout: STEP_TIMEOUT,
     maxBuffer: 32 * 1024 * 1024,
   });
@@ -78,7 +88,11 @@ async function runFlow(file: string, flow: Flow): Promise<FlowResult> {
       steps.push({ label, ok: true });
       console.log(`   ✓ ${label}`);
     } catch (e) {
-      const msg = (e as Error).message.split("\n")[0];
+      // The first line of execFile's message is only "Command failed: <argv>";
+      // agent-browser says why on stderr, after any "⚠" warnings.
+      const err = e as Error & { stderr?: string };
+      const why = (err.stderr ?? "").split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith("⚠")).pop();
+      const msg = err.message.split("\n")[0] + (why ? ` (${why.slice(0, 300)})` : "");
       steps.push({ label, ok: false, detail: msg });
       console.log(`   ✗ ${label} — ${msg}`);
       // Best-effort failure screenshot for the artifact upload.
@@ -87,6 +101,13 @@ async function runFlow(file: string, flow: Flow): Promise<FlowResult> {
       break;
     }
   }
+
+  // One browser session serves every flow, and a viewport set by a flow stays
+  // until something resets it. A flow that fails before its own last step
+  // cannot restore it, so the runner does, after every flow, pass or fail.
+  await ab(["set", "viewport", String(DEFAULT_VIEWPORT.width), String(DEFAULT_VIEWPORT.height)]).catch((e) =>
+    console.log(`   ! could not restore the ${DEFAULT_VIEWPORT.width}x${DEFAULT_VIEWPORT.height} viewport: ${(e as Error).message.split("\n")[0]}`),
+  );
 
   const ok = steps.every((s) => s.ok);
   return { name: flow.name, ok, steps };

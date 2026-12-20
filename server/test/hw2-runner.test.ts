@@ -4,13 +4,24 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiError, ExperimentApi } from '../src/experiments/hw2/api.js';
 import { CAPS, charge, fits, scheduleFits, spent } from '../src/experiments/hw2/budget.js';
-import { assertPaidAuthorization, parseArgs, writeCapability } from '../src/experiments/hw2/cli.js';
+import {
+  EMPTY_SKILL_FINGERPRINT,
+  PHASE0_PAIRS,
+  assertPaidAuthorization,
+  conditionPreview,
+  expectedSkillFingerprint,
+  parseArgs,
+  phase0Problems,
+  writeCapability,
+  type ConditionPreview,
+} from '../src/experiments/hw2/cli.js';
+import { toSkillPromptBlock } from '../src/modules/reviews/helpers.js';
 import { buildReport, renderReport, type SlotRunData } from '../src/experiments/hw2/report.js';
 import { evaluateSlot, fingerprintsAgree, type FrozenExpectations } from '../src/experiments/hw2/eligibility.js';
 import { identityProblems, type StackIdentity } from '../src/experiments/hw2/identity.js';
 import { Ledger } from '../src/experiments/hw2/ledger.js';
 import { detection, experimentOutcome, matchesRule } from '../src/experiments/hw2/rules.js';
-import { reconcile, runSchedule, runSlot, type RunnerDeps, type SlotRun } from '../src/experiments/hw2/runner.js';
+import { describeErrorDetail, reconcile, runSchedule, runSlot, type RunnerDeps, type SlotRun } from '../src/experiments/hw2/runner.js';
 import { buildSchedule } from '../src/experiments/hw2/schedule.js';
 import { canonicalJson, capabilityProblem, sha256 } from '../src/modules/_shared/experiment.js';
 import { readFileSync, statSync } from 'node:fs';
@@ -99,9 +110,11 @@ describe('budget', () => {
 });
 
 const analysis = { claimed_purpose: 'x' };
+const SERVED = 'deepseek/deepseek-v4-flash-20260423';
 const frozen: FrozenExpectations = {
   providerName: 'DeepInfra',
   model: 'deepseek/deepseek-v4-flash',
+  servedModel: SERVED,
   intent: { derivation_id: null, head_sha: 'b502', prompt_version: 3, analysis_sha: sha256(canonicalJson(analysis)) },
   expectedDiffSha256: 'd'.repeat(64),
 };
@@ -109,8 +122,8 @@ const okAttempt = {
   dispatch: 'dispatched',
   outcome: 'valid',
   servedModel: 'deepseek/deepseek-v4-flash',
-  router: { selected: [{ provider: 'DeepInfra', model: 'deepseek/deepseek-v4-flash' }], attempt: 1, attemptsCount: 1 },
-  generation: { status: 'found', providerName: 'DeepInfra', model: 'deepseek/deepseek-v4-flash', providerResponses: [{ providerName: 'DeepInfra' }] },
+  router: { selected: [{ provider: 'DeepInfra', model: SERVED }], attempt: 1, attemptsCount: 1 },
+  generation: { status: 'found', providerName: 'DeepInfra', model: SERVED, providerResponses: [{ providerName: 'DeepInfra', modelPermaslug: SERVED, status: 200 }] },
 };
 const traceWith = (attempt: Record<string, unknown>, patch: Record<string, unknown> = {}, intentPatch: Record<string, unknown> = {}) => ({
   experiment: { dispatch_state: 'completed', diff_sha256: 'd'.repeat(64), attempts: [attempt], ...patch },
@@ -310,6 +323,31 @@ describe('runner orchestration (fake API, no network)', () => {
     expect(spent(ledger.slots().values())).toBeCloseTo(0.05);
   });
 
+  it('a run that never settles (its terminal record was never persisted) is ambiguous at the runner deadline: full reservation, no replay, and a late record cannot rewrite it', async () => {
+    api.settle = (slotId, runId) => ({ runs: [{ run_id: runId, status: 'running', cost_usd: null, experiment: { slot_id: slotId, dispatch_state: 'dispatching' } }] });
+    deps = { ...deps, pollTimeoutMs: 50 };
+    expect(await runSlot(deps, slotRun('c-18-with-1'))).toMatchObject({ state: 'ambiguous', costUsd: null, reason: 'poll timeout', infraFailure: true });
+    expect(spent(ledger.slots().values())).toBeCloseTo(0.05);
+    await expect(runSlot(deps, slotRun('c-18-with-1'))).rejects.toThrow(/never replayed/);
+    expect(api.calls.filter((c) => c.path === '/experiments/runs')).toHaveLength(1);
+    api.slots.set('c-18-with-1', { runs: [{ run_id: 'run-c-18-with-1', status: 'done', cost_usd: 0.0002, experiment: { dispatch_state: 'completed', usage_known: true } }] });
+    await reconcile(deps);
+    expect(ledger.slots().get('c-18-with-1')).toMatchObject({ state: 'ambiguous' });
+    expect(spent(ledger.slots().values())).toBeCloseTo(0.05);
+  });
+
+  it('a run that settles before the runner deadline is recorded with its outcome, however long it took', async () => {
+    let polls = 0;
+    api.settle = (slotId, runId) => ({ get runs() {
+      polls++;
+      return polls < 5
+        ? [{ run_id: runId, status: 'running', cost_usd: null, experiment: { slot_id: slotId, dispatch_state: 'dispatching' } }]
+        : [{ run_id: runId, status: 'done', cost_usd: 0.0004, experiment: { slot_id: slotId, dispatch_state: 'completed', usage_known: true, attempts: [{ outcome: 'valid' }] } }];
+    } });
+    expect(await runSlot(deps, slotRun('c-18-with-1'))).toMatchObject({ state: 'completed', costUsd: 0.0004 });
+    expect(api.calls.filter((c) => c.path === '/experiments/runs')).toHaveLength(1);
+  });
+
   it('reconciles a crashed runner: a settled slot is recorded, an unknown one becomes ambiguous', async () => {
     ledger.append({ slot_id: 'c-18-with-1', phase: 'confirmatory', reservation_usd: 0.05, state: 'dispatched', run_id: 'run-a' });
     ledger.append({ slot_id: 'c-18-without-1', phase: 'confirmatory', reservation_usd: 0.05, state: 'reserved' });
@@ -335,6 +373,27 @@ describe('runner orchestration (fake API, no network)', () => {
     expect(results.map((r) => r.state)).toEqual(['completed', 'refused']);
     expect(stopped).toMatch(/exploration budget/);
     expect(api.calls.filter((c) => c.path === '/experiments/runs')).toHaveLength(1);
+  });
+
+  it('a failed slot charges its reservation, is never retried, and the log line carries the sanitized diagnosis', async () => {
+    const errorDetail = {
+      origin: 'upstream_provider', code: 429, message: 'Provider returned error', errorType: 'rate_limit_exceeded',
+      providerCode: 'rate_limited', providerName: 'DeepInfra', limitSource: null, upstreamRawPresent: true,
+      requestId: 'req_1', retryAfter: '20', rateLimit: {}, redacted: false,
+    };
+    api.settle = (slotId, runId) => ({
+      runs: [{ run_id: runId, status: 'failed', cost_usd: null, experiment: { slot_id: slotId, dispatch_state: 'failed', usage_known: false, refusal_reason: '429 Provider returned error', attempts: [{ outcome: 'http_error', errorDetail }] } }],
+    });
+    logs.length = 0;
+    const { results, stopped } = await runSchedule(deps, [slotRun('x-18-without-1', 'exploration', 0.01)]);
+    expect(results).toMatchObject([{ state: 'failed', costUsd: null, infraFailure: true }]);
+    expect(stopped).toBeNull();
+    expect(spent(ledger.slots().values(), 'exploration')).toBeCloseTo(0.01); // unknown cost: the full reservation
+    expect(api.calls.filter((c) => c.path === '/experiments/runs')).toHaveLength(1);
+    expect(logs).toContain(
+      'x-18-without-1: failed — 429 Provider returned error (origin upstream_provider, provider DeepInfra, error_type rate_limit_exceeded, provider_code rate_limited, retry-after 20, request req_1)',
+    );
+    expect(describeErrorDetail(null)).toBeNull();
   });
 
   it('stops on a guard refusal in the confirmatory phase', async () => {
@@ -388,7 +447,7 @@ describe('strict single-attempt proof (negative cases)', () => {
     ['router attempts count missing', routerOnly({ selected: okAttempt.router.selected, attempt: 1, attemptsCount: null })],
     ['router attempt number missing', routerOnly({ selected: okAttempt.router.selected, attempt: null, attemptsCount: 1 })],
     ['empty generation provider responses and no router metadata', { ...okAttempt, router: null, generation: { ...okAttempt.generation, providerResponses: [] } }],
-    ['missing generation provider responses and no router metadata', { ...okAttempt, router: null, generation: { status: 'found', providerName: 'DeepInfra', model: 'deepseek/deepseek-v4-flash' } }],
+    ['missing generation provider responses and no router metadata', { ...okAttempt, router: null, generation: { status: 'found', providerName: 'DeepInfra', model: SERVED } }],
   ])('is ineligible when %s', (_label, attempt) => {
     const verdict = evaluateSlot(traceWith(attempt), frozen);
     expect(verdict.eligible).toBe(false);
@@ -551,5 +610,177 @@ describe('spending capability', () => {
   it('refuses a budget above the phase cap or an excessive lifetime', () => {
     expect(() => writeCapability({ stackId: 'hw2f-abcd', phase: 'confirmatory', budgetUsd: 1.01, hours: 2, home, now })).toThrow(/at most \$1/);
     expect(() => writeCapability({ stackId: 'hw2f-abcd', phase: 'exploration', budgetUsd: 0.1, hours: 100, home, now })).toThrow(/hours/);
+  });
+});
+
+/** A stand-in for the stack's API: links per agent, and a preview whose Skill fingerprint follows the links, as the server's does. */
+class FakePreviewApi extends ExperimentApi {
+  links = new Map<string, string[]>([
+    ['tqr', ['s-behavior', 's-edge']],
+    ['api', ['s-break']],
+  ]);
+  previews: Array<{ condition: string; links: string[] }> = [];
+  mode: 'faithful' | 'ignore-link-writes' | 'skill-always' | 'wrong-skill' | 'throw' = 'faithful';
+  static readonly skills = [
+    { id: 's-behavior', name: 'Behavioral Coverage', body: 'b' },
+    { id: 's-edge', name: 'Edge Cases and Error Paths', body: 'e' },
+    { id: 's-break', name: 'breaking-change', body: 'k' },
+  ];
+  constructor() {
+    super('http://127.0.0.1:1');
+  }
+  override async request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+    const reply = (value: unknown) => value as T;
+    if (method === 'GET' && path === '/repos') return reply([{ id: 'repo', full_name: 'acme/payments-api' }]);
+    if (method === 'GET' && path === '/repos/repo/pulls') return reply([{ id: 'pr501', number: 501 }, { id: 'pr502', number: 502 }]);
+    if (method === 'GET' && path === '/agents') {
+      return reply([
+        { id: 'tqr', name: 'Test Quality Reviewer', system_prompt: 'p', model: 'm', strategy: 'single-pass', repo_intel: false },
+        { id: 'api', name: 'API Contract Reviewer', system_prompt: 'p', model: 'm', strategy: 'single-pass', repo_intel: false },
+      ]);
+    }
+    if (method === 'GET' && path === '/skills') return reply(FakePreviewApi.skills);
+    const linksPath = /^\/agents\/([^/]+)\/skills$/.exec(path);
+    if (linksPath && method === 'GET') return reply((this.links.get(linksPath[1]!) ?? []).map((id) => ({ skill_id: id })));
+    if (linksPath && method === 'POST') {
+      const ids = (body as { skill_ids: string[] }).skill_ids;
+      const restoring = ids.length > 1 || this.previews.length > 0;
+      if (this.mode !== 'ignore-link-writes' || restoring) this.links.set(linksPath[1]!, [...ids]);
+      return reply([]);
+    }
+    if (method === 'POST' && path === '/experiments/preview') {
+      const { agent_id, condition } = body as { agent_id: string; condition: string };
+      const current = this.links.get(agent_id) ?? [];
+      this.previews.push({ condition, links: current });
+      if (this.mode === 'throw') throw new ApiError(500, null, 'preview failed');
+      // The server hashes the linked skills' prompt blocks (requestFingerprints).
+      const blocks = (this.mode === 'wrong-skill' ? ['s-behavior'] : current).map((id) => toSkillPromptBlock(FakePreviewApi.skills.find((s) => s.id === id)!));
+      const skill = this.mode === 'skill-always' ? sha256('a forced skill') : sha256(canonicalJson(blocks));
+      return reply({
+        ok: true,
+        reason: null,
+        block: {
+          non_skill_fingerprint: sha256(`non-Skill request of ${agent_id}`),
+          skill_fingerprint: skill,
+          preflight: { input_upper_bound: 9000 + 500 * current.length, output_cap: 16000, price_input_per_token: 9e-8, price_output_per_token: 1.8e-7, price_source: 'fake', worst_case_usd: 0.006 },
+        },
+      });
+    }
+    throw new Error(`unexpected ${method} ${path}`);
+  }
+}
+
+describe('condition-faithful preview (runner `preview` command, fake API)', () => {
+  it('previews "with" on exactly the target skill, then restores the original links', async () => {
+    const api = new FakePreviewApi();
+    const result = await conditionPreview(api, { experiment: '17', condition: 'with', reservationUsd: 0.02 });
+    expect(api.previews).toEqual([{ condition: 'with', links: ['s-edge'] }]);
+    expect(result).toMatchObject({ ok: true, problems: [], reviewer: 'Test Quality Reviewer', linked_skills: ['Edge Cases and Error Paths'], worst_case_usd: 0.006 });
+    expect(result.skill_fingerprint).toBe(expectedSkillFingerprint('with', { name: 'Edge Cases and Error Paths', body: 'e' }));
+    expect(result.skill_fingerprint).toBe(result.expected_skill_fingerprint);
+    expect(api.links.get('tqr')).toEqual(['s-behavior', 's-edge']); // restored
+  });
+
+  it('previews "without" on no skills, then restores the original links', async () => {
+    const api = new FakePreviewApi();
+    const result = await conditionPreview(api, { experiment: '18', condition: 'without', reservationUsd: 0.02 });
+    expect(api.previews).toEqual([{ condition: 'without', links: [] }]);
+    expect(result).toMatchObject({ ok: true, linked_skills: [], skill_fingerprint: EMPTY_SKILL_FINGERPRINT });
+    expect(api.links.get('api')).toEqual(['s-break']);
+  });
+
+  it('restores the original links even when the preview fails', async () => {
+    const api = new FakePreviewApi();
+    api.mode = 'throw';
+    await expect(conditionPreview(api, { experiment: '17', condition: 'without', reservationUsd: 0.02 })).rejects.toThrow(/preview failed/);
+    expect(api.links.get('tqr')).toEqual(['s-behavior', 's-edge']);
+  });
+
+  it('fails closed when the links did not take, or the Skill fingerprint contradicts the condition', async () => {
+    const stuck = new FakePreviewApi();
+    stuck.mode = 'ignore-link-writes';
+    const notApplied = await conditionPreview(stuck, { experiment: '17', condition: 'with', reservationUsd: 0.02 });
+    expect(notApplied.ok).toBe(false);
+    expect(notApplied.problems.join(' ')).toMatch(/linked skills are \[Behavioral Coverage, Edge Cases and Error Paths\], expected \[Edge Cases and Error Paths\]/);
+
+    const contradicting = new FakePreviewApi();
+    contradicting.mode = 'skill-always';
+    const wrong = await conditionPreview(contradicting, { experiment: '17', condition: 'without', reservationUsd: 0.02 });
+    expect(wrong.ok).toBe(false);
+    expect(wrong.problems).toContain('a without preview carried a Skill');
+  });
+
+  it('fails closed when a "with" preview carries a Skill, but not the target alone', async () => {
+    // Non-empty is not enough: the fingerprint must be the target skill's block.
+    const other = new FakePreviewApi();
+    other.mode = 'wrong-skill';
+    const wrong = await conditionPreview(other, { experiment: '17', condition: 'with', reservationUsd: 0.02 });
+    expect(wrong.skill_fingerprint).not.toBe(EMPTY_SKILL_FINGERPRINT);
+    expect(wrong.ok).toBe(false);
+    expect(wrong.problems).toContain('the Skill fingerprint is not that of Edge Cases and Error Paths alone');
+
+    const forced = new FakePreviewApi();
+    forced.mode = 'skill-always';
+    const arbitrary = await conditionPreview(forced, { experiment: '18', condition: 'with', reservationUsd: 0.02 });
+    expect(arbitrary.ok).toBe(false);
+    expect(arbitrary.problems).toContain('the Skill fingerprint is not that of breaking-change alone');
+  });
+
+  it('rejects an unknown condition or experiment before touching any link', async () => {
+    const api = new FakePreviewApi();
+    await expect(conditionPreview(api, { experiment: '17', condition: 'maybe', reservationUsd: 0.02 })).rejects.toThrow(/--condition/);
+    await expect(conditionPreview(api, { experiment: '99', condition: 'with', reservationUsd: 0.02 })).rejects.toThrow(/--experiment/);
+    expect(api.previews).toEqual([]);
+  });
+});
+
+describe('Phase 0 check over the four saved previews (`phase0-check`)', () => {
+  const approved = { reservationUsd: 0.01, outputCap: 16000 };
+  const targets = {
+    '17': { name: 'Edge Cases and Error Paths', body: 'e' },
+    '18': { name: 'breaking-change', body: 'k' },
+  };
+  const fourPreviews = async (): Promise<Record<string, ConditionPreview>> => {
+    const out: Record<string, ConditionPreview> = {};
+    for (const pair of PHASE0_PAIRS) {
+      const [experiment, condition] = pair.split('-') as [string, string];
+      out[pair] = await conditionPreview(new FakePreviewApi(), { experiment, condition, reservationUsd: 0.01 });
+    }
+    return out;
+  };
+
+  it('passes four faithful previews at the approved reservation and cap', async () => {
+    const previews = await fourPreviews();
+    expect(phase0Problems(previews, { ...approved, targets })).toEqual([]);
+  });
+
+  type Mutation = (previews: Record<string, ConditionPreview>) => void;
+  const otherSkill = expectedSkillFingerprint('with', { name: 'Behavioral Coverage', body: 'b' });
+  it.each<[string, Mutation, RegExp]>([
+    ['non-Skill fingerprints differ within an experiment', (p) => (p['17-without']!.non_skill_fingerprint = 'f'.repeat(64)), /experiment 17: non-Skill fingerprints differ between with/],
+    ['a with preview carries another skill', (p) => (p['17-with']!.skill_fingerprint = otherSkill), /17-with: Skill fingerprint .* is not the expected Edge Cases and Error Paths alone/],
+    ['a with preview carries an arbitrary non-empty fingerprint', (p) => (p['18-with']!.skill_fingerprint = 'a'.repeat(64)), /18-with: Skill fingerprint .* is not the expected breaking-change alone/],
+    ['a without preview carries a Skill', (p) => (p['18-without']!.skill_fingerprint = p['18-with']!.skill_fingerprint), /18-without: Skill fingerprint .* is not the expected no Skills/],
+    ['a with preview carries no Skill', (p) => (p['17-with']!.skill_fingerprint = EMPTY_SKILL_FINGERPRINT), /17-with: Skill fingerprint .* is not the expected/],
+    ['a preview is missing', (p) => delete p['17-without'], /17-without: no saved preview/],
+    ['a file holds another pair', (p) => (p['18-with'] = { ...p['17-with']! }), /18-with: holds the preview of 17 \/ with/],
+    ['the links are not the condition\'s', (p) => (p['17-with']!.linked_skills = ['Behavioral Coverage', 'Edge Cases and Error Paths']), /17-with: linked skills/],
+    ['a preview at another reservation', (p) => (p['18-with']!.reservation_usd = 0.05), /18-with: previewed at reservation 0.05, not 0.01/],
+    ['a preview at another cap', (p) => (p['17-without']!.output_cap = 4000), /17-without: output cap 4000, not 16000/],
+    ['a refused preview', (p) => Object.assign(p['18-without']!, { ok: false, problems: ['the preview was refused: x'] }), /18-without: not ok/],
+    ['no non-Skill fingerprint, even when both are equal', (p) => { p['18-with']!.non_skill_fingerprint = null; p['18-without']!.non_skill_fingerprint = null; }, /18-with: no non-Skill fingerprint/],
+    ['the worst case outgrows the reservation', (p) => (p['17-with']!.worst_case_usd = 0.009), /1\.2 × the largest worst case \(\$0\.010800\) exceeds the reservation \$0\.01/],
+  ])('fails when %s', async (_label, mutate, problem) => {
+    const previews = await fourPreviews();
+    mutate(previews);
+    const problems = phase0Problems(previews, { ...approved, targets });
+    expect(problems.join('\n')).toMatch(problem);
+  });
+
+  it('fails when the target skill is missing on the stack or its body changed', async () => {
+    const previews = await fourPreviews();
+    expect(phase0Problems(previews, { ...approved, targets: { '18': targets['18'] } }).join('\n')).toMatch(/17-with: target skill Edge Cases and Error Paths not found/);
+    const edited = { ...targets, '17': { name: 'Edge Cases and Error Paths', body: 'e, edited' } };
+    expect(phase0Problems(previews, { ...approved, targets: edited }).join('\n')).toMatch(/17-with: Skill fingerprint .* is not the expected/);
   });
 });
