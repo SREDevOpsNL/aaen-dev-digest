@@ -14,13 +14,18 @@ const EXPERIMENT = {
   DEVDIGEST_EXPERIMENT_STACK_ID: 'hw2f-rate0001', DEVDIGEST_EXPERIMENT_PROVIDER: 'deepinfra/fp8', DEVDIGEST_EXPERIMENT_MODEL: 'deepseek/deepseek-v4-flash',
   DEVDIGEST_EXPERIMENT_MAX_OUTPUT_TOKENS: '16000', DEVDIGEST_EXPERIMENT_PRICE_INPUT: '0.00000009', DEVDIGEST_EXPERIMENT_PRICE_OUTPUT: '0.00000018',
 };
-async function statuses(env: Record<string, string>, n: number, remoteAddress = '127.0.0.1') {
+type Probe = { method?: 'GET' | 'POST'; url?: string; routeLimit?: number };
+async function statuses(env: Record<string, string>, n: number, remoteAddress = '127.0.0.1', probe: Probe = {}) {
   const app = await buildApp({ config: loadConfig({ NODE_ENV: 'development', LOG_LEVEL: 'silent', DATABASE_URL: TEST_DATABASE_URL, ...env } as NodeJS.ProcessEnv) });
   try {
     // A route with no database work, registered like any module route, so the global limit covers it.
-    app.get('/__rate-probe', async () => ({ ok: true }));
+    const config = probe.routeLimit === undefined ? {} : { rateLimit: { max: probe.routeLimit, timeWindow: '1 minute' } };
+    app.get('/__rate-probe', { config }, async () => ({ ok: true }));
     const out: number[] = [];
-    for (let i = 0; i < n; i++) out.push((await app.inject({ method: 'GET', url: '/__rate-probe', remoteAddress })).statusCode);
+    for (let i = 0; i < n; i++) {
+      const res = await app.inject({ method: probe.method ?? 'GET', url: probe.url ?? '/__rate-probe', remoteAddress, ...(probe.method === 'POST' ? { payload: {} } : {}) });
+      out.push(res.statusCode);
+    }
     return out;
   } finally {
     await app.close();
@@ -40,5 +45,19 @@ describe('rate limit on an experiment stack', () => {
     const s = await statuses({}, 125);
     expect(s.slice(0, 120).filter((x) => x === 429)).toHaveLength(0);
     expect(s.slice(120).every((x) => x === 429)).toBe(true);
+  }, 60_000);
+
+  // @fastify/rate-limit copies the global allowList into every route with its
+  // own `config.rateLimit`, so a plain loopback check would lift those limits too.
+  it('experiment mode: a route with its own limit keeps it for loopback', async () => {
+    const s = await statuses(EXPERIMENT, 6, '127.0.0.1', { routeLimit: 3 });
+    expect(s).toEqual([200, 200, 200, 429, 429, 429]);
+  }, 60_000);
+
+  it('experiment mode: the paid dispatch POST /experiments/runs keeps its 10 per minute for loopback', async () => {
+    // An empty body fails validation (422), which runs after the limiter, so no run is ever started.
+    const s = await statuses(EXPERIMENT, 12, '127.0.0.1', { method: 'POST', url: '/experiments/runs' });
+    expect(s.slice(0, 10).filter((x) => x === 429)).toHaveLength(0);
+    expect(s.slice(10)).toEqual([429, 429]);
   }, 60_000);
 });

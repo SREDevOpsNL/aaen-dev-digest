@@ -325,6 +325,20 @@ correction. Repo-intel remains server-scoped;
   (`API_REQUEST_TIMEOUT_MS`), `server/test/hw2-api-timeout.test.ts`, which
   fails when the signal is removed.
 
+- **2026-12-20** — `@fastify/rate-limit` 11 copies the global options into
+  every route that sets its own `config.rateLimit` (`mergeParams` is an
+  `Object.assign` of the global and route options). A global `allowList`
+  therefore lifts the per-route limits too, not only the global one. Correction
+  to the 2026-10-24 rate-limit entry above: as first written, the
+  experiment-mode loopback exemption also lifted the paid dispatch's 10 per
+  minute (`POST /experiments/runs`). A probe route limited to 3 answered six
+  200s from loopback, against three 200s and three 429s without the
+  exemption. To exempt a client from the global limit alone, have `allowList`
+  also check that `req.routeOptions.config?.rateLimit` is unset. Evidence:
+  `server/src/app.ts` (`loopbackOnGlobalLimit`),
+  `server/test/experiment-rate-limit.test.ts` (the two route-limit tests fail
+  when the route check is removed).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
