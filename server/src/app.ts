@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -39,6 +39,19 @@ export interface BuildAppOptions {
  * DI container and the statically-registered feature modules, plus a structured
  * error handler returning the ApiErrorBody envelope.
  */
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * Exempts an experiment stack's own loopback clients from the global limit
+ * only. @fastify/rate-limit copies the global options, `allowList` included,
+ * into every route that sets its own `config.rateLimit`, so a plain loopback
+ * check would also lift those limits, among them the paid dispatch's 10 per
+ * minute (`POST /experiments/runs`). A route with its own limit keeps it.
+ */
+function loopbackOnGlobalLimit(req: FastifyRequest): boolean {
+  return LOOPBACK.has(req.ip) && req.routeOptions.config?.rateLimit == null;
+}
+
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const config = opts.config ?? loadConfig();
   // A test must not reach a real database: the stale-run reaper below writes
@@ -98,8 +111,16 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   // Global rate limit. Disabled under test so integration suites can hammer
   // endpoints via inject(); per-route overrides live on the routes themselves.
+  // An experiment stack is loopback-only and its runner, checks and previews
+  // are its only clients: the limit would only refuse their own calls (a
+  // pre-dispatch check, a dispatch recorded as refused), so loopback is exempt
+  // from the global limit. Routes with their own limit keep it.
   if (config.nodeEnv !== 'test') {
-    await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
+    await app.register(rateLimit, {
+      max: 120,
+      timeWindow: '1 minute',
+      ...(config.experiment ? { allowList: loopbackOnGlobalLimit } : {}),
+    });
   }
 
   // Liveness check (no module, no DB, no rate limit).
