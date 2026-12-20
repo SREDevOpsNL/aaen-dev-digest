@@ -11,6 +11,7 @@
     { "cmd": ["find", "role", "button", "click", "--name", "Preview skill Behavioral Coverage"], "label": "click the skill card" },
     { "cmd": ["wait", "--text", "Open details"], "label": "side preview opens" },
     { "cmd": ["wait", "--url", "/skills"], "label": "preview did not leave the Skills page" },
+    { "cmd": ["wait", "--fn", "document.getAnimations().every((a) => a.playState !== 'running')"], "label": "the preview drawer has finished sliding in (a click during the slide lands on the backdrop and closes it)" },
     { "cmd": ["find", "role", "button", "click", "--name", "Open details"], "label": "open the full skill page" },
     { "cmd": ["wait", "--url", "tab=config"], "label": "skill detail page reached" },
     { "cmd": ["wait", "--text", "Versioning"], "label": "detail tabs render, with the Versioning tab" },
