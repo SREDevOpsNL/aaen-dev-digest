@@ -331,6 +331,37 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   (`subagentCall`, `delegatePrompt`); the architecture-reviewer skills
   probe of 2026-12-21 (placeholder, then the report in a second `result`).
 
+- **2026-12-21** — A Claude Code session opened in a worktree may spawn only
+  the subagents of the checkout its agent registry was loaded from, not those
+  of its own worktree. The PR B orchestrator ran in a worktree at `11723c3`
+  with eight `.claude/agents/` definitions, but its Agent tool answered
+  `Agent type 'researcher' not found` and offered only the two agents of the
+  main checkout, which was on an older branch. A headless `claude -p` session
+  started **in** the worktree discovered all eight. To run agents that exist
+  only on a branch, start the session from that worktree (or a headless one
+  there that delegates in the foreground). Evidence:
+  `docs/plans/L03-agent-workflow/run-1/README.md` (`How the agents were run`);
+  `ls /home/dmitri/projects/aaen-dev-digest/.claude/agents` listed two files.
+
+- **2026-12-21** — Two facts for counting a subagent's tokens in Claude Code
+  2.1.318.
+  - **The stream undercounts it.** In a headless `stream-json` session, the
+    subagent events in the parent stream carried 37 output tokens for a
+    researcher whose own transcript has 11,130. Count from
+    `~/.claude/projects/<dir>/<session>/subagents/agent-<id>.jsonl`, once per
+    API message id (the last record of an id holds its final usage). The
+    session total is `result.modelUsage`; the wrapper is the total minus its
+    subagents. The sibling `agent-<id>.meta.json` records `agentType` and
+    `requestShape` (`foreground`).
+  - **`--permission-mode acceptEdits` does not cover `.claude/`.** A
+    doc-writer told to edit `.claude/agents/README.md` was denied ("you
+    haven't granted it yet"), while edits elsewhere in the same worktree
+    went through.
+
+  Evidence: `docs/plans/L03-agent-workflow/run-1/usage.json`,
+  `reports/08-doc-writer.md`; the accounting script is described in that
+  run's README (`Token usage`).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at
@@ -401,6 +432,19 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   stale merge `1bd79ff` on `afe32c2`, and 40088325757, merge `f7dc98c` on
   `af1a10d`); PRs #46 and #47, whose checks were re-run that way before
   merging.
+
+- **2026-12-21** — Extends the 2026-10-13 `reviewer-core/node_modules`
+  entry above: without it, the **hermetic** server suite also fails, not only
+  the typecheck. In-process tests resolve `reviewer-core` through vitest's
+  alias and `server/node_modules`, but four tests spawn the real entrypoint or
+  `cli.ts` with `tsx`, which resolves `openai` from `reviewer-core/src`'s
+  own directory: `experiment-loopback.test.ts` (2, "server exited early"),
+  `hw2-authorize-guard.test.ts` (expected 1 capability, got 0) and
+  `test-database-isolation.test.ts` (60 s timeout). The cause is printed only
+  in the child's stderr: `ERR_MODULE_NOT_FOUND: Cannot find package 'openai'`.
+  With both installs the suite passes 375 of 375. Evidence:
+  `docs/plans/L03-agent-workflow/run-1/logs/llm-abort/r2-1.log`,
+  `logs/hermetic-merged.log`.
 
 ## Session Notes
 

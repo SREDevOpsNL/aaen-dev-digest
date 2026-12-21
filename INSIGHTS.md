@@ -254,3 +254,25 @@ says which file a finding goes in.
   tokens and 10.7k output tokens, $1.93 API-equivalent (subscription usage,
   not free). Evidence: `scripts/probe-dev-agents.mjs`;
   `.claude/agents/README.md` (`Verification`).
+
+- **2026-12-21 — L03 harness PR B: the first real multi-agent run.** Eight
+  agents ran the README's order on a doc-and-test bundle from a frozen brief
+  and checklist. The plan-verifier passed 18 of 18 rows. Three findings:
+  - **Agent claims needed checking, and two were false.** The test-writer and
+    the architecture-reviewer both said the base used an undeclared `report`
+    variable; it occurs 0 times there. An implementer's four suite failures
+    came from its own skipped `npm ci`, not the code. The orchestrator re-ran
+    every check rather than citing a report.
+  - **The `llm-abort` flake did not reproduce.** 48 runs, 288 test
+    executions, including three concurrent suites and full CPU saturation,
+    gave 0 failures, so the file is unchanged. `:83-84` would fail with 0
+    requests if the timeout beat the connect; that stays a hypothesis.
+  - **Cost:** 11 subagent sessions, 4.35M tokens (87k output, mostly cache
+    reads), plus 1.20M in delegation wrappers; $5.71 API-equivalent,
+    subscription usage, not free, and 0 billed calls. The planner (opus) was
+    40% of the agents' tokens.
+
+  Evidence: `docs/plans/L03-agent-workflow/run-1/` (`README.md`,
+  `plan-verifier.md`, `llm-abort-investigation.md`); the tooling facts are
+  in [`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes)
+  (2026-12-21).
