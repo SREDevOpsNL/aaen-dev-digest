@@ -91,7 +91,7 @@ warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
 command -v docker >/dev/null || { echo "docker not found"; exit 1; }
 command -v pnpm   >/dev/null || { echo "pnpm not found (npm i -g pnpm)"; exit 1; }
 command -v agent-browser >/dev/null || \
-  warn "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"
+  warn "agent-browser not found — install once: npm i -g agent-browser@0.45.1 && agent-browser install"
 [ "$SERVE" -eq 0 ] || command -v ss >/dev/null || { echo "ss not found (iproute2): --serve checks its listeners with it"; exit 1; }
 
 # Every listener on these ports must be 127.0.0.1 only. Reads the kernel's

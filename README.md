@@ -220,7 +220,7 @@ locally, install the prerequisites once — the runner installs `server/`,
 drive the `agent-browser` CLI:
 
 ```sh
-npm i -g agent-browser && agent-browser install   # CLI + Chrome for Testing
+npm i -g agent-browser@0.45.1 && agent-browser install   # CLI + Chrome for Testing
 cd e2e && npm install
 ```
 

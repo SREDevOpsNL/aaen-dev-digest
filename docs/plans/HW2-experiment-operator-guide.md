@@ -1020,14 +1020,23 @@ python3 -I -c 'import re, sys; from decimal import Decimal; a, n, m = sys.argv[1
      on this stack or on any other, stops before it checks or authorizes
      anything, so two such lifecycles can never both be sized against the
      same remaining envelope.
-   - **What the lock does not cover.** Only this block takes it. The other
-     `authorize` commands in this guide do not:
+   - **What the lock does not cover.** Only this block takes
+     `authorization.lock`. The other `authorize` commands in this guide do not:
      - the example in [Authorizing a paid phase](#authorizing-a-paid-phase-server-side-capability);
      - X2's step 6 (X2 is closed);
      - Gate 4's step 6;
      - `cli.ts authorize` run by hand.
 
-     Never run any of them while an X3 lifecycle may be running.
+     Each of those four runs `cli.ts authorize`, which itself
+     (`writeCapability`): writes `capability.json` and `capability.token`
+     exclusively with mode 0600, so it never replaces an existing file and
+     refuses a symlink at either path; refuses while another stack's directory
+     holds a `capability.json`; and holds
+     `~/.devdigest/hw2-experiments/authorize.lock` for the duration of that one
+     command, refusing a leftover lock rather than stealing it. That
+     `authorize.lock` is a different lock: it does not run the cross-stack
+     envelope check, and it is not held across the lifecycle. Never run any of
+     them while an X3 lifecycle may be running.
    - **Cross-stack check.** It uses `xs_cross_stack_check` and `XS_MAX`.
    - **Slot.** The slot comes from step 5's variables.
 

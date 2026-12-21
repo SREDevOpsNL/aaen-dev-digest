@@ -1,0 +1,34 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 1). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every validation your task lists; skip none. Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T3.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy may be an untracked file inside server/test/ that is deleted before validation and never staged; do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; T4 validation is docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs` (its changed e2e files are Markdown; CI runs the hermetic e2e suite).
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### T3: Server-side and HW2 documentation (Part C.1 and C.2). Rows C1, C2, C3, C4; contributes to D2.
+
+- **Files:**
+  - `docs/plans/HW2-experiment-operator-guide.md`
+  - `server/docs/architecture.md`
+  - `docs/architecture/00_ARCHITECTURE_OVERVIEW.md`
+- **Behaviour:**
+  1. **Guide.** Rewrite only the "What the lock does not cover" bullet (`:1023-1030`). Prose only: no bash fence may be edited or added. It must state:
+     - Only this block takes `authorization.lock`. The four listed `authorize` paths do not take it. Keep the list.
+     - Each of the four runs `cli.ts authorize`, which itself:
+       - writes `capability.json` and `capability.token` exclusively with mode 0600, so it never replaces an existing file and refuses a symlink at either path;
+       - refuses while another stack's directory holds a `capability.json`;
+       - holds `~/.devdigest/hw2-experiments/authorize.lock` for the duration of that one command, and refuses a leftover lock rather than stealing it.
+     - Without overstating: `authorize.lock` is a different lock. It does not run the cross-stack envelope check, and it is not held across the lifecycle. Keep "Never run any of them while an X3 lifecycle may be running."
+     - Cite `writeCapability` by name, not by line.
+  2. **`server/docs/architecture.md`, boot step 5 (`:22-24`).** Next to the 120/min limit, add the exemption:
+     - it applies only in experiment mode (`config.experiment`, from the `DEVDIGEST_EXPERIMENT_*` variables);
+     - only for loopback clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`);
+     - only on routes with no `config.rateLimit` of their own;
+     - route-level limits still apply, for example `POST /experiments/runs` at 10/min;
+     - see `loopbackOnGlobalLimit`.
+     Also correct this sentence's stale `src/app.ts:89-96` to the current registration lines, re-read on the merged tree.
+  3. **Overview, security list (`:534`).** Extend the global-limit bullet with the same scope in one clause, keeping the separate route-limit bullet.
+- **Skills:** `security` (scope wording that does not overstate), `fastify-best-practices` (rate-limit semantics).
+- **Validation:**
+  1. Docs-only routing: every relative link in the three files resolves. Use a throwaway one-liner run from the scratchpad, not committed, and report the links it checked.
+  2. Because the guide is a test fixture: `cd server && pnpm exec vitest run test/hw2-settlement-runbook.test.ts`, after the installs listed under T1.
+

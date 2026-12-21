@@ -1,0 +1,27 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 1). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every validation your task lists; skip none. Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T4.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy may be an untracked file inside server/test/ that is deleted before validation and never staged; do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; T4 validation is docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs` (its changed e2e files are Markdown; CI runs the hermetic e2e suite).
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### T4: agent-browser pin (Part C.3). Rows C5, C6, C7; contributes to D2.
+
+- **Files:**
+  - `README.md` (`:223`)
+  - `TESTING.md` (`:77`)
+  - `e2e/AGENTS.md` (`:16`)
+  - `e2e/README.md` (`:53`)
+  - `scripts/e2e.sh` (`:94`)
+  - `e2e/docs/agent-browser-usage.md` (`:4-8`)
+- **Behaviour:**
+  1. Every install command becomes `npm i -g agent-browser@0.45.1 && agent-browser install`. Keep the trailing comments.
+  2. The `e2e.sh` warning names `agent-browser@0.45.1` the same way. Change only the string.
+  3. In `agent-browser-usage.md`, replace "pinned to nothing / CI installs the latest" with: CI pins `agent-browser@0.45.1` ([workflow](../../.github/workflows/e2e-web.yml)); install the same version locally and check it with `agent-browser --version`. Keep the 0.27.0 sentence and point to the 0.45.1 entry in `../LEARNINGS.md`.
+  4. Edit `e2e/AGENTS.md`, never its `CLAUDE.md` symlink.
+- **Skills:** none required.
+- **Validation:**
+  1. `bash -n scripts/e2e.sh`.
+  2. `node scripts/verify-agent-instructions.mjs`.
+  3. A link check over the four Markdown files.
+  4. (Removed by the orchestrator: e2e hermetic run not required for Markdown-only e2e changes; CI runs it. Record `agent-browser --version` only.)
+

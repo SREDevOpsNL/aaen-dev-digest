@@ -50,7 +50,7 @@ Flows target **read-only seeded data** (the demo repo `acme/payments-api`, PR
 
 ```sh
 # 1. install the agent-browser CLI once (downloads Chrome for Testing)
-npm i -g agent-browser && agent-browser install
+npm i -g agent-browser@0.45.1 && agent-browser install
 ```
 
 ### Hermetic (recommended)

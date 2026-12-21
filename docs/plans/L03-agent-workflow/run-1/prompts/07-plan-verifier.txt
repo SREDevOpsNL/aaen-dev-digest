@@ -1,0 +1,220 @@
+You are the plan-verifier in a DevDigest development-harness run (issue #78, run 1). The requirements to verify are the rows of the frozen acceptance checklist docs/plans/L03-agent-workflow/ACCEPTANCE-CHECKLIST.md (A1–A5, B1–B2, C1–C7, D1–D4); its brief is docs/plans/L03-agent-workflow/TASK-BRIEF.md. Read both in full. The merged change is in the current directory. Base commit: 11723c3.
+
+You cannot run git, so here is the evidence of the change:
+- Files changed since the base commit, excluding the orchestrator's own files under docs/plans/L03-agent-workflow/: README.md TESTING.md docs/architecture/00_ARCHITECTURE_OVERVIEW.md docs/plans/HW2-experiment-operator-guide.md e2e/AGENTS.md e2e/README.md e2e/docs/agent-browser-usage.md scripts/e2e.sh server/docs/architecture.md server/test/hw2-settlement-runbook.test.ts 
+- server/test/llm-abort.test.ts is NOT in that list (unchanged since the base).
+- The diff of the merged implementer work (against the frozen-inputs commit 1428ae8):
+<diff>
+diff --git a/README.md b/README.md
+index 9895862..1956103 100644
+--- a/README.md
++++ b/README.md
+@@ -220,7 +220,7 @@ locally, install the prerequisites once — the runner installs `server/`,
+ drive the `agent-browser` CLI:
+ 
+ ```sh
+-npm i -g agent-browser && agent-browser install   # CLI + Chrome for Testing
++npm i -g agent-browser@0.45.1 && agent-browser install   # CLI + Chrome for Testing
+ cd e2e && npm install
+ ```
+ 
+diff --git a/TESTING.md b/TESTING.md
+index 45fa5fc..030d971 100644
+--- a/TESTING.md
++++ b/TESTING.md
+@@ -74,7 +74,7 @@ cd server && pnpm test                                          # both
+ 
+ # browser e2e (needs the full stack + agent-browser CLI)
+ ./scripts/dev.sh
+-npm i -g agent-browser && agent-browser install
++npm i -g agent-browser@0.45.1 && agent-browser install
+ cd e2e && npm install && npm test
+ ```
+ 
+diff --git a/docs/architecture/00_ARCHITECTURE_OVERVIEW.md b/docs/architecture/00_ARCHITECTURE_OVERVIEW.md
+index 39d97b7..f8d325d 100644
+--- a/docs/architecture/00_ARCHITECTURE_OVERVIEW.md
++++ b/docs/architecture/00_ARCHITECTURE_OVERVIEW.md
+@@ -531,7 +531,8 @@ The API currently applies:
+ - Helmet security headers;
+ - explicit CORS origin for the configured web port;
+ - a one-megabyte request-body limit;
+-- a global request rate limit outside tests;
++- a global request rate limit outside tests (in experiment mode, loopback
++  clients are exempt from it, only on routes without their own limit);
+ - tighter rate limits on expensive review and connection-test endpoints;
+ - Zod request validation and response serialization;
+ - structured application errors;
+diff --git a/docs/plans/HW2-experiment-operator-guide.md b/docs/plans/HW2-experiment-operator-guide.md
+index 6c45128..1501e73 100644
+--- a/docs/plans/HW2-experiment-operator-guide.md
++++ b/docs/plans/HW2-experiment-operator-guide.md
+@@ -1020,14 +1020,23 @@ python3 -I -c 'import re, sys; from decimal import Decimal; a, n, m = sys.argv[1
+      on this stack or on any other, stops before it checks or authorizes
+      anything, so two such lifecycles can never both be sized against the
+      same remaining envelope.
+-   - **What the lock does not cover.** Only this block takes it. The other
+-     `authorize` commands in this guide do not:
++   - **What the lock does not cover.** Only this block takes
++     `authorization.lock`. The other `authorize` commands in this guide do not:
+      - the example in [Authorizing a paid phase](#authorizing-a-paid-phase-server-side-capability);
+      - X2's step 6 (X2 is closed);
+      - Gate 4's step 6;
+      - `cli.ts authorize` run by hand.
+ 
+-     Never run any of them while an X3 lifecycle may be running.
++     Each of those four runs `cli.ts authorize`, which itself
++     (`writeCapability`): writes `capability.json` and `capability.token`
++     exclusively with mode 0600, so it never replaces an existing file and
++     refuses a symlink at either path; refuses while another stack's directory
++     holds a `capability.json`; and holds
++     `~/.devdigest/hw2-experiments/authorize.lock` for the duration of that one
++     command, refusing a leftover lock rather than stealing it. That
++     `authorize.lock` is a different lock: it does not run the cross-stack
++     envelope check, and it is not held across the lifecycle. Never run any of
++     them while an X3 lifecycle may be running.
+    - **Cross-stack check.** It uses `xs_cross_stack_check` and `XS_MAX`.
+    - **Slot.** The slot comes from step 5's variables.
+ 
+diff --git a/e2e/AGENTS.md b/e2e/AGENTS.md
+index 1b69ae6..deb0620 100644
+--- a/e2e/AGENTS.md
++++ b/e2e/AGENTS.md
+@@ -13,7 +13,7 @@ by Vercel **agent-browser** (CDP, no LLM). No Playwright, no model key.
+ **npm, not pnpm.** This package has its own `package-lock.json`.
+ 
+ ```sh
+-npm i -g agent-browser && agent-browser install   # once — downloads Chrome for Testing
++npm i -g agent-browser@0.45.1 && agent-browser install   # once — downloads Chrome for Testing
+ npm run e2e:hermetic    # RECOMMENDED: isolated seeded stack (:5433/:3101/:3100)
+ npm test                # runs flows against whatever is on E2E_BASE_URL
+ npm run typecheck
+diff --git a/e2e/README.md b/e2e/README.md
+index 5950790..f70553a 100644
+--- a/e2e/README.md
++++ b/e2e/README.md
+@@ -50,7 +50,7 @@ Flows target **read-only seeded data** (the demo repo `acme/payments-api`, PR
+ 
+ ```sh
+ # 1. install the agent-browser CLI once (downloads Chrome for Testing)
+-npm i -g agent-browser && agent-browser install
++npm i -g agent-browser@0.45.1 && agent-browser install
+ ```
+ 
+ ### Hermetic (recommended)
+diff --git a/e2e/docs/agent-browser-usage.md b/e2e/docs/agent-browser-usage.md
+index 8c39082..3b05ff8 100644
+--- a/e2e/docs/agent-browser-usage.md
++++ b/e2e/docs/agent-browser-usage.md
+@@ -1,11 +1,11 @@
+ # agent-browser usage
+ 
+ The agent-browser commands the flows actually use, how each one serves as an
+-assertion, and how to debug a failing step. The suite is pinned to nothing:
+-CI installs the latest `agent-browser`, and local runs use whatever is
+-installed (`agent-browser --version`). Limits found with **0.27.0** are
+-recorded in [`../LEARNINGS.md`](../LEARNINGS.md); this page links to them
+-rather than repeating them.
++assertion, and how to debug a failing step. CI pins `agent-browser@0.45.1`
++([workflow](../../.github/workflows/e2e-web.yml)); install the same version
++locally and check it with `agent-browser --version`. Limits found with
++**0.27.0** are recorded in [`../LEARNINGS.md`](../LEARNINGS.md), which also
++has the 0.45.1 entry; this page links to them rather than repeating them.
+ 
+ ## Vocabulary in use
+ 
+diff --git a/scripts/e2e.sh b/scripts/e2e.sh
+index fbdf313..a3459bd 100755
+--- a/scripts/e2e.sh
++++ b/scripts/e2e.sh
+@@ -91,7 +91,7 @@ warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
+ command -v docker >/dev/null || { echo "docker not found"; exit 1; }
+ command -v pnpm   >/dev/null || { echo "pnpm not found (npm i -g pnpm)"; exit 1; }
+ command -v agent-browser >/dev/null || \
+-  warn "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"
++  warn "agent-browser not found — install once: npm i -g agent-browser@0.45.1 && agent-browser install"
+ [ "$SERVE" -eq 0 ] || command -v ss >/dev/null || { echo "ss not found (iproute2): --serve checks its listeners with it"; exit 1; }
+ 
+ # Every listener on these ports must be 127.0.0.1 only. Reads the kernel's
+diff --git a/server/docs/architecture.md b/server/docs/architecture.md
+index c98f3e8..7d47ec2 100644
+--- a/server/docs/architecture.md
++++ b/server/docs/architecture.md
+@@ -21,7 +21,12 @@ server and for every `app.inject()` test. In order, it:
+    `failed`. This assumes one API instance per database.
+ 5. Registers helmet, CORS (origin = `http://localhost:${WEB_PORT}`), the SSE
+    plugin, and the global 120/min rate limit, which is skipped when
+-   `NODE_ENV=test` (`src/app.ts:89-96`).
++   `NODE_ENV=test` (`src/app.ts:119-124`). In experiment mode
++   (`config.experiment`, from the `DEVDIGEST_EXPERIMENT_*` variables) loopback
++   clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) are exempt from this global
++   limit, only on routes with no `config.rateLimit` of their own; route-level
++   limits still apply, for example `POST /experiments/runs` at 10/min (see
++   `loopbackOnGlobalLimit`).
+ 6. Adds `/health` and `/health/ready` (`SELECT 1`, 503 when the DB is down;
+    `src/app.ts:100-104`).
+ 7. Installs the error handler before the modules, so every encapsulated module
+diff --git a/server/test/hw2-settlement-runbook.test.ts b/server/test/hw2-settlement-runbook.test.ts
+index 4d4d71e..166cd9d 100644
+--- a/server/test/hw2-settlement-runbook.test.ts
++++ b/server/test/hw2-settlement-runbook.test.ts
+@@ -149,12 +149,18 @@ function prelude(api: string, stack: string) {
+ async function x3(api: string, script: string, env: Record<string, string> = {}, stack = X3) {
+   try {
+     const { stdout, stderr } = await run('bash', ['-c', `${prelude(api, stack)}\n${script}`], { cwd: join(REPO, 'server'), env: { PATH: process.env.PATH ?? '', HOME: home, ...env } });
+-    return { code: 0, out: `${stdout}${stderr}` };
++    return { code: 0, out: `${stdout}${stderr}`, stdout, stderr };
+   } catch (err) {
+     const e = err as { code: number; stdout: string; stderr: string };
+-    return { code: e.code, out: `${e.stdout}${e.stderr}` };
++    return { code: e.code, out: `${e.stdout}${e.stderr}`, stdout: e.stdout, stderr: e.stderr };
+   }
+ }
++/** Renders each lifecycle's exit code and both streams, so a failed assertion shows what each one printed. */
++function lifecycleReport(runs: { label: string; code: number; stdout: string; stderr: string }[]): string {
++  return runs
++    .map((r) => `${r.label}\nexit ${r.code}\n--- stdout ---\n${r.stdout === '' ? '(empty)' : r.stdout}\n--- stderr ---\n${r.stderr === '' ? '(empty)' : r.stderr}`)
++    .join('\n\n');
++}
+ const pnpmLog = () => (existsSync(join(home, 'pnpm.log')) ? readFileSync(join(home, 'pnpm.log'), 'utf8') : '');
+ const authorizationLock = () => join(home, '.devdigest', 'hw2-experiments', 'authorization.lock');
+ /**
+@@ -421,11 +427,12 @@ describe('X3 first use and authorization (guide blocks, verbatim)', () => {
+     const api = await stackApi();
+     const script = `${check}\nAUTHORIZED_BUDGET=0.01\n${X3_LIFECYCLE}`;
+     const [a, b] = await Promise.all([x3(api, script, { STUB_AUTHORIZE_DELAY: '1' }), x3(api, script, { STUB_AUTHORIZE_DELAY: '1' })]);
++    const report = lifecycleReport([{ label: 'lifecycle A', ...a }, { label: 'lifecycle B', ...b }]);
+     const results = [a, b].sort((p, q) => p.code - q.code);
+-    expect(results.map((r) => r.code)).toEqual([0, 1]);
+-    expect(results[1]!.out).toContain('another lifecycle holds');
+-    expect(pnpmLog().match(/ authorize /g)).toHaveLength(1);
+-    expect(existsSync(authorizationLock())).toBe(false);
++    expect(results.map((r) => r.code), report).toEqual([0, 1]);
++    expect(results[1]!.out, report).toContain('another lifecycle holds');
++    expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
++    expect(existsSync(authorizationLock()), report).toBe(false);
+   }, 30_000);
+ 
+   it('12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes', async () => {
+@@ -435,11 +442,12 @@ describe('X3 first use and authorization (guide blocks, verbatim)', () => {
+     const script = `${check}\nAUTHORIZED_BUDGET=0.01\n${X3_LIFECYCLE}`;
+     const env = { STUB_AUTHORIZE_DELAY: '1', SETTLE_EXPECT: 'hw2f-old00001', TEST_KEY_USAGE: '0.01540788' };
+     const [a, b] = await Promise.all([x3(await stackApi(), script, env), x3(await stackApi({}, {}, X4), script, env, X4)]);
++    const report = lifecycleReport([{ label: X3, ...a }, { label: X4, ...b }]);
+     const results = [a, b].sort((p, q) => p.code - q.code);
+-    expect(results.map((r) => r.code)).toEqual([0, 1]);
+-    expect(results[1]!.out).toContain('another lifecycle holds');
+-    expect(pnpmLog().match(/ authorize /g)).toHaveLength(1);
+-    expect(existsSync(authorizationLock())).toBe(false);
++    expect(results.map((r) => r.code), report).toEqual([0, 1]);
++    expect(results[1]!.out, report).toContain('another lifecycle holds');
++    expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
++    expect(existsSync(authorizationLock()), report).toBe(false);
+   }, 30_000);
+ 
+   it("13. another stack's live capability stops the check: its spend is in no ledger yet", async () => {
+</diff>
+
+For rows marked "(run evidence)", the evidence is in docs/plans/L03-agent-workflow/run-1/: validation.md and logs/ (A4, A5, D2, D3), llm-abort-investigation.md and logs/llm-abort/ (B1), README.md and usage.json (D4; the plan-verifier and doc-writer rows are added after you finish, so judge D4 on the agents recorded so far plus the billing statement). Open the logs themselves, not only the summaries. An implementer's report (run-1/reports/) is never evidence. For the other rows, check the current source and the diff. Never read clones/.
+
+Return a table with one row per checklist requirement: ID, quoted requirement, met | partial | missing, evidence (path:line or log file and line), gap. Then an "Out of plan" list (changes that no checklist row asks for), then a PASS or FAIL verdict.

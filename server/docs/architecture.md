@@ -21,7 +21,12 @@ server and for every `app.inject()` test. In order, it:
    `failed`. This assumes one API instance per database.
 5. Registers helmet, CORS (origin = `http://localhost:${WEB_PORT}`), the SSE
    plugin, and the global 120/min rate limit, which is skipped when
-   `NODE_ENV=test` (`src/app.ts:89-96`).
+   `NODE_ENV=test` (`src/app.ts:119-124`). In experiment mode
+   (`config.experiment`, from the `DEVDIGEST_EXPERIMENT_*` variables) loopback
+   clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) are exempt from this global
+   limit, only on routes with no `config.rateLimit` of their own; route-level
+   limits still apply, for example `POST /experiments/runs` at 10/min (see
+   `loopbackOnGlobalLimit`).
 6. Adds `/health` and `/health/ready` (`SELECT 1`, 503 when the DB is down;
    `src/app.ts:100-104`).
 7. Installs the error handler before the modules, so every encapsulated module

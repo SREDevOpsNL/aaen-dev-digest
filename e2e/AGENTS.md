@@ -13,7 +13,7 @@ by Vercel **agent-browser** (CDP, no LLM). No Playwright, no model key.
 **npm, not pnpm.** This package has its own `package-lock.json`.
 
 ```sh
-npm i -g agent-browser && agent-browser install   # once — downloads Chrome for Testing
+npm i -g agent-browser@0.45.1 && agent-browser install   # once — downloads Chrome for Testing
 npm run e2e:hermetic    # RECOMMENDED: isolated seeded stack (:5433/:3101/:3100)
 npm test                # runs flows against whatever is on E2E_BASE_URL
 npm run typecheck

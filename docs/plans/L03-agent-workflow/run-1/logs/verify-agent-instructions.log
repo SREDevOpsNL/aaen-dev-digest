@@ -1,0 +1,35 @@
+ok   AGENTS.md is a regular file with resolvable links
+ok   client/AGENTS.md is a regular file with resolvable links
+ok   server/AGENTS.md is a regular file with resolvable links
+ok   reviewer-core/AGENTS.md is a regular file with resolvable links
+ok   e2e/AGENTS.md is a regular file with resolvable links
+ok   client/AGENTS.md extends ../AGENTS.md
+ok   AGENTS.md links client/AGENTS.md
+ok   server/AGENTS.md extends ../AGENTS.md
+ok   AGENTS.md links server/AGENTS.md
+ok   reviewer-core/AGENTS.md extends ../AGENTS.md
+ok   AGENTS.md links reviewer-core/AGENTS.md
+ok   e2e/AGENTS.md extends ../AGENTS.md
+ok   AGENTS.md links e2e/AGENTS.md
+ok   CLAUDE.md is a symlink to AGENTS.md
+ok   no CLAUDE.local.md
+ok   no .claude/CLAUDE.md
+ok   client/CLAUDE.md is a symlink to AGENTS.md
+ok   no client/CLAUDE.local.md
+ok   no client/.claude/CLAUDE.md
+ok   server/CLAUDE.md is a symlink to AGENTS.md
+ok   no server/CLAUDE.local.md
+ok   no server/.claude/CLAUDE.md
+ok   reviewer-core/CLAUDE.md is a symlink to AGENTS.md
+ok   no reviewer-core/CLAUDE.local.md
+ok   no reviewer-core/.claude/CLAUDE.md
+ok   e2e/CLAUDE.md is a symlink to AGENTS.md
+ok   no e2e/CLAUDE.local.md
+ok   no e2e/.claude/CLAUDE.md
+ok   README.md resolves to AGENTS.md
+ok   client/src/app resolves to client/AGENTS.md
+ok   server/src/modules resolves to server/AGENTS.md
+ok   reviewer-core/src resolves to reviewer-core/AGENTS.md
+ok   e2e/specs resolves to e2e/AGENTS.md
+
+All agent-instruction checks passed.
