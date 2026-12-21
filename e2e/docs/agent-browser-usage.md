@@ -1,11 +1,11 @@
 # agent-browser usage
 
 The agent-browser commands the flows actually use, how each one serves as an
-assertion, and how to debug a failing step. The suite is pinned to nothing:
-CI installs the latest `agent-browser`, and local runs use whatever is
-installed (`agent-browser --version`). Limits found with **0.27.0** are
-recorded in [`../LEARNINGS.md`](../LEARNINGS.md); this page links to them
-rather than repeating them.
+assertion, and how to debug a failing step. CI pins `agent-browser@0.45.1`
+([workflow](../../.github/workflows/e2e-web.yml)); install the same version
+locally and check it with `agent-browser --version`. Limits found with
+**0.27.0** are recorded in [`../LEARNINGS.md`](../LEARNINGS.md), which also
+has the 0.45.1 entry; this page links to them rather than repeating them.
 
 ## Vocabulary in use
 
