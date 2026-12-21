@@ -200,3 +200,38 @@ says which file a finding goes in.
 
   Evidence: `~/.devdigest/hw2-experiments/integration-20261024b/`
   (`sim/acceptance-matrix.md`, `r1/R1-verification.md`, `x3/steps.log`).
+
+- **2026-12-20 — L03 intent evaluation preregistered (#75).** An independent
+  review of the draft design found that counting a failed review as "zero
+  findings" is conservative for recall but **rewards** the failing arm on
+  false positives. That is a trap whenever lower is better.
+  - By the reviewer's normal-approximation estimate, S1 (fewer false
+    positives) would pass falsely about 11% of the time, against a nominal
+    1.25%, when one arm failed 10 points more often.
+  - The design now computes false positives over completed reviews, and S1
+    also requires the arms' review-failure rates to be within 0.05. With that
+    guard, the power script measured a 1.0% false pass when one arm failed 6
+    points more often (scenario E).
+  - Simulating the decision rules end to end, stopping rules included, also
+    showed the pessimistic scenario: at a 20% classifier failure rate the run
+    stops about half the time.
+
+  Evidence: `docs/plans/L03-intent-eval-design.md` (§9, §10.2, §12.3, scenario
+  E), `docs/plans/l03-intent-eval-power.py`.
+
+- **2026-12-21 — L03 intent evaluation design, owner revision (#75, PR #80).**
+  Two findings came from simulating the outcome rules, not only the tests.
+  - **A pooled rate hides a single critical defect dropping out.** The
+    critical-recall guardrail first added (G5a/G5b, pooled over 6 CRITICAL
+    defects per description) would pass the very regression it targeted: the
+    hardcoded key falling from 10/12 to 1/3 moves the pooled rate by only
+    about 0.08. A per-defect, per-stratum clause (G5c, a drop of at most
+    0.35) catches it and fails falsely about 2% of the time under no effect.
+  - **"Regression" is a weak label for a failed non-inferiority bound.** With
+    no effect at all, 29.5% of simulated runs ended as Regression, mostly
+    because the false-positive bound (≤ 0.25) is met only about 79% of the
+    time at n = 20. The power figure alone hid this. Simulate the outcome
+    rule itself, including its false-Regression rate under no harm.
+
+  Evidence: `docs/plans/L03-intent-eval-design.md` (§10.1 G5,
+  §12.3 `regression` column, §12.4), `docs/plans/l03-intent-eval-power.py`.

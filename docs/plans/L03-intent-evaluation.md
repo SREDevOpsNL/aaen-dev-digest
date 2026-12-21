@@ -143,6 +143,9 @@ unconfirmed; a later probe saw only one provider.
 - A claim needs a reproducible comparison: the upstream provider recorded and
   pinned, controlled fixtures, and enough runs per variant to separate the
   effect from run-to-run variance.
+- That comparison is preregistered, unrun, in
+  [L03-intent-eval-design.md](L03-intent-eval-design.md) (2026-12-20). A run
+  needs a separate paid authorization from the owner.
 
 ## Not covered
 

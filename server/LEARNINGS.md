@@ -339,6 +339,31 @@ correction. Repo-intel remains server-scoped;
   `server/test/experiment-rate-limit.test.ts` (the two route-limit tests fail
   when the route check is removed).
 
+- **2026-12-20** — The HW2 experiment harness cannot run an intent A/B as it
+  stands. Experiment mode disables intent derivation, and the executor refuses
+  every slot whose intent is not a fresh cache hit. So the harness would refuse
+  every fresh derivation, every without-intent slot, and every slot whose
+  derivation failed: exactly the slots an intent evaluation needs. The
+  derivation must go through the experiment door with its own pinned routing,
+  reservation and preflight before such an evaluation runs. Evidence:
+  `server/src/modules/intent/service.ts` (`options.derive === false`),
+  `server/src/modules/reviews/experiment-run.ts:111` (`prepareExperimentSlot`),
+  `docs/plans/L03-intent-eval-design.md` §6.3.
+
+- **2026-12-20** — `effectivePriceLimits` prices a pinned slug at the
+  maximum over every live endpoint with the same base, not only the exact one.
+  On 2026-12-20 OpenRouter listed `deepinfra/fp8/flex` and
+  `deepinfra/fp8/priority` beside `deepinfra/fp8`, so a stack pinned to
+  `deepinfra/fp8` (0.09 / 0.18 USD per million tokens) was priced at 0.135 /
+  0.27. A price change on a sibling endpoint can therefore refuse slots, and
+  the HW2 Phase 0 check "one live endpoint matched" no longer holds. Re-read
+  the endpoints listing before any paid gate, and match on the exact slug when
+  the price must describe the pinned endpoint. Evidence:
+  `server/src/modules/_shared/experiment.ts` (`effectivePriceLimits`,
+  `tag.split('/')[0] === base`); free `GET
+  /api/v1/models/deepseek/deepseek-v4-flash/endpoints` (2026-12-20T20:34Z,
+  9 endpoints).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
