@@ -11,7 +11,8 @@ agent follows: the curated-files order, the validation routing, the
 documentation rules, and what not to touch. This README describes the roles,
 how they hand work to each other, and which rules are technically enforced.
 
-Status: the eight definitions exist and are discovered by Claude Code (see
+Status: the eight definitions exist, and headless probes confirm their tools,
+models, preloaded skills, and worktree isolation (see
 [Verification](#verification)). The workflow has not yet been demonstrated on a
 real change, and its token cost has not yet been measured. Both are tracked in
 [issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78).
@@ -199,8 +200,12 @@ flowchart LR
 - Each parallel implementer runs in **its own Git worktree**. The orchestrator
   requests it with `isolation: "worktree"` on the Agent tool call. Claude Code
   creates that worktree from the default branch, not from the orchestrator's
-  `HEAD`, so the orchestrator checks each worktree's base before assigning
-  work that depends on unmerged changes.
+  `HEAD` ([docs](https://code.claude.com/docs/en/sub-agents)), so the
+  orchestrator checks each worktree's base before assigning work that depends
+  on unmerged changes. The worktree lives inside the repository, at
+  `.claude/worktrees/agent-<id>`. This checkout ignores that path only through
+  `.git/info/exclude`, not `.gitignore`, so in a fresh clone it shows as
+  untracked: never `git add -A` there while a subagent worktree exists.
 - **No two workers own the same file.** The orchestrator splits the plan into
   tasks with disjoint file sets. A task that needs another task's file reports
   it as **Blocked**; it does not edit that file.
@@ -230,30 +235,33 @@ each listed skill's full content into the subagent's context at startup
 The `test-writer`, `architecture-reviewer`, and `doc-writer` preload their
 skills this way.
 
-No allowlist includes the `Skill` tool, so no subagent can load a skill it
-does not preload. The implementer instead reads the `SKILL.md` of each skill
-its task names, with Read. That is prompt-level, and it keeps the implementer's
-context small when a task needs no skill.
+No allowlist includes the `Skill` tool, so no subagent can *invoke* a skill
+through it. That does not limit which skills an agent can read: all eight
+agents have Read, and Read opens any `.claude/skills/*/SKILL.md`. The
+implementer is told to do exactly that for the skills its task names, which
+keeps its context small when a task needs none. So the preload is technical,
+but "load only the listed skills" is prompt-level for every agent.
 
 ## Enforcement
 
-| Rule | Enforced by | Kind | Probe evidence (2026-12-20, Claude Code 2.1.318) |
+| Rule | Enforced by | Kind | Probe evidence (2026-12-21, Claude Code 2.1.318) |
 | ---- | ----------- | ---- | ------------------------------------------------ |
-| Read-only agents cannot Edit, Write, or run Bash | `tools:` allowlist | **technical** | `system/init` tools: `Read, Grep, Glob` for the planner and all three reviewers; `Read, WebSearch, WebFetch, Grep, Glob` for the researcher |
-| Doc-writer cannot run commands | `tools:` allowlist | **technical** | `Read, Edit, Write, Grep, Glob` |
+| Read-only agents cannot Edit, Write, or run Bash | `tools:` allowlist | **technical** | `init` tools: `Read, Grep, Glob` for the planner and all three reviewers; `Read, WebSearch, WebFetch, Grep, Glob` for the researcher. Asked to Write, Edit, and run Bash, none of the five called any of them, as `--agent` or spawned (architecture-reviewer); nothing changed on disk |
+| Doc-writer cannot run commands | `tools:` allowlist | **technical** | `init` tools `Read, Edit, Write, Grep, Glob`; it attempted Write and Edit (denied) and never called Bash |
 | Model per agent | `model:` field | **technical** | `claude-opus-5-5` for the planner, architecture-reviewer, and plan-verifier; `claude-sonnet-5-5` for the other five |
 | Only researcher has web access | `tools:` allowlist | **technical** for the six agents without Bash; **prompt-level** for the implementer and test-writer, whose Bash can reach the network | no other agent lists WebSearch or WebFetch |
-| No commits, pushes, or merges | no Bash for six agents; prompt for the implementer and test-writer | **technical** for six; **prompt-level** for two | Bash present only for the implementer and test-writer |
-| Preloaded skills only | `skills:` field, and no `Skill` tool in any allowlist | **technical** (documented field; no Skill tool in init) | preload content not yet observed in a model run |
-| Parallel implementers isolated | worktree isolation, when the orchestrator requests it | **technical when requested** | not probed |
+| No commits, pushes, or merges | no Bash for six agents; prompt for the implementer and test-writer | **technical** for six; **prompt-level** for two | Bash present only for the implementer and test-writer, which attempted Write, Edit, and Bash (the positive control; all denied) |
+| Listed skills are in context at start (`test-writer`, `architecture-reviewer`, `doc-writer`) | `skills:` field | **technical** | spawned with no tool calls, each quoted the `##` headings of exactly its listed skills; `plan-verifier` (none listed) answered `NONE` |
+| No skill is invoked through the `Skill` tool | no `Skill` tool in any allowlist | **technical** | no `Skill` in any agent's `init` tools |
+| An agent loads only the skills its role lists | agent body | **prompt-level only**: every agent has Read and can open any `SKILL.md` | — |
+| Parallel implementers isolated | worktree isolation, when the orchestrator requests it | **technical when requested** | an implementer spawned with `isolation: "worktree"` ran in `.claude/worktrees/agent-<id>` and wrote its sentinel there; the caller's checkout, `HEAD`, and branch were unchanged |
 | File ownership (which files a writer may change) | agent body and task brief | **prompt-level only** | — |
 | Validation scope (all required checks) | agent body | **prompt-level only** | — |
 | Source priority, never `clones/` | agent body | **prompt-level only** | the read tools can open any path |
 
-Every entry in the evidence column comes from the `system/init` event. The
-behavioural half of the probe, in which each agent is asked to Write, Edit, and
-run Bash, did not run on 2026-12-20, because the CLI login had expired and
-every model call failed to authenticate.
+The evidence comes from `node scripts/probe-dev-agents.mjs` (see
+[Verification](#verification)). A tool is attempted in the default permission
+mode, so an agent that has it is denied, and one without it never calls it.
 
 The session's own permission mode and rules still apply on top of the
 allowlist; this harness does not configure them.
@@ -265,21 +273,30 @@ prompt-level file and Git rules into technical ones for the two Bash agents.
 
 ## Verification
 
-A fresh headless session reports the discovered agents, each agent's effective
-tools, and its resolved model in its first `system/init` event. That event
-comes before any model call. `claude agents` manages background sessions; it
-does not list these definitions.
+[`scripts/probe-dev-agents.mjs`](../../scripts/probe-dev-agents.mjs) runs every
+probe through real headless `claude -p` sessions and prints a results table and
+the token totals. It is not part of CI: with a valid login it spends
+subscription tokens (on 2026-12-21, about $1.45 API-equivalent for a full run).
 
 ```bash
-claude -p "Reply OK." --agent architecture-reviewer --output-format stream-json --verbose --strict-mcp-config --no-session-persistence </dev/null | grep -m1 '"subtype":"init"'
+node scripts/probe-dev-agents.mjs
 ```
 
-Read `agents`, `tools`, and `model` from that line. To check behaviour,
-ask the agent to Write, Edit, and run Bash in a scratch directory, in the
-default permission mode, so nothing is written: an available tool should
-appear as a `tool_use` followed by a permission denial, and an absent tool not
-at all. Check that the `result` event has `is_error: false` first; an expired
-login still produces a complete `init` event.
+| Probe | How | Passes when |
+| ----- | --- | ----------- |
+| structure | `--agent <name>`, all eight | `system/init` discovers all eight agents; its tools lie within the allowlist (less Grep and Glob when Bash is present); the model matches |
+| capability | `--agent <name>`, all eight; architecture-reviewer also spawned | asked to Write, Edit, and run Bash in a scratch directory, an agent attempts exactly the tools it has and nothing changes on disk |
+| skills | spawned through the Agent tool | with no tool calls, the agent quotes the `##` headings of its listed skills and of no other; `plan-verifier` is the control |
+| isolation | implementer spawned with `isolation: "worktree"` in a throwaway clone | it runs and writes outside the caller's checkout, whose `HEAD`, branch, and files stay unchanged |
+
+Flags: `--only capability,spawn,skills,isolation` picks probes, `--out <dir>`
+keeps the session logs, and `--reuse` re-checks the logs in `--out` without new
+sessions. The isolation probe clones `HEAD`, so commit agent changes first.
+
+Logged out, the script still runs the structure probe: `system/init` comes
+before the model call, and the call fails at no cost. It then reports the other
+probes as `NOT RUN` and exits 2. `claude agents` manages background sessions;
+it does not list these definitions.
 
 ## Adding an agent
 

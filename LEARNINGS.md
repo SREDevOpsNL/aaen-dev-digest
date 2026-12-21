@@ -304,6 +304,19 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   probe batch. Evidence: eleven probe sessions on 2026-12-20, every `result`
   identical; `claude auth status` → `"loggedIn": false`.
 
+- **2026-12-21** — A subagent started with `isolation: "worktree"` gets its
+  worktree **inside** the caller's repository, at
+  `.claude/worktrees/agent-<id>`, on its own branch, and the worktree stays
+  after the subagent finishes if it changed anything. This repository ignores
+  that path only through `.git/info/exclude` (`**/.claude/worktrees/`), not
+  `.gitignore`, so in a fresh clone it shows as untracked: `git status` there
+  reports the caller "dirty", and `git add -A` would stage the subagent's
+  whole worktree. Exclude `.claude/worktrees` from any cleanliness check, and
+  remove such worktrees with `git worktree remove` before committing from a
+  clone. Evidence: `scripts/probe-dev-agents.mjs` (`isolationProbe`; its first
+  run failed on exactly this); `git check-ignore -v .claude/worktrees/x` →
+  `.git/info/exclude:11:**/.claude/worktrees/`.
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at
