@@ -276,3 +276,25 @@ says which file a finding goes in.
   `plan-verifier.md`, `llm-abort-investigation.md`); the tooling facts are
   in [`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes)
   (2026-12-21).
+
+- **2026-12-21 — L03 harness PR C: optimized definitions on the same
+  workload.** Run 2 reran run 1's frozen brief and checklist from `11723c3`
+  with seven changes (context pack, fixed scope, fewer workers, targeted
+  implementer checks, command shape, handoffs by path, proportional
+  verification). The plan-verifier again passed 18 of 18 rows. Three findings:
+  - **The planner was the lever.** With the researcher's quoted context pack,
+    its tokens fell 70% (1.72M to 0.52M) and its tool calls from 40 to 25.
+    The whole run went from $5.71 to $4.20 API-equivalent (−26%) and 29 denied
+    calls to 3. That is one run per arm, and unchanged steps moved 20–40% by
+    themselves, so only the planner's drop clearly exceeds the spread.
+  - **Handoffs by path cut the wrappers but not every agent.** Wrapper output
+    fell from 45,980 to 13,091 tokens, but the opus architecture-reviewer used
+    129% more tokens, reading the diff in extra turns.
+  - **The definition and the allowlist must agree.** The new implementer text
+    recommended `npm --prefix`, which the unchanged allowlist denies, so one
+    implementer's typecheck went red in its own worktree. The orchestrator's
+    merged run caught nothing, but only because it ran.
+
+  Evidence: [`docs/plans/L03-agent-workflow-cost.md`](docs/plans/L03-agent-workflow-cost.md);
+  `docs/plans/L03-agent-workflow/run-2/` (`README.md`, `usage.json`,
+  `plan-verifier.md`).

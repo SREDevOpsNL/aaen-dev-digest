@@ -1,0 +1,57 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 2). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every targeted check your task lists; skip none. One command per Bash call, from your worktree root (pnpm --dir, git -C). Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T2.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy is an untracked file inside the worktree, server/test/zz-forced-runbook.scratch.test.ts, made with cp and one sed, run with `pnpm --dir server exec vitest run test/zz-forced-runbook.scratch.test.ts -t '12\. two concurrent' --reporter=verbose` piped to tee $SCRATCH/a4-forced-codes.log, then deleted with `rm server/test/zz-forced-runbook.scratch.test.ts` before any other check, never staged (do not build a repository copy under the scratchpad); do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; the e2e changes are Markdown plus one hint string, so they follow the docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs`, with no e2e:hermetic run (CI runs it). The full validation routing (server typecheck, the hermetic suite, link checks) is run by the orchestrator on the merged result.
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### Task T2: Part B, llm-abort investigation (investigate only)
+
+**Files:**
+- `server/test/llm-abort.test.ts`, edited only on a reproduced defect, as defined below.
+- Scripts and logs under the session scratchpad. None of them are committed.
+
+**Checklist rows:** B1 (evidence, returned in the report; the orchestrator writes the run-2 files), B2.
+
+**Behaviour:** time-box the investigation to **30 minutes wall clock**, then stop. Put each loop in a scratch script and run it as one `bash <script>` call. Use `--reporter=verbose`, and save each run's output to its own numbered log.
+
+1. **Environment.**
+   - Do a frozen install if needed.
+   - Record `pnpm --dir server exec vitest --version`, `node --version` and `nproc`.
+   - Read `server/node_modules/vitest/package.json`, and confirm the default `pool` (expected `forks`, isolate `true`) from vitest's resolved config or its documentation. This settles whether the `process.env` change at `:77` can leak across files.
+2. **Alone.** Run `pnpm --dir server exec vitest run test/llm-abort.test.ts` 20 times in a row. Record passes, failures and the duration of each run.
+3. **Within one vitest run.** Run the hermetic suite, `pnpm --dir server exec vitest run --exclude '**/*.it.test.ts'`, under three settings:
+   - 3 runs with the defaults;
+   - 1 run with `--pool=threads`;
+   - 1 run with `--maxWorkers=$((2*nproc)) --minWorkers=$((2*nproc))`, to oversubscribe the CPUs.
+4. **Several suites at once** (the reported scenario):
+   - 3 rounds, each with 4 hermetic-suite runs started together (`&` … `wait`), 12 suite runs in total;
+   - then 1 round of `llm-abort.test.ts` repeated 10 times while 3 hermetic suites run beside it.
+5. **For each failure** (llm-abort or any other file), capture:
+   - the test name;
+   - the full error and stack;
+   - the elapsed time, if the reporter shows it;
+   - the configuration it failed under.
+
+**What counts as a defect:** the same `llm-abort` failure appears at least twice in one configuration, and the cause is in the test file. An example is the 100 ms `timeoutMs` (`:83`) beating vitest's default 1 s `vi.waitFor` (`:84`, `:92`, `:95`) under load.
+
+**If there is a defect:**
+- Make only the minimal change in the test, for example an explicit `{ timeout: … }` on the affected `vi.waitFor`.
+- Do not change the 100 ms timeout semantics, and do not touch production code.
+- Re-run the reproducing configuration the same number of times and show 0 failures.
+
+If the cause is in production code, for example `server/src/platform/resilience.ts`, report it as **Blocked** without editing anything.
+
+**If there is no defect:** change nothing. Report every command, the run counts, the pass/fail totals and any unrelated failures, without fixing them.
+
+**Skills:** `typescript-expert`, and only if a change turns out to be warranted.
+
+**Targeted checks:**
+- With no change: none beyond the investigation runs.
+- With a change: `pnpm --dir server typecheck`, plus the reproducing configuration, re-run.
+
+
+Orchestrator amendments to T2 (they override the matrix above, and match run 1's amendments so that the investigation is comparable):
+- Hard cap 30 minutes wall clock in total. R1, the file alone: 20 repeats. R2, the full hermetic suite with default parallelism: 2 runs. R3, several suites in parallel: 2 rounds of 3 concurrent hermetic suites. R4: 20 repeats of the file alone under `nproc` busy loops, each loop wrapped in `timeout 300`. Skip the pool/oversubscription variants and the llm-abort-beside-suites round.
+- Installs first: `npm ci --prefix reviewer-core` and `pnpm --dir server install --frozen-lockfile` (the server suite needs both).
+- Write the matrix as one bash script at $SCRATCH/repro.sh (it may use `&`, `wait`, `trap`, loops), and run it with `bash $SCRATCH/repro.sh`; it must tee every run's output to its own log under $SCRATCH and print a summary of exit codes per scenario. Then grep the logs for `llm-abort` failures and quote any captured error verbatim.
+- Concurrency note: the other implementers have finished; nothing else of this run is executing.

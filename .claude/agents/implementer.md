@@ -42,7 +42,9 @@ Commands:
 - One command per Bash call, in the form the session allows: no variable
   assignments, no heredocs, no `python3`, no `nohup`, and no `cd` into a
   directory outside your worktree. Run from your worktree root, using
-  `pnpm --dir <package>`, `npm --prefix <package>`, or `git -C <path>`.
+  `pnpm --dir <package>`, `npm ci --prefix <package>` or
+  `npm run <script> --prefix <package>` (subcommand first), or
+  `git -C <path>`.
 - Change files with Edit or Write, not with a shell script.
 - When a command is denied, do not retry variants of it. Report it under
   **Blocked**.

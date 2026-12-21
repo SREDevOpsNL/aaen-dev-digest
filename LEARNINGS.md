@@ -362,6 +362,27 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   `reports/08-doc-writer.md`; the accounting script is described in that
   run's README (`Token usage`).
 
+- **2026-12-21** — Three Claude Code 2.1.318 facts for rerunning the
+  development harness headless.
+  - **`isolation: "worktree"` follows the remote default branch, so an old
+    base needs a clone.** Once `origin/main` holds a run's result, a rerun
+    from an earlier commit in a worktree of this repository would start its
+    parallel implementers from the finished change. Run 2 used a bare mirror
+    with `main` set to the base (`git update-ref refs/heads/main <base>`), a
+    clone of it with pushes disabled, and a worktree of that clone; both
+    implementers reported `HEAD` = the base.
+  - **A headless session in the default permission mode denies WebSearch and
+    WebFetch to a subagent that has them**, because nobody can approve the
+    prompt. Pass `--allowedTools WebSearch WebFetch` to the `claude -p`
+    session.
+  - **Shell forms an agent definition recommends must match the session's
+    allowlist.** `npm --prefix reviewer-core ci` is denied by `Bash(npm ci*)`;
+    `npm ci --prefix reviewer-core` is allowed.
+
+  Evidence: `docs/plans/L03-agent-workflow/run-2/README.md` (`Where it ran`,
+  `Supplementary: the researcher's web research`, `Claims the orchestrator
+  checked`).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

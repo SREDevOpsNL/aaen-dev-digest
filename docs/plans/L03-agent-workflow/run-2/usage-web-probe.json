@@ -1,0 +1,84 @@
+[
+ {
+  "log": "09-researcher-web.jsonl",
+  "session": "cecea9f6-f784-4636-afc6-5deb70899db6",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 18454,
+  "permission_denials": [
+   "WebFetch",
+   "WebSearch"
+  ],
+  "total": {
+   "input": 10,
+   "output": 2113,
+   "cacheRead": 97198,
+   "cacheWrite": 40585,
+   "usd": 0.1674398
+  },
+  "subagents": [
+   {
+    "agentType": "researcher",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 3,
+    "input": 6,
+    "output": 1625,
+    "cacheRead": 30016,
+    "cacheWrite": 17180,
+    "tools": {
+     "Read": 1,
+     "Grep": 1,
+     "WebFetch": 1,
+     "WebSearch": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 488,
+   "cacheRead": 67182,
+   "cacheWrite": 23405
+  }
+ },
+ {
+  "log": "09b-researcher-web.jsonl",
+  "session": "03266e72-dcac-413a-aa62-587d32068dcf",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 24737,
+  "permission_denials": [],
+  "total": {
+   "input": 35734,
+   "output": 3067,
+   "cacheRead": 100191,
+   "cacheWrite": 20788,
+   "usd": 0.1129407
+  },
+  "subagents": [
+   {
+    "agentType": "researcher",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 2,
+    "input": 4,
+    "output": 1870,
+    "cacheRead": 25102,
+    "cacheWrite": 5169,
+    "tools": {
+     "Read": 1,
+     "Grep": 1,
+     "WebFetch": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 35730,
+   "output": 1197,
+   "cacheRead": 75089,
+   "cacheWrite": 15619
+  }
+ }
+]

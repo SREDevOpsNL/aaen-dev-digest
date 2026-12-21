@@ -13,13 +13,16 @@ how they hand work to each other, and which rules are technically enforced.
 
 Status: the eight definitions exist, and headless probes confirm their tools,
 models, preloaded skills, and worktree isolation (see
-[Verification](#verification)). Run 1 (2026-12-21) ran all eight agents in the
-order below on a real doc-and-test change. The plan-verifier passed 18 of 18
-checklist rows, and the run records token usage per agent. That usage is
-subscription usage: real cost, not free. The evidence is in
-[run 1](../../docs/plans/L03-agent-workflow/run-1/README.md). Still open: the
-cost comparison against optimized agent definitions (PR C of
-[issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78)).
+[Verification](#verification)). Two runs (2026-12-21) used the same brief,
+from the same base commit, on a real doc-and-test change. Run 1 used the first
+definitions. Run 2 used the optimized definitions. The plan-verifier passed
+both runs on 18 of 18 checklist rows, and each run records token usage per
+agent. That usage is subscription usage: real cost, not free. The evidence is
+in [run 1](../../docs/plans/L03-agent-workflow/run-1/README.md) and
+[run 2](../../docs/plans/L03-agent-workflow/run-2/README.md), and the
+comparison is in the
+[cost report](../../docs/plans/L03-agent-workflow-cost.md). Both are part of
+[issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78).
 
 ## Catalog
 
@@ -137,7 +140,7 @@ effect are in the
   tested there (see the
   [cost report](../../docs/plans/L03-agent-workflow-cost.md)).
 - **Commands:** one allowed command per Bash call, from the worktree root,
-  with `pnpm --dir` or `git -C` instead of `cd … &&`. A denied command is
+  with `pnpm --dir`, `npm ci --prefix` or `git -C` instead of `cd … &&`. A denied command is
   reported, not retried in variants.
 - **Handoff:** the orchestrator reviews the change and the validation report,
   then merges the worktree. A **Blocked** item goes back to the planner or to

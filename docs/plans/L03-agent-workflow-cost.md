@@ -125,4 +125,173 @@ Considered and **not** applied:
 - The only intended differences are O1–O7. The SHA-256 of every changed
   definition is recorded in the run-2 README before the run.
 
-<!-- results -->
+## 4. Results: run 1 against run 2
+
+Run 2 ran on 2026-12-21 from 15:29 to 15:49 UTC. Its evidence is in
+[`run-2/`](L03-agent-workflow/run-2/README.md): every prompt, every agent's
+report, the logs and [`run-2/usage.json`](L03-agent-workflow/run-2/usage.json).
+Both runs are counted with the same scripts and priced as in section 1. For
+run 2, too, the per-session sums equal Claude Code's own `costUSD`.
+
+### Totals
+
+| | Run 1 | Run 2 | Difference |
+| - | ----: | ----: | ---------: |
+| Agent sessions (wrappers) | 11 | 9 | −2 |
+| Agent tokens | 4,346,422 | 2,904,276 | −33.2% |
+| — cache read | 3,786,540 | 2,441,083 | −35.5% |
+| — cache write | 472,291 | 379,534 | −19.6% |
+| — output | 87,369 | 83,469 | −4.5% |
+| — input | 222 | 190 | |
+| — on opus | 2,568,243 | 1,378,633 | −46.3% |
+| Agent USD | 3.699 | 2.999 | −18.9% |
+| Wrapper tokens | 1,199,164 | 879,302 | −26.7% |
+| — wrapper output | 45,980 | 13,091 | −71.5% |
+| Wrapper USD | 2.012 | 1.206 | −40.1% |
+| **API-equivalent USD, all sessions** | **5.711** | **4.205** | **−26.4%** |
+| Denied tool calls | 29 | 3 | |
+| Summed session wall time | 1,494 s | 1,082 s | −27.6% |
+| Billed API calls | 0 | 0 | |
+
+### Per step
+
+Run 1's T3 and T4 (both Markdown-only) are summed against run 2's single T3.
+
+| Step | Sessions | Agent tokens, run 1 → 2 | Change | Session USD, run 1 → 2 | Tool calls | Denied | Optimization |
+| ---- | -------: | ----------------------: | -----: | ---------------------: | ---------: | -----: | ------------ |
+| researcher | 1 → 1 | 164,447 → 216,553 | +32% | 0.365 → 0.461 | 26 → 26 | 0 → 0 | O1 (adds the context pack) |
+| implementation-planner | 1 → 1 | 1,716,093 → 519,135 | **−70%** | 1.775 → 1.066 | 40 → 25 | 1 → 0 | O1, O2, O3 |
+| implementer A (runbook test) | 1 → 1 | 668,878 → 419,858 | −37% | 0.375 → 0.348 | 35 → 20 | 11 → 1 | O4, O5 |
+| implementer C (all docs) | 2 → 1 | 378,752 → 190,521 | −50% | 0.479 → 0.282 | 26 → 24 | 7 → 0 | O3, O4, O5 |
+| implementer B (`llm-abort`) | 1 → 1 | 373,311 → 517,733 | +39% | 0.365 → 0.357 | 22 → 26 | 9 → 1 | O5 (same matrix and caps) |
+| test-writer | 1 → 0 | 27,562 → 0 | skipped | 0.273 → 0 | 0 → 0 | 0 → 0 | O7 |
+| architecture-reviewer | 1 → 1 | 135,436 → 310,753 | **+129%** | 0.534 → 0.490 | 8 → 14 | 0 → 0 | O6 |
+| security-reviewer | 1 → 1 | 75,668 → 61,976 | −18% | 0.350 → 0.196 | 4 → 5 | 0 → 0 | O6 |
+| plan-verifier | 1 → 1 | 716,714 → 548,745 | −23% | 0.963 → 0.771 | 32 → 27 | 0 → 0 | O6, O7 |
+| doc-writer | 1 → 1 | 89,561 → 119,002 | +33% | 0.233 → 0.232 | 4 → 7 | 1 → 1 | none |
+| **total** | **11 → 9** | **4,346,422 → 2,904,276** | **−33%** | **5.711 → 4.205** | | **29 → 3** | |
+
+Without the skipped test-writer, so that only steps both runs executed are
+compared, the total is $5.439 → $4.205 (−22.7%).
+
+## 5. What the differences show, per optimization
+
+These are observations from one run per arm, not measured effects.
+
+- **O1 and O2, the context pack and fixed scope: the largest change.** The
+  planner's tokens fell by 70% (1.72M → 0.52M), its tool calls from 40 to 25,
+  and its session from $1.78 to $1.07. It still opened 25 files, and it
+  listed each one with a reason. The researcher paid for the pack: +52k
+  tokens and +$0.10. The net was about −$0.61.
+- **O6, handoffs by path: cheaper wrappers, but not cheaper reviewers.**
+  Wrapper output fell from 45,980 to 13,091 tokens, because no wrapper
+  re-emitted a diff or research text. But the opus architecture-reviewer used
+  129% more tokens (9 messages against 4), because reading the diff from a
+  file added turns over a growing context. Its session still cost less
+  ($0.53 → $0.49), because its wrapper cost fell more than the agent cost
+  rose. For an opus agent, an inline diff can be cheaper than a read by path.
+- **O3, fewer workers:** one Markdown task in place of two saved one wrapper
+  session and half the tokens of that step ($0.48 → $0.28).
+- **O5, command shape:** denied calls fell from 29 to 3, and the runbook
+  implementer made 20 tool calls instead of 35. One of the three remaining
+  denials comes from the change itself (see section 7); the doc-writer's
+  denied Edit under `.claude/` repeats run 1, and T2's was a compound
+  `sed`.
+- **O4, targeted checks only:** the runbook implementer ran the typecheck and
+  its test file, not the 375-test suite, and used 37% fewer tokens. The full
+  validation routing still ran once, by the orchestrator, on the merged
+  result ([`run-2/validation.md`](L03-agent-workflow/run-2/validation.md)).
+  The orchestrator ran it in run 1 as well, and its tokens are not counted in
+  either run, so moving the checks did not hide cost in an uncounted place.
+- **O7, proportional verification:** skipping the test-writer saved $0.27,
+  three quarters of it wrapper. The plan-verifier used 23% fewer tokens and
+  27 tool calls instead of 32, with the same 18 rows.
+- **Wrappers overall:** $2.01 → $1.21. The two sessions that no longer ran
+  (the test-writer and the second docs implementer) explain about $0.33 of the
+  $0.81, and the lower re-emitted output about $0.33. The rest is a smaller
+  cache write (253k in total against 369k), which varies with what a session
+  loads at start and which this PR did not target.
+
+## 6. Noise and confounds
+
+**The difference may be within run-to-run noise. There is one run per arm,
+so the noise has not been measured.** Steps that no optimization targeted, or
+whose input changed little, moved a lot between the runs: the doc-writer
++33% and the security-reviewer −18% in agent tokens, and the T2
+investigation +39%, although it ran the same matrix and caps. Swings of 20–40%
+for a single step can therefore happen without a targeted change. Only the
+planner's change (−70%, about 1.2M tokens, with a matching drop in tool calls)
+is clearly larger than that spread. The total, −26% in API-equivalent
+dollars, is an observation from one pair of runs; it is not a measured
+saving, and this report makes no savings claim beyond that. A second pair of
+runs would be needed for a stronger claim.
+
+Confounds, beyond the intended O1–O7:
+
+- **Location.** Run 2 ran in a throwaway clone whose remote default branch is
+  `11723c3`, because a worktree of this repository would have started the
+  parallel implementers from run 1's merged result (see the
+  [run-2 README](L03-agent-workflow/run-2/README.md#where-it-ran)). The layout
+  (orchestrator in a worktree, subagent worktrees outside it) is the same.
+- **Launch flags.** `--add-dir` for the handoff and work directories, and five
+  extra allowlist entries, are part of O5 and O6. They also remove denials
+  that came from the run-1 layout and not from the agents' behaviour.
+- **The plan differs.** Each run's planner wrote its own plan, so the
+  implementers' tasks were not identical text. Both plans cover the same
+  checklist.
+- **Machine and cache state.** Both runs were on the same machine on the same
+  day, about five hours apart, with Claude Code 2.1.318, but the server-side cache
+  state is not under control.
+- **The orchestrator's own tokens** are counted in neither run.
+
+## 7. Quality
+
+| Measure | Run 1 | Run 2 |
+| ------- | ----- | ----- |
+| Plan-verifier | PASS, 18 of 18 met | PASS, 18 of 18 met ([table](L03-agent-workflow/run-2/plan-verifier.md)) |
+| Orchestrator's validation on the merged result | all pass: typecheck, 375/375 hermetic, A4 forced failure (two variants), A5 3 × 43/43, links, instruction check | the same, all pass |
+| Architecture and security review | no findings | no findings |
+| Implementer claims the orchestrator rejected | 2 false (the test-writer and architecture-reviewer misread the diff) | none false; one deviation: T1 added a `signal` field that the orchestrator's decision excluded (harmless, out of plan) |
+| An implementer's own check that did not pass in its worktree | T2's suites (missing `reviewer-core` install) | T1's typecheck (its `npm --prefix` install was denied) |
+| Part B | 0 `llm-abort` failures in 288 executions | 1 in 288, captured with its error; it matches run 1's hypothesis |
+
+Quality held on every row the checklist measures. The two quality notes for
+run 2 come from the optimizations themselves:
+
+- **O5's install form did not match the allowlist.** The implementer
+  definition told agents to use `npm --prefix <package>`, but the allowlist
+  permits only `npm ci*` and `npm run *`. It is corrected after the run (see
+  section 8).
+- **O4 leaves an implementer's red check to the orchestrator.** T1 reported
+  its failed typecheck honestly as Blocked, and the merged typecheck passed,
+  but without the orchestrator's full run nothing would have caught it.
+
+## 8. Changes kept, and one correction after the run
+
+O1–O7 stay in the definitions as run 2 used them (hashes in the
+[run-2 README](L03-agent-workflow/run-2/README.md#frozen-inputs)). After the
+run, one sentence of `implementer.md` changed, so that the recommended form
+matches the allowlist: `npm ci --prefix <package>` and `npm run <script>
+--prefix <package>`, with the subcommand first. The `.claude/agents/README.md`
+Status paragraph was also updated after the run, from the doc-writer's text.
+Both files therefore no longer match their pre-run hashes; the run-2 versions
+are in commit `6e848dc`.
+
+Not settled by this pair, for a later run: whether an inline diff is cheaper
+than a path for the opus reviewers (O6 helped the wrappers and hurt the
+architecture-reviewer), and whether the planner's drop repeats.
+
+## 9. Subscription usage and billed calls
+
+| Item | Sessions | Tokens | API-equivalent USD | Billed |
+| ---- | -------: | -----: | -----------------: | -----: |
+| Run 1 (PR #81) | 11 | 5,545,586 | 5.71 | 0 |
+| Run 2 | 9 | 3,783,578 | 4.20 | 0 |
+| Run 2, supplementary web-research probe | 2 | 299,686 | 0.28 | 0 |
+
+Every session ran on the owner's Claude subscription login (`claude.ai`), with
+no API key in the environment. This is real subscription usage, not free; the
+dollar column is a list-price estimate, not a charge. No paid or billed API
+call was made in either run. The orchestrating sessions' own tokens are not
+in these figures.
+
