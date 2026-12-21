@@ -149,11 +149,17 @@ function prelude(api: string, stack: string) {
 async function x3(api: string, script: string, env: Record<string, string> = {}, stack = X3) {
   try {
     const { stdout, stderr } = await run('bash', ['-c', `${prelude(api, stack)}\n${script}`], { cwd: join(REPO, 'server'), env: { PATH: process.env.PATH ?? '', HOME: home, ...env } });
-    return { code: 0, out: `${stdout}${stderr}` };
+    return { code: 0, out: `${stdout}${stderr}`, stdout, stderr };
   } catch (err) {
     const e = err as { code: number; stdout: string; stderr: string };
-    return { code: e.code, out: `${e.stdout}${e.stderr}` };
+    return { code: e.code, out: `${e.stdout}${e.stderr}`, stdout: e.stdout, stderr: e.stderr };
   }
+}
+/** Renders each lifecycle's exit code and both streams, so a failed assertion shows what each one printed. */
+function lifecycleReport(runs: { label: string; code: number; stdout: string; stderr: string }[]): string {
+  return runs
+    .map((r) => `${r.label}\nexit ${r.code}\n--- stdout ---\n${r.stdout === '' ? '(empty)' : r.stdout}\n--- stderr ---\n${r.stderr === '' ? '(empty)' : r.stderr}`)
+    .join('\n\n');
 }
 const pnpmLog = () => (existsSync(join(home, 'pnpm.log')) ? readFileSync(join(home, 'pnpm.log'), 'utf8') : '');
 const authorizationLock = () => join(home, '.devdigest', 'hw2-experiments', 'authorization.lock');
@@ -421,11 +427,12 @@ describe('X3 first use and authorization (guide blocks, verbatim)', () => {
     const api = await stackApi();
     const script = `${check}\nAUTHORIZED_BUDGET=0.01\n${X3_LIFECYCLE}`;
     const [a, b] = await Promise.all([x3(api, script, { STUB_AUTHORIZE_DELAY: '1' }), x3(api, script, { STUB_AUTHORIZE_DELAY: '1' })]);
+    const report = lifecycleReport([{ label: 'lifecycle A', ...a }, { label: 'lifecycle B', ...b }]);
     const results = [a, b].sort((p, q) => p.code - q.code);
-    expect(results.map((r) => r.code)).toEqual([0, 1]);
-    expect(results[1]!.out).toContain('another lifecycle holds');
-    expect(pnpmLog().match(/ authorize /g)).toHaveLength(1);
-    expect(existsSync(authorizationLock())).toBe(false);
+    expect(results.map((r) => r.code), report).toEqual([0, 1]);
+    expect(results[1]!.out, report).toContain('another lifecycle holds');
+    expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
+    expect(existsSync(authorizationLock()), report).toBe(false);
   }, 30_000);
 
   it('12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes', async () => {
@@ -435,11 +442,12 @@ describe('X3 first use and authorization (guide blocks, verbatim)', () => {
     const script = `${check}\nAUTHORIZED_BUDGET=0.01\n${X3_LIFECYCLE}`;
     const env = { STUB_AUTHORIZE_DELAY: '1', SETTLE_EXPECT: 'hw2f-old00001', TEST_KEY_USAGE: '0.01540788' };
     const [a, b] = await Promise.all([x3(await stackApi(), script, env), x3(await stackApi({}, {}, X4), script, env, X4)]);
+    const report = lifecycleReport([{ label: X3, ...a }, { label: X4, ...b }]);
     const results = [a, b].sort((p, q) => p.code - q.code);
-    expect(results.map((r) => r.code)).toEqual([0, 1]);
-    expect(results[1]!.out).toContain('another lifecycle holds');
-    expect(pnpmLog().match(/ authorize /g)).toHaveLength(1);
-    expect(existsSync(authorizationLock())).toBe(false);
+    expect(results.map((r) => r.code), report).toEqual([0, 1]);
+    expect(results[1]!.out, report).toContain('another lifecycle holds');
+    expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
+    expect(existsSync(authorizationLock()), report).toBe(false);
   }, 30_000);
 
   it("13. another stack's live capability stops the check: its spend is in no ledger yet", async () => {
