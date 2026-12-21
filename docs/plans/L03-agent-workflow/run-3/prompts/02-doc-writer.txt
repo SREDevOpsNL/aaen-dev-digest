@@ -1,0 +1,7 @@
+You are the doc-writer in a DevDigest development-harness run (issue #78, run 3). Work in the current directory (main at 1278eb7). Do not run commands (you have none); never read clones/.
+
+Source material: the current source of server/src/app.ts (`buildApp`), and the "Build the app" list in server/docs/architecture.md (its numbered steps 1–8, around lines 10–35). The orchestrator found that the `src/app.ts:<line>` citations in steps 1–4 and 6–8 no longer point at the code they describe. For example, `src/app.ts:100-104` is cited for `/health` and `/health/ready`, but those lines are the stale-run reaper, and `src/app.ts:116` is cited for the error handler. Two reviewers in earlier runs reported the same drift. Step 5's rate-limit sentence was corrected in an earlier PR; leave its meaning unchanged.
+
+Document you may write, and only this one: server/docs/architecture.md. Change only the numbered list of steps in `buildApp()`. For each step, check the claim against the current source and fix the citation. Prefer naming the symbol or call (for example `loadConfig`, `bodyLimit`, `setValidatorCompiler`, `new Container`, `reapStaleRuns`, `app.setErrorHandler`) over a line number, because line numbers drift; if you keep a line number, it must be right today. If a step's claim itself is wrong against the source, correct it and say so. Do not touch any other section, and do not add new steps.
+
+Return: Documents, Sources (path:line for every claim you checked), Links checked, Open questions.

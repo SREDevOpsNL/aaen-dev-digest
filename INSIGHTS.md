@@ -298,3 +298,20 @@ says which file a finding goes in.
   Evidence: [`docs/plans/L03-agent-workflow-cost.md`](docs/plans/L03-agent-workflow-cost.md);
   `docs/plans/L03-agent-workflow/run-2/` (`README.md`, `usage.json`,
   `plan-verifier.md`).
+
+- **2026-12-21 — L03 harness PR D: the test-writer and doc-writer write
+  files.** Runs 1 and 2 had never shown either role writing a file: the
+  test-writer had no gap to fill and was then skipped, and the doc-writer's
+  target sat under `.claude/`, which `acceptEdits` does not cover. Given one
+  genuine target each, outside `.claude/`, with the same launch method, both
+  wrote in the default `acceptEdits` mode with no denial:
+  - the test-writer added `reviewer-core/test/reduce.test.ts`, which catches
+    seven mutations that the 116 existing tests all missed;
+  - the doc-writer fixed the eight stale `src/app.ts` citations in
+    `server/docs/architecture.md`.
+
+  The orchestrator re-ran every check and confirmed the test-writer's one
+  defect report (`sliceDiff` matches paths by substring). 543k tokens, $0.50
+  API-equivalent, subscription usage, 0 billed calls. Evidence:
+  `docs/plans/L03-agent-workflow/run-3/README.md`,
+  `logs/agent-tool-calls.jsonl`.

@@ -1,0 +1,80 @@
+[
+ {
+  "log": "01-test-writer.jsonl",
+  "session": "cd420c21-6ff9-4dac-9133-8a1775ff5095",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 43258,
+  "permission_denials": [],
+  "total": {
+   "input": 22,
+   "output": 4630,
+   "cacheRead": 254979,
+   "cacheWrite": 58959,
+   "usd": 0.2592444
+  },
+  "subagents": [
+   {
+    "agentType": "test-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 8,
+    "input": 18,
+    "output": 3767,
+    "cacheRead": 188538,
+    "cacheWrite": 32289,
+    "tools": {
+     "Read": 2,
+     "Bash": 6,
+     "Write": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 863,
+   "cacheRead": 66441,
+   "cacheWrite": 26670
+  }
+ },
+ {
+  "log": "02-doc-writer.jsonl",
+  "session": "3006fb52-a326-4764-a0e2-13607b858ed5",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 32572,
+  "permission_denials": [],
+  "total": {
+   "input": 14,
+   "output": 4642,
+   "cacheRead": 164879,
+   "cacheWrite": 55245,
+   "usd": 0.2385184
+  },
+  "subagents": [
+   {
+    "agentType": "doc-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 5,
+    "input": 10,
+    "output": 3971,
+    "cacheRead": 96877,
+    "cacheWrite": 30265,
+    "tools": {
+     "Read": 2,
+     "Grep": 3,
+     "Edit": 3
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 671,
+   "cacheRead": 68002,
+   "cacheWrite": 24980
+  }
+ }
+]

@@ -11,28 +11,37 @@ them.
 `buildApp()` in [`src/app.ts`](../src/app.ts) is the single entry point for the
 server and for every `app.inject()` test. In order, it:
 
-1. Loads `AppConfig` and opens a Drizzle handle unless a test passes one in
-   (`src/app.ts:41`).
-2. Creates Fastify with a 1 MB body limit (`src/app.ts:49`) and installs the
-   `fastify-type-provider-zod` validator and serializer (`src/app.ts:64`).
-3. Builds the DI `Container` and decorates the app with it (`src/app.ts:67`).
-4. **Reaps orphaned runs before listening** (`src/app.ts:81`): any
+1. Loads `AppConfig` (`loadConfig`) and opens a Drizzle handle (`createDb`)
+   unless a test passes `opts.db` in. Before either, it runs the test-database
+   guards, `assertTestDatabaseIsolated` (no injected db) or
+   `assertInjectedTestDatabase` (injected db), so a test cannot reach a real
+   database (`src/app.ts:56-63`).
+2. Creates Fastify with a 1 MB body limit (`bodyLimit: 1_048_576`,
+   `src/app.ts:68`) and installs the `fastify-type-provider-zod` validator and
+   serializer (`app.setValidatorCompiler` and `app.setSerializerCompiler`,
+   `src/app.ts:83-84`).
+3. Builds the DI `Container` (`new Container`) and decorates the app with it
+   (`app.decorate('container', ...)`, `src/app.ts:86-87`).
+4. **Reaps orphaned runs before listening**, awaited ahead of every plugin
+   registration (`ReviewService.reapStaleRuns`, `src/app.ts:99-104`): any
    `agent_runs` row still `running` belongs to a dead process and becomes
-   `failed`. This assumes one API instance per database.
+   `failed` (`reapStaleRunningRuns`,
+   `src/modules/reviews/repository/run.repo.ts:136`). A failure here is logged
+   and does not stop boot. This assumes one API instance per database.
 5. Registers helmet, CORS (origin = `http://localhost:${WEB_PORT}`), the SSE
    plugin, and the global 120/min rate limit, which is skipped when
-   `NODE_ENV=test` (`src/app.ts:119-124`). In experiment mode
+   `NODE_ENV=test` (`app.register(rateLimit, ...)`, `src/app.ts:118-124`). In experiment mode
    (`config.experiment`, from the `DEVDIGEST_EXPERIMENT_*` variables) loopback
    clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) are exempt from this global
    limit, only on routes with no `config.rateLimit` of their own; route-level
    limits still apply, for example `POST /experiments/runs` at 10/min (see
    `loopbackOnGlobalLimit`).
 6. Adds `/health` and `/health/ready` (`SELECT 1`, 503 when the DB is down;
-   `src/app.ts:100-104`).
-7. Installs the error handler before the modules, so every encapsulated module
-   inherits it (`src/app.ts:116`).
+   `src/app.ts:126-139`).
+7. Installs the error handler (`app.setErrorHandler`) before the modules, so
+   every encapsulated module inherits it (`src/app.ts:143-191`).
 8. Registers every feature module from the static registry
-   (`src/app.ts:168`).
+   (`for (const plugin of Object.values(modules))`, `src/app.ts:195-197`).
 
 Migrations do **not** run on boot (see [Data](#data-migrations-and-seed)).
 
