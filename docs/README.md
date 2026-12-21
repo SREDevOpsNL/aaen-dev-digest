@@ -22,6 +22,7 @@ source itself. Link to them; never copy them.
 | [`agent-prompts/`](agent-prompts/README.md)   | System prompts for the built-in reviewers + model-choice notes    |
 | [`ai-context/02_AGENT_ENVIRONMENT.md`](ai-context/02_AGENT_ENVIRONMENT.md) | Where coding agents execute, workspace identity, editing fallbacks |
 | [`course-data/course-notes.md`](course-data/course-notes.md) | Course framing; reference material, not a source of truth         |
+| [`course-data/L04-mcp-servers-hybrid-patterns.md`](course-data/L04-mcp-servers-hybrid-patterns.md) | L04 lesson material (MCP servers, hybrid patterns, `devdigest-mcp` lab) in English; reference, not a source of truth |
 
 ## Module documentation
 

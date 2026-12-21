@@ -383,6 +383,20 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   `Supplementary: the researcher's web research`, `Claims the orchestrator
   checked`).
 
+- **2026-12-21** — Do not translate the course slide PDFs from their text
+  layer. In the L04 decks (`hands-on-lab.uk.pdf`, 16 pages;
+  `mcp-servers-hybrid-patterns.uk.pdf`, 46 pages) the embedded fonts map
+  Cyrillic glyphs to the wrong code points, so `pdfjs-dist` text extraction and
+  `pdftotext` both return scrambled words (`Л45>р4F>р=4` for `Лабораторна`) on
+  39 of the 46 lecture pages and most lab pages, while titles in another font
+  extract cleanly and make the result look trustworthy. Render the pages and
+  read the images instead. The WSL Ubuntu 24.04 environment has no
+  `pdftoppm`; without sudo, `apt-get download poppler-utils libpoppler134
+  libopenjp2-7`, `dpkg -x` each into a scratch folder, and run its `pdftoppm`
+  with `LD_LIBRARY_PATH` set to the extracted `usr/lib/x86_64-linux-gnu`.
+  `pdfjs-dist` 5 with `@napi-rs/canvas` segfaulted on these files. Evidence:
+  [L04 course notes](docs/course-data/L04-mcp-servers-hybrid-patterns.md#sources-and-translation-notes).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at
