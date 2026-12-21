@@ -531,7 +531,8 @@ The API currently applies:
 - Helmet security headers;
 - explicit CORS origin for the configured web port;
 - a one-megabyte request-body limit;
-- a global request rate limit outside tests;
+- a global request rate limit outside tests (in experiment mode, loopback
+  clients are exempt from it, only on routes without their own limit);
 - tighter rate limits on expensive review and connection-test endpoints;
 - Zod request validation and response serialization;
 - structured application errors;
