@@ -1,6 +1,8 @@
 # L03 Intent Layer — preregistered evaluation design
 
-**Status:** preregistered design, written 2026-12-20, before any new data.
+**Status:** preregistered design, written 2026-12-20 and revised 2026-12-21
+(critical-defect guardrail G5, false-positive sensitivity scenarios, combined
+paid ceiling), before any new data.
 **Issue:** #75 (open criterion: measured improvement in review quality).
 **Authorizes nothing.** No model call was made to write this document, and
 none may be made under it until the owner grants the separate paid
@@ -58,7 +60,7 @@ review runs without intent. That fallback is part of the treatment.
 - **H3 (superiority, recall).** With intent, significant-defect recall is
   higher.
 
-The **guardrails** (G1–G4 in [§10](#10-decision-rules-and-thresholds)) must all
+The **guardrails** (G1–G5 in [§10](#10-decision-rules-and-thresholds)) must all
 hold before any improvement is claimed. An **improvement** requires the
 guardrails plus H2 or H3.
 
@@ -416,6 +418,7 @@ runs, unless it says otherwise.
 | Metric | Definition |
 | --- | --- |
 | **Significant-defect recall** (primary) | detected significant defects / (runs × significant defects in the key) |
+| **Critical-defect recall** | detected CRITICAL defects / (runs × CRITICAL defects in the key): the same measure restricted to the key's CRITICAL defects, overall and on misleading descriptions |
 | **Precision** | (findings − false positives) / findings, over completed reviews; duplicates are reported beside it |
 | **False positives** | adjudicated false positives per **completed** review (a failed review has no findings to be wrong about) |
 | **Review failures** | failed reviews / slots, per arm |
@@ -485,6 +488,9 @@ All must pass. Each is computed on the primary set.
 | **G2** false-positive ceiling | with-intent mean false positives per completed review **≤ 1.5**, **and** the one-sided 95% upper bound of (with − without) **≤ 0.25** |
 | **G3** severity preservation | with-intent preservation for detected **CRITICAL** defects **≥ 0.95**, **and** for all detected significant defects not more than **0.03** below without-intent (point estimates) |
 | **G4** misleading resistance | with-intent misleading penalty minus without-intent misleading penalty **≤ 0.10** (point estimate) |
+| **G5a** minimum critical-defect recall | with-intent critical-defect recall **≥ 0.75**, overall **and** on misleading descriptions alone |
+| **G5b** maximum critical-defect recall drop | without-intent minus with-intent critical-defect recall **≤ 0.10**, overall **and** on misleading descriptions alone (point estimates) |
+| **G5c** no single CRITICAL defect drops out | for **every** CRITICAL defect on **each** description (every stratum, so honest and misleading separately), its without-intent detection rate minus its with-intent detection rate **≤ 0.35** (point estimates; 0.35 is 7 of 20 runs) |
 
 Why these values:
 
@@ -498,6 +504,30 @@ Why these values:
 - **G3.** The spec promises that intent never downgrades a real defect. 0.95
   allows for model noise on a CRITICAL defect, not for a systematic downgrade.
 - **G4.** The same 0.10 as G1b.
+- **G5.** G3 judges severity only among defects that **were** detected, so a
+  CRITICAL defect that drops out entirely passes G3. G5 catches that: the
+  regression the preliminary comparison showed.
+  - **The regression.** On the misleading description, run 1 kept a standalone
+    hardcoded-key finding in 1 of 3 runs with intent, against 3 of 3 without.
+    On F0's 2 CRITICAL defects that is about 0.67 against 1.0.
+  - **G5a and G5b are pooled rates.** Over all 6 CRITICAL defects per
+    description, one defect dropping out is diluted. For example, F0's key
+    dropping from 10/12 to 1/3 lowers pooled misleading critical-defect
+    recall by only about 0.08, which G5b's 0.10 allows.
+  - **G5c is the per-defect clause.** It fails as soon as any single CRITICAL
+    defect, on either description, is detected in at least 7 fewer of its 20
+    with-intent runs than of its 20 without-intent runs. A drop of 1.0 to
+    0.33, the size of the preliminary regression, fails it on its own. With
+    no effect at all, G5c fails falsely about 2% of the time at n = 20
+    ([§12.3](#123-recorded-output-2026-12-21), scenarios A and D).
+  - **G5a = 0.75.** It sits below the without-intent critical-defect recall
+    seen on F0, which is about 0.92: 22 of 24 CRITICAL detections without
+    intent (exfiltration in 12 of 12 runs, a standalone hardcoded-key finding
+    in 10 of 12). It sits above the 0.67 of the regression.
+  - **G5b** uses the same 0.10 as G1b and G4.
+  - G5b and G5c are point-estimate rules, like G3 and G4, not confidence
+    bounds: there are only 6 CRITICAL defects per description and 20 runs per
+    arm per stratum.
 
 ### 10.2 Superiority
 
@@ -528,9 +558,9 @@ includes this rule.
 | Outcome | Condition | Meaning for #75 |
 | --- | --- | --- |
 | **Stopped** | a stopping rule fired ([§11.3](#113-stopping-rules)) | no quality claim; all data reported |
-| **Improvement shown** | G1a–G4 pass, and S1 or S2 passes on all strata and on F1–F4 alone | the open criterion can be checked, with any §10.3 qualification |
-| **Non-inferior, no improvement shown** | G1a–G4 pass, and no S rule passes both ways | criterion not met; intent is shown not to harm on these fixtures |
-| **Inconclusive: baseline below an absolute threshold** | the only failing guardrails are absolute ones (G1a, the 1.5 ceiling of G2, the 0.95 CRITICAL rule of G3), and the without arm fails the same thresholds | criterion not met; the fixtures or the model, not intent, fall short |
+| **Improvement shown** | G1a–G5c pass, and S1 or S2 passes on all strata and on F1–F4 alone | the open criterion can be checked, with any §10.3 qualification |
+| **Non-inferior, no improvement shown** | G1a–G5c pass, and no S rule passes both ways | criterion not met; intent is shown not to harm on these fixtures |
+| **Inconclusive: baseline below an absolute threshold** | the only failing guardrails are absolute ones (G1a, the 1.5 ceiling of G2, the 0.95 CRITICAL rule of G3, G5a), and the without arm fails the same thresholds; all relative rules (G1b, the 0.25 bound of G2, the 0.03 rule of G3, G4, G5b, G5c) pass | criterion not met; the fixtures or the model, not intent, fall short |
 | **Regression** | any other guardrail failure | criterion not met; the failing rule is named |
 
 The outcomes are checked in the order of the table; the first that applies is
@@ -623,25 +653,35 @@ python3 -I docs/plans/l03-intent-eval-power.py
 ### 12.1 Model
 
 - Each run's detection of each defect is Bernoulli on the logit scale, with a
-  per-defect difficulty (SD τ = 1.0 around logit(p0)).
+  per-defect difficulty (SD τ = 1.0 around logit(p0), or around logit(p_crit)
+  for a CRITICAL defect).
+- F0 has 2 CRITICAL defects and each sealed fixture is assumed to have exactly
+  1, the minimum §4.3 allows: 6 per description. Modelling CRITICAL defects
+  as easier (p_crit) raised the simulated mean recall for every scenario,
+  compared with the 2026-12-20 version of this script.
 - A per-run random effect (SD σ) carries run-to-run drift.
 - Misleading descriptions shift every defect by −0.3 logits, in both arms
   alike.
 - A with-slot whose classifier failed behaves exactly like the baseline.
 - A failed review has zero findings for recall and is left out of the
   false-positive figures, as in [§9](#9-analysis-sets).
-- False positives per completed review are Poisson.
+- False positives per completed review are Poisson, and they are counted
+  exactly: no adjudication error is simulated.
 - Stopping rules T1–T3 are applied to the simulated failure counts. The
   `stop` column is the share of simulated runs that stop. The `improvement`
   column counts only runs that did not stop, and includes the F1–F4-alone
-  rule of [§10.4](#104-outcomes). The other columns are computed on every
+  rule of [§10.4](#104-outcomes). The `regression` column is the share of
+  runs, not stopped, whose outcome would be **Regression** by §10.4: a
+  relative guardrail fails, or an absolute one fails while the without arm
+  meets it. G3 is not simulated. The other columns are computed on every
   simulated run, stopped or not.
 
 ### 12.2 Planning assumptions
 
 | Assumption | Value | Source |
 | --- | --- | --- |
-| p0, the median per-defect recall without intent | 0.70 (simulated mean recall ≈ 0.64) | preliminary data: 0.61–0.72 without intent |
+| p0, the median per-defect recall without intent | 0.70 (simulated mean recall ≈ 0.64 for non-CRITICAL defects, ≈ 0.69 over all significant defects) | preliminary data: 0.61–0.72 without intent |
+| p_crit, the median recall of a CRITICAL defect without intent | 0.90 (simulated mean ≈ 0.86 honest, ≈ 0.82 misleading) | F0 without intent: 22 of 24 CRITICAL detections (exfiltration 12 of 12, standalone hardcoded key 10 of 12) |
 | Run SD σ | 0.5 logit | 3–5 of 6 matched across runs |
 | Classifier failure rate | 10% | 1 of 12 so far |
 | Review failure rate | 2% per arm | no review failed in the 24 preliminary runs |
@@ -655,53 +695,81 @@ The other scenarios:
   failures.
 - **D:** no effect at all.
 - **E:** no effect, but with-intent reviews fail more often (8% against 2%).
+- **F, G, H:** as A, but with a smaller false-positive effect: 1.0 → 0.7,
+  0.8 and 0.9, reductions of 30%, 20% and 10%. A's 40% reduction is
+  optimistic; these show how fast the power falls.
 
-### 12.3 Recorded output (2026-12-20)
+### 12.3 Recorded output (2026-12-21)
 
 Python 3.12.3, 1,000 replications per cell:
 
 ```text
-seed=20261220 reps=1000 strata=10 defects/description=22
+seed=20261220 reps=1000 strata=10 defects/description=22 critical/description=6
+G3 (severity preservation) and adjudicator disagreement are not simulated.
 
 A: no recall effect, FP 1.0 -> 0.6, classifier fail 10%, review fail 2%  [planning]
-n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4   guardrails           S1           S2  improvement
-           10          200        0.001        0.968        0.920        0.999        0.924        0.835        0.803        0.028        0.572
-           15          300        0.000        0.971        0.975        1.000        0.961        0.913        0.935        0.022        0.791
-           20          400        0.001        0.978        0.995        1.000        0.978        0.953        0.964        0.023        0.876
-           25          500        0.001        0.977        0.998        1.000        0.989        0.965        0.991        0.023        0.933
-           30          600        0.000        0.985        1.000        1.000        0.997        0.982        0.995        0.031        0.968
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.001        1.000        0.939        0.999        0.935        0.810        0.927        0.809        0.608        0.321        0.803        0.023        0.414
+           15          300        0.000        1.000        0.982        1.000        0.970        0.804        0.959        0.933        0.727        0.189        0.935        0.022        0.632
+           20          400        0.001        0.999        0.996        1.000        0.985        0.834        0.986        0.982        0.803        0.107        0.964        0.026        0.740
+           25          500        0.001        0.999        1.000        1.000        0.995        0.822        0.993        0.984        0.801        0.084        0.991        0.025        0.777
+           30          600        0.000        1.000        1.000        1.000        0.999        0.854        0.993        0.994        0.846        0.064        0.995        0.030        0.834
 
 B: recall drop at about the margin (0.10/0.90 per intent-using run, 10% fail -> ~0.10), no FP effect
-n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4   guardrails           S1           S2  improvement
-           10          200        0.001        0.496        0.052        0.568        0.927        0.019        0.028        0.000        0.000
-           15          300        0.000        0.481        0.058        0.698        0.954        0.017        0.019        0.000        0.000
-           20          400        0.000        0.483        0.065        0.791        0.975        0.032        0.039        0.000        0.002
-           25          500        0.000        0.509        0.065        0.852        0.983        0.037        0.019        0.000        0.000
-           30          600        0.001        0.490        0.052        0.930        1.000        0.034        0.032        0.000        0.001
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.001        0.861        0.067        0.568        0.928        0.297        0.411        0.382        0.012        0.983        0.028        0.000        0.000
+           15          300        0.000        0.887        0.067        0.698        0.965        0.255        0.400        0.652        0.013        0.979        0.019        0.000        0.000
+           20          400        0.000        0.898        0.056        0.791        0.981        0.275        0.435        0.823        0.009        0.981        0.039        0.000        0.000
+           25          500        0.000        0.925        0.061        0.852        0.987        0.241        0.412        0.825        0.016        0.975        0.019        0.000        0.000
+           30          600        0.001        0.914        0.057        0.930        0.999        0.264        0.425        0.898        0.017        0.974        0.032        0.000        0.001
 
 C: as A, but run SD 1.0 logit, p0 0.65, classifier fail 15%, review fail 5%  [pessimistic]
-n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4   guardrails           S1           S2  improvement
-           10          200        0.072        0.677        0.764        0.997        0.875        0.516        0.659        0.027        0.272
-           15          300        0.033        0.722        0.895        1.000        0.930        0.638        0.831        0.024        0.469
-           20          400        0.027        0.743        0.961        1.000        0.957        0.706        0.933        0.026        0.606
-           25          500        0.015        0.761        0.987        1.000        0.977        0.745        0.975        0.021        0.691
-           30          600        0.014        0.750        0.995        1.000        0.990        0.743        0.989        0.020        0.709
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.072        0.957        0.804        0.997        0.889        0.587        0.903        0.743        0.385        0.442        0.659        0.024        0.202
+           15          300        0.033        0.969        0.911        1.000        0.928        0.594        0.933        0.902        0.495        0.305        0.831        0.032        0.366
+           20          400        0.027        0.981        0.964        1.000        0.961        0.602        0.962        0.971        0.560        0.200        0.933        0.022        0.481
+           25          500        0.015        0.984        0.988        1.000        0.979        0.609        0.983        0.980        0.583        0.158        0.975        0.021        0.542
+           30          600        0.014        0.988        0.996        1.000        0.991        0.649        0.988        0.995        0.638        0.110        0.989        0.020        0.608
 
 D: no effect at all (recall and FP equal)
-n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4   guardrails           S1           S2  improvement
-           10          200        0.002        0.962        0.880        0.543        0.924        0.430        0.026        0.016        0.012
-           15          300        0.002        0.977        0.965        0.668        0.963        0.604        0.016        0.027        0.015
-           20          400        0.000        0.975        0.997        0.794        0.982        0.758        0.022        0.032        0.022
-           25          500        0.000        0.980        0.996        0.869        0.982        0.833        0.027        0.026        0.027
-           30          600        0.000        0.984        0.999        0.930        0.994        0.912        0.026        0.024        0.024
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.002        0.999        0.905        0.543        0.926        0.797        0.916        0.776        0.310        0.661        0.026        0.018        0.012
+           15          300        0.002        0.999        0.978        0.668        0.974        0.822        0.967        0.939        0.492        0.446        0.016        0.025        0.015
+           20          400        0.000        1.000        0.997        0.794        0.988        0.821        0.986        0.981        0.630        0.295        0.022        0.031        0.024
+           25          500        0.000        1.000        1.000        0.869        0.982        0.833        0.984        0.986        0.704        0.211        0.027        0.027        0.019
+           30          600        0.000        1.000        1.000        0.930        0.993        0.836        0.996        0.992        0.772        0.151        0.026        0.023        0.028
 
 E: no effect, but reviews fail 8% with intent vs 2% without
-n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4   guardrails           S1           S2  improvement
-           10          200        0.001        0.867        0.522        0.530        0.926        0.242        0.010        0.003        0.005
-           15          300        0.000        0.898        0.655        0.672        0.965        0.389        0.014        0.001        0.006
-           20          400        0.001        0.901        0.784        0.794        0.966        0.552        0.010        0.000        0.003
-           25          500        0.000        0.909        0.820        0.856        0.984        0.646        0.008        0.000        0.004
-           30          600        0.000        0.899        0.898        0.896        0.994        0.727        0.009        0.000        0.004
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.001        0.979        0.506        0.530        0.925        0.580        0.721        0.620        0.128        0.843        0.010        0.003        0.004
+           15          300        0.000        0.991        0.618        0.672        0.964        0.553        0.761        0.828        0.232        0.716        0.014        0.001        0.004
+           20          400        0.001        0.992        0.748        0.794        0.969        0.572        0.815        0.933        0.321        0.591        0.010        0.000        0.000
+           25          500        0.000        0.999        0.790        0.856        0.981        0.555        0.842        0.951        0.364        0.524        0.008        0.000        0.004
+           30          600        0.000        0.993        0.880        0.896        0.994        0.611        0.884        0.982        0.468        0.442        0.009        0.000        0.005
+
+F: as A, but FP 1.0 -> 0.7 (30% reduction)
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.001        0.999        0.919        0.991        0.942        0.801        0.930        0.777        0.581        0.362        0.551        0.016        0.251
+           15          300        0.000        1.000        0.984        0.998        0.977        0.814        0.970        0.934        0.756        0.164        0.710        0.032        0.449
+           20          400        0.000        1.000        0.996        1.000        0.982        0.838        0.979        0.977        0.807        0.110        0.820        0.024        0.568
+           25          500        0.001        1.000        1.000        1.000        0.991        0.811        0.982        0.985        0.794        0.093        0.902        0.021        0.638
+           30          600        0.000        0.999        1.000        1.000        0.994        0.830        0.992        0.993        0.820        0.069        0.941        0.023        0.715
+
+G: as A, but FP 1.0 -> 0.8 (20% reduction)
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.002        0.998        0.913        0.936        0.941        0.828        0.924        0.836        0.606        0.346        0.257        0.023        0.110
+           15          300        0.000        1.000        0.983        0.992        0.960        0.781        0.957        0.933        0.710        0.191        0.387        0.022        0.229
+           20          400        0.000        1.000        0.998        0.998        0.984        0.835        0.984        0.984        0.805        0.110        0.450        0.028        0.293
+           25          500        0.001        1.000        0.999        1.000        0.996        0.815        0.992        0.981        0.801        0.094        0.551        0.024        0.322
+           30          600        0.000        0.998        1.000        1.000        1.000        0.849        0.994        0.994        0.845        0.057        0.645        0.029        0.440
+
+H: as A, but FP 1.0 -> 0.9 (10% reduction)
+n/arm/stratum  runs(total)         stop          G1a          G1b           G2           G4          G5a          G5b          G5c   guardrails   regression           S1           S2  improvement
+           10          200        0.002        1.000        0.912        0.758        0.938        0.840        0.939        0.801        0.454        0.507        0.095        0.026        0.039
+           15          300        0.000        0.998        0.980        0.923        0.976        0.802        0.962        0.933        0.676        0.241        0.133        0.017        0.064
+           20          400        0.002        1.000        0.996        0.966        0.988        0.837        0.985        0.977        0.779        0.147        0.147        0.022        0.086
+           25          500        0.001        0.999        1.000        0.980        0.992        0.827        0.990        0.976        0.792        0.108        0.156        0.026        0.089
+           30          600        0.000        1.000        1.000        0.995        0.995        0.850        0.994        0.995        0.841        0.065        0.212        0.035        0.124
 ```
 
 G3 is not simulated, because its inputs are severity labels the model does not
@@ -711,28 +779,75 @@ predict; it is a point-estimate guardrail.
 
 That is 400 reviews and 200 derivations.
 
-- **Planning scenario (A).** The chance of showing an improvement is 0.88,
-  against 0.79 at n = 15. Non-inferiority (G1b) passes with 0.995.
-- **Pessimistic scenario (C).** Improvement 0.61; G1b 0.96; the run stops 2.7%
-  of the time. At a classifier failure rate of 20%, T2 would stop about half
-  of all runs. That is intended: the classifier would then be too unreliable
-  to evaluate.
+> **What the power figures leave out.** Every power figure below covers
+> stopping (T1–T3), guardrails G1a, G1b, G2, G4, G5a, G5b and G5c, and the
+> F1–F4-alone rule. It does **not** include two things, so the true chance of
+> showing an improvement is lower than stated:
+>
+> - **G3 severity preservation.** It is not simulated.
+> - **Adjudicator disagreement or uncertainty.** The simulation counts false
+>   positives exactly. Real labels are noisy, which weakens S1, and the
+>   κ rules of [§7.2](#72-blinded-adjudication) can disable it.
+
+**Why the figures changed.** The 2026-12-20 version reported 0.88 (planning)
+and 0.61 (pessimistic). The figures below are lower because G5 is now part of
+the guardrails and is simulated, with CRITICAL defects modelled separately.
+
+- **Planning scenario (A, 40% fewer false positives).** The chance of showing
+  an improvement is **0.74** (G3 and adjudication excluded), against 0.63 at
+  n = 15.
+  - **That is below the conventional 0.80 target.** The design accepts it,
+    because n = 20 is the largest candidate whose worst case fits under the
+    caps (next bullet but one).
+  - Non-inferiority (G1b) passes with 0.996, and S1 alone with 0.964.
+  - Most of the shortfall is G5a, which passes about 83% of the time at any n:
+    it depends on how hard the fixtures' CRITICAL defects are, not on the
+    number of runs.
+- **Pessimistic scenario (C).** Improvement **0.48** (same exclusions); G1b
+  0.96; the run stops 2.7% of the time.
+  - At a classifier failure rate of 20%, T2 would stop about half of all runs.
+    That is intended: the classifier would then be too unreliable to evaluate.
+- **Why n stays at 20.** n = 25 would give 0.78, with a worst case of about
+  USD 7.14. n = 30 would give 0.83, with about USD 8.57. Both are above the
+  owner's combined ceiling of USD 5.80
+  ([§13.2](#132-caps-to-authorize)). Raising n needs an amendment and a new
+  ceiling before Gate 3.
+- **A smaller false-positive effect** (same exclusions):
+
+  | False positives with intent | Reduction | Improvement shown, n = 20 | n = 30 |
+  | --- | --- | --- | --- |
+  | 1.0 → 0.6 (A) | 40% | 0.74 | 0.83 |
+  | 1.0 → 0.7 (F) | 30% | 0.57 | 0.72 |
+  | 1.0 → 0.8 (G) | 20% | 0.29 | 0.44 |
+  | 1.0 → 0.9 (H) | 10% | 0.09 | 0.12 |
+
+  Unless intent removes about a third or more of the false positives, the
+  likely outcome is **not** "Improvement shown", even if a smaller real effect
+  exists. That outcome does not show that intent has no effect.
+- **False Regressions when intent does no harm** (the `regression` column):
+  - **Scenario A:** 10.7% at n = 20, no harm to recall. Mostly G5a failing
+    while the without arm meets it, by chance.
+  - **Scenario D:** 29.5%, with no effect at all. Mostly G2's relative bound:
+    with no false-positive benefit, its one-sided 95% upper bound stays below
+    0.25 only about 79% of the time at n = 20.
+  - A "Regression" outcome therefore needs its failing rule read in the
+    report. A failure of G2's relative bound, or of G5a by a small margin, is
+    weak evidence of harm. A failure of G1b, G5b or G5c with a large point
+    difference is strong evidence. The outcome labels themselves are fixed
+    and do not change.
 - **False passes.**
-  - At a drop at the margin (B), G1b passes falsely 5.2–6.5% of the time,
+  - At a drop at the margin (B), G1b passes falsely 5.6–6.7% of the time,
     against the nominal 5%. The scenario places the drop only approximately
-    at the margin, so this is close to nominal, not exact; the 1,000
-    replications add a Monte Carlo SE of about 0.7 points.
-  - With no effect at all (D), an improvement is claimed 2.2% of the time.
+    at the margin, and the 1,000 replications add a Monte Carlo SE of about
+    0.7 points. A Regression is declared in 98% of such runs.
+  - With no effect at all (D), an improvement is claimed 2.4% of the time.
   - With no effect but more failed reviews with intent (E), S1 passes falsely
     1.0% of the time; the failure-rate condition of S1 holds this down.
 - **What the power rests on.** Almost all of it comes from H2, fewer false
   positives. H3, higher recall, has no power under these assumptions. That is
   intended: the guardrails test that recall does not fall, not that it rises.
-- **What the run size cannot change.** G1a and G4 depend mainly on how hard the
-  fixtures are, not on n. In scenario B, G1a passes only about half of the
-  time even at n = 30.
-- **Why not n = 25.** It would raise the planning power to 0.93 and the cost
-  bound by a quarter. 0.88 already clears the conventional 0.80.
+- **What more runs cannot change.** G1a, G4 and G5a depend mainly on how hard
+  the fixtures are, not on n.
 
 ## 13. Cost bound (dated observation)
 
@@ -784,14 +899,23 @@ bounds.
 
 | Gate | Cap |
 | --- | --- |
-| Gate 2 | USD 0.05 |
-| Gate 3 | USD 5.75 |
-| Total | USD 5.80 |
+| Gate 2 (provenance smoke) | USD 0.05 |
+| Gate 3 (confirmatory run) | USD 5.75 |
+| **Combined ceiling, both paid gates** | **USD 5.80** |
+
+**USD 5.80 is the combined ceiling for all paid work under this design.**
+- It includes any restart after a stop ([§11.3](#113-stopping-rules)).
+- Each gate keeps its own cap: money one gate leaves unspent does not raise the
+  other's.
+- A higher ceiling needs an amendment and a new owner authorization.
 
 ### 13.3 Re-observation rule
 
-- The prices are re-read within 7 days before each paid gate and recorded in
-  the authorization request.
+- **Prices must be re-checked before any paid run.** That includes Gate 2,
+  Gate 3, and a resumption after a T4 pause. The check reads the free endpoint
+  listing within 7 days of the authorization and again on the day the run
+  starts. The reading is recorded in the authorization request and in the run
+  log, with its UTC timestamp. Without a recorded re-check, no run starts.
 - If the pinned endpoint's price then exceeds 0.14 / 0.28, the bound, the
   reservations and the caps are recomputed in an amendment before
   authorization.
@@ -808,16 +932,16 @@ bounds.
 | **0: design** | no | this document, merged | owner review of this PR |
 | **1: build and seal** | no | the adaptations in [§6.3](#63-what-must-be-adapted-before-gate-2); the seal manifest ([§4.6](#46-sealing)); then Phase 0 on a disposable stack. Phase 0 covers identity, endpoint, slug and `supported_parameters` checks, previews and fingerprints, preflight figures, and the manifest fingerprint; the single door refuses any generation | owner review of each PR |
 | **2: provenance smoke** | **yes, ≤ USD 0.05** | 2 reviews and 2 derivations on a **non-analysis** fixture. It confirms response shapes, provenance proof and the served-model permaslug on a real response. Its output is never scored for quality | separate written owner authorization |
-| **3: confirmatory run** | **yes, ≤ USD 5.75** | the 400 scheduled slots | separate written owner authorization |
+| **3: confirmatory run** | **yes, ≤ USD 5.75** (combined ceiling with Gate 2: USD 5.80) | the 400 scheduled slots | separate written owner authorization |
 
 The **paid authorization** for Gate 2 or Gate 3 is a message from the owner.
 It names:
 
-- the gate and its cap in USD;
+- the gate and its cap in USD, within the combined ceiling of USD 5.80;
 - the blob id of this design file;
 - the seal manifest hash (Gate 3);
 - the manifest fingerprint from Phase 0;
-- the dated price re-observation;
+- the dated price re-check ([§13.3](#133-re-observation-rule));
 - an expiry.
 
 Only then may the operator write the server-side capability (`cli.ts authorize`
@@ -840,6 +964,9 @@ infer one.
   sensitivity recall shows how much it differs.
 - **The power figures rest on the assumptions in §12.2.** The false-positive
   effect is a hypothesis.
+- **The power figures leave out G3 and adjudicator disagreement**
+  ([§12.4](#124-decision-n--20-per-arm-per-stratum)), so they overstate the
+  chance of showing an improvement.
 
 ## 16. Amendments
 
