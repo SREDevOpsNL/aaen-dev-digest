@@ -53,6 +53,7 @@ export interface MockLLMOptions {
   structuredBySchema?: Record<string, unknown>;
   /** Authoritative provider-reported cost for structured completions. */
   providerCostUsd?: number | null;
+  costUsd?: number;
   completionText?: string;
   embedding?: number[];
 }
@@ -84,7 +85,7 @@ export class MockLLMProvider implements LLMProvider {
       model: req.model,
       tokensIn: 100,
       tokensOut: 50,
-      costUsd: 0.001,
+      costUsd: this.opts.costUsd ?? 0.001,
     };
   }
 
@@ -101,7 +102,7 @@ export class MockLLMProvider implements LLMProvider {
       tokensIn: 100,
       tokensOut: 50,
       providerCostUsd: this.opts.providerCostUsd ?? null,
-      costUsd: 0.001,
+      costUsd: this.opts.costUsd ?? 0.001,
       raw: JSON.stringify(fixture),
       attempts: 1,
     };
