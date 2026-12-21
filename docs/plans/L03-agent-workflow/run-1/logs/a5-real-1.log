@@ -1,0 +1,19 @@
+
+ RUN  v2.1.9 /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/l03-harness-pr-b-1bc8ef/server
+
+ ✓ test/hw2-settlement-runbook.test.ts (43 tests) 9529ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > the guarded lifecycle authorizes once, runs once, revokes and releases its lock 411ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > a failed check after authorizing revokes, dispatches nothing, and releases the lock 404ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on one stack: exactly one authorizes 1420ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes 1418ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 14. the check needs a fresh key usage: unset or malformed authorizes nothing 526ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGINT during the run revokes the capability and releases the lock 417ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGTERM during the run revokes the capability and releases the lock 415ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGHUP during the run revokes the capability and releases the lock 426ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > a lifecycle killed after authorize, before any ledger, fails closed, and the stack stays refused after recovery 774ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  11:28:59
+   Duration  10.38s (transform 160ms, setup 464ms, collect 55ms, tests 9.53s, environment 0ms, prepare 90ms)
+

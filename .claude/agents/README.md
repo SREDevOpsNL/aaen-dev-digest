@@ -13,9 +13,13 @@ how they hand work to each other, and which rules are technically enforced.
 
 Status: the eight definitions exist, and headless probes confirm their tools,
 models, preloaded skills, and worktree isolation (see
-[Verification](#verification)). The workflow has not yet been demonstrated on a
-real change, and its token cost has not yet been measured. Both are tracked in
-[issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78).
+[Verification](#verification)). Run 1 (2026-12-21) ran all eight agents in the
+order below on a real doc-and-test change. The plan-verifier passed 18 of 18
+checklist rows, and the run records token usage per agent. That usage is
+subscription usage: real cost, not free. The evidence is in
+[run 1](../../docs/plans/L03-agent-workflow/run-1/README.md). Still open: the
+cost comparison against optimized agent definitions (PR C of
+[issue #78](https://github.com/SREDevOpsNL/aaen-dev-digest/issues/78)).
 
 ## Catalog
 

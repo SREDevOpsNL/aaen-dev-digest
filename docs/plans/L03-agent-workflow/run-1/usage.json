@@ -1,0 +1,457 @@
+[
+ {
+  "log": "01-researcher.jsonl",
+  "session": "095f978e-b6f0-4045-8267-8a348b9fb82a",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 76465,
+  "permission_denials": [],
+  "total": {
+   "input": 18,
+   "output": 12205,
+   "cacheRead": 180821,
+   "cacheWrite": 71509,
+   "usd": 0.36489910000000003
+  },
+  "subagents": [
+   {
+    "agentType": "researcher",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 5,
+    "input": 14,
+    "output": 11130,
+    "cacheRead": 112433,
+    "cacheWrite": 40870,
+    "tools": {
+     "Read": 14,
+     "Glob": 2,
+     "Grep": 10
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1075,
+   "cacheRead": 68388,
+   "cacheWrite": 30639
+  }
+ },
+ {
+  "log": "02-planner.jsonl",
+  "session": "e147a2f6-1389-47ea-8df0-5cdabc605a7f",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 316209,
+  "permission_denials": [
+   "Read"
+  ],
+  "total": {
+   "input": 44,
+   "output": 37418,
+   "cacheRead": 1641469,
+   "cacheWrite": 163978,
+   "usd": 1.7750496000000002
+  },
+  "subagents": [
+   {
+    "agentType": "implementation-planner",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 19,
+    "input": 40,
+    "output": 30574,
+    "cacheRead": 1567307,
+    "cacheWrite": 118172,
+    "tools": {
+     "Read": 25,
+     "Grep": 13,
+     "Glob": 2
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 6844,
+   "cacheRead": 74162,
+   "cacheWrite": 45806
+  }
+ },
+ {
+  "log": "03-impl-T1.jsonl",
+  "session": "e9eb7e21-ffc6-4e05-a9e4-1c66fefe47e1",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 156520,
+  "permission_denials": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ],
+  "total": {
+   "input": 52,
+   "output": 11377,
+   "cacheRead": 697095,
+   "cacheWrite": 59907,
+   "usd": 0.37535399999999997
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 24,
+    "input": 48,
+    "output": 9253,
+    "cacheRead": 627672,
+    "cacheWrite": 31905,
+    "tools": {
+     "Bash": 32,
+     "Edit": 3
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 2124,
+   "cacheRead": 69423,
+   "cacheWrite": 28002
+  }
+ },
+ {
+  "log": "03-impl-T3.jsonl",
+  "session": "e4987a93-14d9-4fb0-b517-9fd6d9160117",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 72685,
+  "permission_denials": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ],
+  "total": {
+   "input": 28,
+   "output": 7954,
+   "cacheRead": 312432,
+   "cacheWrite": 49950,
+   "usd": 0.2764452
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 12,
+    "input": 24,
+    "output": 6152,
+    "cacheRead": 243335,
+    "cacheWrite": 22796,
+    "tools": {
+     "Bash": 13,
+     "Edit": 4
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1802,
+   "cacheRead": 69097,
+   "cacheWrite": 27154
+  }
+ },
+ {
+  "log": "03-impl-T4.jsonl",
+  "session": "cb6989a1-e5ec-427e-97af-260167cd389b",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 32365,
+  "permission_denials": [
+   "Bash",
+   "Bash"
+  ],
+  "total": {
+   "input": 16,
+   "output": 4327,
+   "cacheRead": 156239,
+   "cacheWrite": 41884,
+   "usd": 0.20247539999999997
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 6,
+    "input": 12,
+    "output": 2912,
+    "cacheRead": 87530,
+    "cacheWrite": 15991,
+    "tools": {
+     "Bash": 8,
+     "Edit": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1415,
+   "cacheRead": 68709,
+   "cacheWrite": 25893
+  }
+ },
+ {
+  "log": "04-impl-T2.jsonl",
+  "session": "9eb7dfb6-c30b-4205-8327-6a00e4f9d8bd",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 517989,
+  "permission_denials": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ],
+  "total": {
+   "input": 38,
+   "output": 10256,
+   "cacheRead": 393295,
+   "cacheWrite": 71522,
+   "usd": 0.3646275
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 17,
+    "input": 34,
+    "output": 7688,
+    "cacheRead": 323305,
+    "cacheWrite": 42284,
+    "tools": {
+     "Bash": 17,
+     "Write": 1,
+     "Read": 3,
+     "Monitor": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 2568,
+   "cacheRead": 69990,
+   "cacheWrite": 29238
+  }
+ },
+ {
+  "log": "05-test-writer.jsonl",
+  "session": "c057857f-081d-4357-89d6-05559213abfd",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 38668,
+  "permission_denials": [],
+  "total": {
+   "input": 6,
+   "output": 6713,
+   "cacheRead": 76174,
+   "cacheWrite": 58380,
+   "usd": 0.27263339999999997
+  },
+  "subagents": [
+   {
+    "agentType": "test-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 1,
+    "input": 2,
+    "output": 829,
+    "cacheRead": 2967,
+    "cacheWrite": 23764,
+    "tools": {}
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 5884,
+   "cacheRead": 73207,
+   "cacheWrite": 34616
+  }
+ },
+ {
+  "log": "06-architecture-reviewer.jsonl",
+  "session": "a15ef122-398a-45c8-b4a9-b349cc99618d",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 77089,
+  "permission_denials": [],
+  "total": {
+   "input": 12,
+   "output": 12464,
+   "cacheRead": 171701,
+   "cacheWrite": 77208,
+   "usd": 0.5342296000000001
+  },
+  "subagents": [
+   {
+    "agentType": "architecture-reviewer",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 4,
+    "input": 8,
+    "output": 3807,
+    "cacheRead": 95715,
+    "cacheWrite": 35906,
+    "tools": {
+     "Read": 3,
+     "Grep": 5
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 8657,
+   "cacheRead": 75986,
+   "cacheWrite": 41302
+  }
+ },
+ {
+  "log": "06-security-reviewer.jsonl",
+  "session": "68917265-9296-4294-ba7b-50681788dbab",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 60694,
+  "permission_denials": [],
+  "total": {
+   "input": 12,
+   "output": 10994,
+   "cacheRead": 123534,
+   "cacheWrite": 66515,
+   "usd": 0.34977189999999997
+  },
+  "subagents": [
+   {
+    "agentType": "security-reviewer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 3,
+    "input": 8,
+    "output": 2358,
+    "cacheRead": 47565,
+    "cacheWrite": 25737,
+    "tools": {
+     "Grep": 3,
+     "Read": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 8636,
+   "cacheRead": 75969,
+   "cacheWrite": 40778
+  }
+ },
+ {
+  "log": "07-plan-verifier.jsonl",
+  "session": "8e8882a7-28f0-427f-901c-3b23a93e8e35",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 123603,
+  "permission_denials": [],
+  "total": {
+   "input": 30,
+   "output": 16987,
+   "cacheRead": 700080,
+   "cacheWrite": 117908,
+   "usd": 0.9630207999999999
+  },
+  "subagents": [
+   {
+    "agentType": "plan-verifier",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 12,
+    "input": 26,
+    "output": 10966,
+    "cacheRead": 626648,
+    "cacheWrite": 79074,
+    "tools": {
+     "Read": 19,
+     "Glob": 1,
+     "Grep": 12
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 6021,
+   "cacheRead": 73432,
+   "cacheWrite": 38834
+  }
+ },
+ {
+  "log": "08-doc-writer.jsonl",
+  "session": "43136adf-2ee3-4791-af52-657690c84244",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 21326,
+  "permission_denials": [
+   "Edit"
+  ],
+  "total": {
+   "input": 10,
+   "output": 2654,
+   "cacheRead": 118328,
+   "cacheWrite": 62042,
+   "usd": 0.2328728
+  },
+  "subagents": [
+   {
+    "agentType": "doc-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 3,
+    "input": 6,
+    "output": 1700,
+    "cacheRead": 52063,
+    "cacheWrite": 35792,
+    "tools": {
+     "Read": 3,
+     "Edit": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 954,
+   "cacheRead": 66265,
+   "cacheWrite": 26250
+  }
+ }
+]

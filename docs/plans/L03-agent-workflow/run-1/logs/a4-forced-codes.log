@@ -1,0 +1,336 @@
+
+ RUN  v2.1.9 /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/l03-harness-pr-b-1bc8ef/server
+
+ ❯ test/zz-forced-runbook.scratch.test.ts (43 tests | 2 failed | 41 skipped) 2935ms
+   × X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on one stack: exactly one authorizes 1495ms
+     → lifecycle A
+exit 1
+--- stdout ---
+next X3 capability: $0.01
+FAILED: another lifecycle holds /tmp/hw2-settle-home-czhISL/.devdigest/hw2-experiments/authorization.lock (or /tmp/hw2-settle-home-czhISL/.devdigest/hw2-experiments/hw2f-x3aaaa01 is missing): nothing was authorized
+lifecycle finished with status 1: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+
+
+lifecycle B
+exit 0
+--- stdout ---
+next X3 capability: $0.01
+capability: exploration, Gate 3, budget $0.01 as authorized and as sized now, for hw2f-x3aaaa01
+capability revoked 2026-12-21T10:28:54Z
+lifecycle finished with status 0: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+: expected [ +0, 1 ] to deeply equal [ 1, 1 ]
+   × X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes 1438ms
+     → hw2f-x3aaaa01
+exit 1
+--- stdout ---
+next X3 capability: $0.01
+FAILED: another lifecycle holds /tmp/hw2-settle-home-CoMCca/.devdigest/hw2-experiments/authorization.lock (or /tmp/hw2-settle-home-CoMCca/.devdigest/hw2-experiments/hw2f-x3aaaa01 is missing): nothing was authorized
+lifecycle finished with status 1: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+
+
+hw2f-x4bbbb02
+exit 0
+--- stdout ---
+next X3 capability: $0.01
+capability: exploration, Gate 3, budget $0.01 as authorized and as sized now, for hw2f-x4bbbb02
+capability revoked 2026-12-21T10:28:56Z
+lifecycle finished with status 0: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+: expected [ +0, 1 ] to deeply equal [ 1, 1 ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/zz-forced-runbook.scratch.test.ts > X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on one stack: exactly one authorizes
+AssertionError: lifecycle A
+exit 1
+--- stdout ---
+next X3 capability: $0.01
+FAILED: another lifecycle holds /tmp/hw2-settle-home-czhISL/.devdigest/hw2-experiments/authorization.lock (or /tmp/hw2-settle-home-czhISL/.devdigest/hw2-experiments/hw2f-x3aaaa01 is missing): nothing was authorized
+lifecycle finished with status 1: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+
+
+lifecycle B
+exit 0
+--- stdout ---
+next X3 capability: $0.01
+capability: exploration, Gate 3, budget $0.01 as authorized and as sized now, for hw2f-x3aaaa01
+capability revoked 2026-12-21T10:28:54Z
+lifecycle finished with status 0: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1)
+charged: exploration $0.02040788, confirmatory $0, total $0.02040788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1)
+key usage $0.00040788: known costs $0.00040788, unknown-cost reservations $0.02
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.03040788 of $0.15)
+settled
+: expected [ +0, 1 ] to deeply equal [ 1, 1 ]
+
+- Expected
++ Received
+
+  Array [
+-   1,
++   0,
+    1,
+  ]
+
+ ❯ test/zz-forced-runbook.scratch.test.ts:432:48
+    430|     const report = lifecycleReport([{ label: 'lifecycle A', ...a }, { …
+    431|     const results = [a, b].sort((p, q) => p.code - q.code);
+    432|     expect(results.map((r) => r.code), report).toEqual([1, 1]);
+       |                                                ^
+    433|     expect(results[1]!.out, report).toContain('another lifecycle holds…
+    434|     expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/zz-forced-runbook.scratch.test.ts > X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes
+AssertionError: hw2f-x3aaaa01
+exit 1
+--- stdout ---
+next X3 capability: $0.01
+FAILED: another lifecycle holds /tmp/hw2-settle-home-CoMCca/.devdigest/hw2-experiments/authorization.lock (or /tmp/hw2-settle-home-CoMCca/.devdigest/hw2-experiments/hw2f-x3aaaa01 is missing): nothing was authorized
+lifecycle finished with status 1: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x3aaaa01: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x3aaaa01: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x3aaaa01: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+
+
+hw2f-x4bbbb02
+exit 0
+--- stdout ---
+next X3 capability: $0.01
+capability: exploration, Gate 3, budget $0.01 as authorized and as sized now, for hw2f-x4bbbb02
+capability revoked 2026-12-21T10:28:56Z
+lifecycle finished with status 0: judge any slot from the ledger and the trace
+
+--- stderr ---
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+hw2f-x4bbbb02: no ledger and no run on its server: first use
+stack hw2f-39febf41: 2 slot(s), charged $0.01017892
+stack hw2f-f53ed971: 2 slot(s), charged $0.01022896
+stack hw2f-old00001: 11 slot(s), charged $0.115
+stack hw2f-x4bbbb02: new, no ledger yet, charged $0
+completed: (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-old00001, x-17-with-11)
+failed: (hw2f-39febf41, x-17-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+charged: exploration $0.13540788, confirmatory $0, total $0.13540788
+remaining confirmatory budget at most $1.00
+never replay: (hw2f-39febf41, x-17-with-1), (hw2f-39febf41, x-18-without-1), (hw2f-f53ed971, x-18-with-1), (hw2f-f53ed971, x-18-without-1), (hw2f-old00001, x-17-with-1), (hw2f-old00001, x-17-with-10), (hw2f-old00001, x-17-with-11), (hw2f-old00001, x-17-with-2), (hw2f-old00001, x-17-with-3), (hw2f-old00001, x-17-with-4), (hw2f-old00001, x-17-with-5), (hw2f-old00001, x-17-with-6), (hw2f-old00001, x-17-with-7), (hw2f-old00001, x-17-with-8), (hw2f-old00001, x-17-with-9)
+key usage $0.01540788: known costs $0.01540788, unknown-cost reservations $0.12
+next capability for hw2f-x4bbbb02: $0.01 (stack maximum $0.10; exploration $0.14540788 of $0.15)
+settled
+: expected [ +0, 1 ] to deeply equal [ 1, 1 ]
+
+- Expected
++ Received
+
+  Array [
+-   1,
++   0,
+    1,
+  ]
+
+ ❯ test/zz-forced-runbook.scratch.test.ts:447:48
+    445|     const report = lifecycleReport([{ label: X3, ...a }, { label: X4, …
+    446|     const results = [a, b].sort((p, q) => p.code - q.code);
+    447|     expect(results.map((r) => r.code), report).toEqual([1, 1]);
+       |                                                ^
+    448|     expect(results[1]!.out, report).toContain('another lifecycle holds…
+    449|     expect(pnpmLog().match(/ authorize /g), report).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 41 skipped (43)
+   Start at  11:28:52
+   Duration  3.80s (transform 179ms, setup 489ms, collect 55ms, tests 2.93s, environment 0ms, prepare 105ms)
+

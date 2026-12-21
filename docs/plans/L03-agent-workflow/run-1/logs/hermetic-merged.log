@@ -1,0 +1,77 @@
+
+ RUN  v2.1.9 /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/l03-harness-pr-b-1bc8ef/server
+
+ ✓ test/astgrep.test.ts (10 tests) 25ms
+ ✓ test/contracts.test.ts (9 tests) 19ms
+ ✓ test/indexer-pipeline.test.ts (11 tests) 86ms
+ ✓ test/experiment-policy.test.ts (17 tests) 60ms
+ ✓ test/hw2-runner.test.ts (87 tests) 541ms
+ ✓ test/repo-intel-facade-degraded.test.ts (10 tests) 19ms
+ ✓ test/hw2-api-timeout.test.ts (5 tests) 1645ms
+   ✓ stack API requests are bounded > a poll gets only what is left of the runner deadline, not the full request timeout 659ms
+   ✓ stack API requests are bounded > a stack that stops answering after dispatch: the slot is ambiguous at the runner deadline, with its full reservation, not 300 s later 554ms
+ ✓ test/hw2-source.test.ts (5 tests) 1175ms
+   ✓ implementation fingerprint and pre-registration lifecycle (real git) > committing the pre-registration (a later HEAD) keeps the frozen fingerprint valid 325ms
+ ✓ test/conventions-helpers.test.ts (10 tests) 33ms
+ ✓ test/pulls-status.test.ts (10 tests) 22ms
+ ✓ test/hw2-generation-lookup.test.ts (21 tests) 31ms
+ ✓ test/indexer-walk.test.ts (6 tests) 155ms
+ ✓ test/seed-content.test.ts (16 tests) 30ms
+ ✓ test/intent-helpers.test.ts (8 tests) 53ms
+ ✓ test/repo-intel-rank-map.test.ts (9 tests) 702ms
+   ✓ tokenizer > TiktokenTokenizer returns a positive count for non-empty text 681ms
+ ✓ test/repo-intel-resync.test.ts (3 tests) 13ms
+ ✓ test/hw2-manifest-identity.test.ts (2 tests) 542ms
+   ✓ confirmatory manifest identity across stacks and the pre-registration commit (real git) > a different disposable database identity (a restarted or new stack) changes the fingerprint 305ms
+ ✓ test/experiment-spend-gate.test.ts (5 tests) 21ms
+ ✓ test/hw2-authorize-guard.test.ts (9 tests) 2919ms
+   ✓ writeCapability guard > two authorize processes on two stacks at once: exactly one capability exists afterwards 2822ms
+ ✓ test/llm-abort.test.ts (6 tests) 585ms
+ ✓ test/prompt-callers.test.ts (5 tests) 10ms
+ ✓ test/extract.test.ts (7 tests) 29ms
+ ✓ test/adapters.test.ts (5 tests) 15ms
+ ✓ test/price-book.test.ts (3 tests) 9ms
+ ✓ test/grounding.test.ts (7 tests) 17ms
+ ✓ test/skills-helpers.test.ts (3 tests) 11ms
+ ✓ test/prompt-structured.test.ts (5 tests) 25ms
+ ✓ test/run-bus.test.ts (3 tests) 15ms
+ ✓ test/agent-skill-links.test.ts (3 tests) 9ms
+ ✓ test/disposable.test.ts (2 tests) 6ms
+ ✓ test/reviews-helpers.test.ts (2 tests) 8ms
+ ✓ test/experiment-rate-limit.test.ts (5 tests) 846ms
+   ✓ rate limit on an experiment stack > experiment mode: 150 loopback calls in a minute are never refused with 429 408ms
+ ✓ test/routes-smoke.test.ts (5 tests) 453ms
+ ✓ test/experiment-loopback.test.ts (8 tests) 9744ms
+   ✓ the real entrypoint (src/server.ts) binds the host it is given > experiment mode: the only listener is 127.0.0.1, and a non-loopback address is refused 5733ms
+   ✓ the real entrypoint (src/server.ts) binds the host it is given > normal mode is unchanged: it listens on 0.0.0.0 (also shows the check sees a non-loopback bind) 3963ms
+ ✓ test/test-database-isolation.test.ts (10 tests) 7707ms
+   ✓ test runs are isolated from the development database > server/.env is not read under test (and would be read without the setup) 1676ms
+   ✓ test runs are isolated from the development database > secrets: the real key files outside test runs, never in a test run 3333ms
+   ✓ test runs are isolated from the development database > normal startup is unchanged: the real entrypoint in development mode boots and runs its stale-run recovery 2346ms
+ ✓ test/hw2-settlement-runbook.test.ts (43 tests) 15064ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 1. a fresh X3 (directory from --serve, no ledger, no run) gets a USD 0.01 first capability 315ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 3. after one completed slot, the next capability is its cost plus a reservation 300ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 4. after a failed unknown-cost slot, its full reservation stays charged 393ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 5. an unresolved (reserved or dispatched) X3 slot stops authorization: reconcile first 319ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 8. duplicate local slot ids across stacks stay apart 303ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 10. an exhausted budget stops authorization 349ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 11. key usage the ledgers do not explain stops authorization 312ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > identity: the wrong stack, a slot in flight, or X2 as the target all stop it 574ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > the authorized amount must equal the computed capability 724ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > the guarded lifecycle authorizes once, runs once, revokes and releases its lock 1124ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > a failed check after authorizing revokes, dispatches nothing, and releases the lock 978ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > a wrong authorization amount authorizes nothing 588ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on one stack: exactly one authorizes 1592ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes 1473ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 14. the check needs a fresh key usage: unset or malformed authorizes nothing 550ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGINT during the run revokes the capability and releases the lock 463ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGTERM during the run revokes the capability and releases the lock 417ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. SIGHUP during the run revokes the capability and releases the lock 461ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > 15. an authorize that writes a capability and then fails is revoked; nothing runs 331ms
+   ✓ X3 first use and authorization (guide blocks, verbatim) > a lifecycle killed after authorize, before any ledger, fails closed, and the stack stays refused after recovery 831ms
+
+ Test Files  36 passed (36)
+      Tests  375 passed (375)
+   Start at  11:28:21
+   Duration  16.77s (transform 3.62s, setup 34.13s, collect 20.43s, tests 42.65s, environment 12ms, prepare 5.56s)
+

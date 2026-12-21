@@ -1,0 +1,5 @@
+
+> @devdigest/api@0.0.0 typecheck /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/l03-harness-pr-b-1bc8ef/server
+> tsc --noEmit -p tsconfig.json
+
+exit=0

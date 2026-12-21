@@ -1,0 +1,36 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 1). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every validation your task lists; skip none. Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T1.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy may be an untracked file inside server/test/ that is deleted before validation and never staged; do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; T4 validation is docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs` (its changed e2e files are Markdown; CI runs the hermetic e2e suite).
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### T1: Runbook test diagnostics (Part A). Rows A1, A2, A3, A4, A5; contributes to D1 and D3.
+
+- **Files (only this one):** `server/test/hw2-settlement-runbook.test.ts`
+- **Behaviour:**
+  1. Make `x3` return `{ code, out, stdout, stderr }` in both branches. Keep `out` byte-identical to today (`${stdout}${stderr}`), because every other test reads `out`.
+  2. Add one file-local helper, for example `lifecycleReport(runs: { label: string; code: number; stdout: string; stderr: string }[]): string`. For each lifecycle it renders:
+     - its label;
+     - `exit <code>`;
+     - a `--- stdout ---` block;
+     - a `--- stderr ---` block.
+     An empty stream must print an explicit `(empty)`, so it is visibly captured.
+  3. In each of the two "12." tests:
+     - build the report from the **unsorted** `[a, b]`, so labels follow launch order;
+     - the one-stack test labels `lifecycle A` and `lifecycle B`; the different-stacks test labels by stack id (`X3` and `X4`);
+     - pass the report as the second argument (`expect(value, message)`) of each of the four assertions: the codes `toEqual([0, 1])`, `toContain('another lifecycle holds')`, `toHaveLength(1)` on the pnpm log, and `toBe(false)` on the lock.
+  4. Do not change matchers, expected values, the sort, `STUB_AUTHORIZE_DELAY`, timeouts, or any other test.
+- **Skills:** `typescript-expert`.
+- **Forced-failure proof (A4), with nothing committed:**
+  1. In the T1 worktree, `cd server`. Run `cp test/hw2-settlement-runbook.test.ts test/zz-forced-runbook.scratch.test.ts`.
+  2. Run `sed -i 's/toEqual(\[0, 1\])/toEqual([1, 1])/' test/zz-forced-runbook.scratch.test.ts`. Then `grep -c 'toEqual(\[1, 1\])'` must print `2`. If it does not, stop and report.
+  3. Run `pnpm exec vitest run test/zz-forced-runbook.scratch.test.ts -t '12\. two concurrent' --reporter=verbose 2>&1 | tee $SCRATCH/a4-forced-codes.log`. Expect both "12." tests to fail. Each failure must show both labels, `exit 0` and `exit 1`, a stdout containing `lifecycle finished with status` and `another lifecycle holds`, and a stderr block.
+  4. Second variant, to show the message reaches a later assertion: in a fresh copy, replace `'another lifecycle holds'` with a string that never occurs. Run as in step 3 into `a4-forced-message.log`.
+  5. `rm test/zz-forced-runbook.scratch.test.ts`. Then `git status --porcelain` must list only `M server/test/hw2-settlement-runbook.test.ts`. Include both logs and that status output in the report.
+  6. Do all of this **before** the full validation: `*.scratch.test.ts` matches vitest's `include`.
+- **Validation (in order):**
+  1. `cd reviewer-core && npm ci`, then in `server`, `pnpm install --frozen-lockfile` if `node_modules` is missing.
+  2. `cd server && pnpm typecheck`.
+  3. `pnpm exec vitest run test/hw2-settlement-runbook.test.ts`, three times. This is the A5 evidence. Report pass counts.
+  4. `pnpm exec vitest run --exclude '**/*.it.test.ts'`. Report pass, fail and skip counts.
+

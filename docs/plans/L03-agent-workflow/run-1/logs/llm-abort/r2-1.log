@@ -1,0 +1,525 @@
+
+ RUN  v2.1.9 /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server
+
+ ✓ test/experiment-loopback.test.ts > API listen host > keeps 0.0.0.0 outside experiment mode
+ ✓ test/experiment-loopback.test.ts > API listen host > is loopback only in experiment mode
+ ✓ test/hw2-api-timeout.test.ts > stack API requests are bounded > the default bound covers the slowest route and stays far below fetch's own 300 s
+ ✓ test/astgrep.test.ts > langForFile (extension → Lang) > maps known TS/JSX/JS extensions and rejects others
+ ✓ test/astgrep.test.ts > parseSymbols > finds exported function/arrow/class/method/interface/type/enum with signatures
+ ✓ test/astgrep.test.ts > parseSymbols > handles `export default class` and `export { X }` re-exports
+ ✓ test/astgrep.test.ts > parseSymbols > trims signatures to MAX_SIGNATURE_CHARS
+ ✓ test/astgrep.test.ts > parseSymbols > returns [] for unsupported extensions
+ ✓ test/astgrep.test.ts > parseSymbols > parses .tsx as JSX-aware TypeScript
+ ✓ test/astgrep.test.ts > parseReferences > finds call sites, member calls, new, and JSX usage with correct line numbers
+ ✓ test/astgrep.test.ts > parseReferences > does not count the declaration line as a reference
+ ✓ test/astgrep.test.ts > parseReferences > skips lowercase HTML tags
+ ✓ test/astgrep.test.ts > parseImports > extracts default, named, namespace, and type-only bindings
+ ✓ test/hw2-api-timeout.test.ts > stack API requests are bounded > no response headers: the request fails at its timeout
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > Review + Finding (data.jsx VERDICT/FINDINGS)
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > lethal-trifecta Finding variant
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > Intent / BlastRadius / Risks / PrHistory
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > SmartDiff (data.jsx DIFF)
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > Conformance / Onboarding / EvalRun / MemoryItem
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > RunTrace (data2.jsx TRACE single-document)
+ ✓ test/contracts.test.ts > AI contracts parse fixtures > accepts authoritative run cost across PR, review, and run DTOs
+ ✓ test/contracts.test.ts > platform DTOs > Settings defaults + passthrough
+ ✓ test/contracts.test.ts > platform DTOs > Repo + PrDetail
+ ✓ test/indexer-pipeline.test.ts > runFullIndex > walks, parses, persists, and stamps status="full" with INDEXER_VERSION
+ ✓ test/indexer-pipeline.test.ts > runFullIndex > returns degraded when the repo has no clonePath (writes a degraded state row)
+ ✓ test/indexer-pipeline.test.ts > runFullIndex > returns degraded when the repo is missing (no row to write)
+ ✓ test/indexer-pipeline.test.ts > runFullIndex > returns partial with filesIndexed=0 when the clone has no supported files
+ ✓ test/indexer-pipeline.test.ts > runIncremental > no state row → delegates to runFullIndex
+ ✓ test/indexer-pipeline.test.ts > runIncremental > indexer-version mismatch → delegates to runFullIndex
+ ✓ test/indexer-pipeline.test.ts > runIncremental > sha unchanged → touches updated_at, no parse work
+ ✓ test/indexer-pipeline.test.ts > runIncremental > changed files outside SUPPORTED_EXT → only advances sha
+ ✓ test/indexer-pipeline.test.ts > runIncremental > reparses changed slice and bumps counters
+ ✓ test/indexer-pipeline.test.ts > runIncremental > large diff (> threshold) → delegates to runFullIndex
+ ✓ test/indexer-pipeline.test.ts > runIncremental > diff failure → falls back to full index
+ ✓ test/hw2-api-timeout.test.ts > stack API requests are bounded > headers but a body that never ends: the same timeout covers the body
+ ✓ test/experiment-policy.test.ts > effective prices and limits > takes the more expensive of frozen and live prices and the tightest limits
+ ✓ test/experiment-policy.test.ts > effective prices and limits > matches only the frozen provider (and display name once frozen); no match fails closed
+ ✓ test/experiment-policy.test.ts > preflight > computes the worst case with the contingency and accepts it within the reservation
+ ✓ test/experiment-policy.test.ts > preflight > refuses above the reservation
+ ✓ test/experiment-policy.test.ts > preflight > refuses beyond the context window
+ ✓ test/experiment-policy.test.ts > preflight > refuses beyond the max completion tokens
+ ✓ test/experiment-policy.test.ts > preflight > refuses when the context length is unknown
+ ✓ test/experiment-policy.test.ts > preflight > refuses a confirmatory slot when the max completion tokens are unknown, but not an exploratory one
+ ✓ test/experiment-policy.test.ts > input upper bound > is never below the UTF-8 byte length, plus the template allowance
+ ✓ test/experiment-policy.test.ts > request fingerprints > only the Skill slot separates the conditions
+ ✓ test/experiment-policy.test.ts > request fingerprints > changes when the system prompt changes
+ ✓ test/experiment-policy.test.ts > request fingerprints > changes when the task changes
+ ✓ test/experiment-policy.test.ts > request fingerprints > changes when the diff changes
+ ✓ test/experiment-policy.test.ts > request fingerprints > changes when the PR description changes
+ ✓ test/experiment-policy.test.ts > request fingerprints > changes with the model, routing or output cap
+ ✓ test/experiment-policy.test.ts > request fingerprints > canonical JSON ignores key order
+ ✓ test/experiment-policy.test.ts > server-side charge rule > charges known cost, nothing for refusals, and the reservation for anything unknown
+ ✓ test/hw2-api-timeout.test.ts > stack API requests are bounded > a poll gets only what is left of the runner deadline, not the full request timeout 661ms
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > the guide calls the shared script from both procedures
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > settles the real X and X2 ledgers: 0.01022896 + 0.01017892 = 0.02040788, as the runner does
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > includes an additional exploration stack and a confirmatory stack, with every slot state
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > keeps the first terminal state of a slot, as the runner does, and reports later events
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with 7. a historical stack whose directory disappeared
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with an expected stack that is missing
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with 9. a corrupt ledger line
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with an event with an unknown state
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with a closed stack whose charge changed
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with no ledger at all
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with 2. a stack listed as new that already has a ledger
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with 6. a stack listed as new whose ledger was lost (a kept token remains)
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with a stack listed as new without a stack directory
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > fails closed with a closed stack listed as new
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > 9. fails closed with an unreadable ledger
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > 11. checks the key usage: known costs at least, plus unknown-cost reservations at most
+ ✓ test/hw2-settlement-runbook.test.ts > settlement script (docs/plans/hw2-settle.py) > refuses to size a next capability for an undeclared stack
+ ✓ test/hw2-runner.test.ts > schedule > builds 20 unique slots, 5 per experiment and condition, in a balanced interleave
+ ✓ test/hw2-runner.test.ts > schedule > is reproducible from its seed and differs between seeds
+ ✓ test/hw2-runner.test.ts > ledger > allows one runner at a time and never steals a lock
+ ✓ test/hw2-runner.test.ts > ledger > refuses to append without the lock, and keeps terminal states final
+ ✓ test/hw2-runner.test.ts > budget > charges known costs, nothing for refusals, and the full reservation for anything unknown
+ ✓ test/hw2-runner.test.ts > budget > enforces the phase and total caps before a reservation
+ ✓ test/hw2-runner.test.ts > budget > requires the whole confirmatory schedule to fit at its worst case
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is eligible and verified from both sources when they agree
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > accepts either source alone, and treats a conflict between them as unverified
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with no provenance source at all
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with two selected endpoints
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with another provider selected
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with two router attempts
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with fallback responses in generation metadata
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible and unverified with another served model
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > names a missing provenance source as the reason (the report shows reasons)
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > is ineligible when the intent, the diff or the outcome is not the frozen one
+ ✓ test/hw2-runner.test.ts > strict single-generation eligibility > requires one non-Skill fingerprint across a set
+ ✓ test/hw2-runner.test.ts > expected-finding rules > needs the anchor and a keyword
+ ✓ test/hw2-runner.test.ts > expected-finding rules > applies the pre-registered success rule
+ ✓ test/hw2-runner.test.ts > stack identity > passes only when every identity fact agrees
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on another stack id
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on the dev database
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on another repository
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on demo PR #3
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on a fixture clone
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on a missing fixture PR
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on an unlabelled container
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on a development API port
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on a non-loopback API
+ ✓ test/hw2-runner.test.ts > stack identity > fails closed on the everyday key file
+ ✓ test/hw2-runner.test.ts > paid-run authorization flags > needs the phase gate and an explicit spend confirmation
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > reserves on disk before the request, sets the condition, posts once and records the known cost
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > never replays a slot already in the ledger
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > a 4xx refusal costs nothing; a network failure on the request is ambiguous and charged in full
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > a run that never settles (its terminal record was never persisted) is ambiguous at the runner deadline: full reservation, no replay, and a late record cannot rewrite it
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > a run that settles before the runner deadline is recorded with its outcome, however long it took
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > reconciles a crashed runner: a settled slot is recorded, an unknown one becomes ambiguous
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > stops after two consecutive slots with unknown cost
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > stops before a reservation that does not fit the budget, without posting
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > a failed slot charges its reservation, is never retried, and the log line carries the sanitized diagnosis
+ ✓ test/hw2-runner.test.ts > runner orchestration (fake API, no network) > stops on a guard refusal in the confirmatory phase
+ ✓ test/hw2-runner.test.ts > runner: capability header and frozen fingerprint > sends the capability token, the phase and the frozen fingerprint with every slot
+ ✓ test/hw2-runner.test.ts > runner: capability header and frozen fingerprint > stops when a settled run does not reproduce the frozen non-Skill fingerprint
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > is ineligible when router attempt and attempts both missing
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > is ineligible when router attempts count missing
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > is ineligible when router attempt number missing
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > is ineligible when empty generation provider responses and no router metadata
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > is ineligible when missing generation provider responses and no router metadata
+ ✓ test/hw2-runner.test.ts > strict single-attempt proof (negative cases) > accepts a single attempt proven by either source alone
+ ✓ test/hw2-runner.test.ts > experiment report > lists every scheduled slot, including slots never dispatched
+ ✓ test/hw2-runner.test.ts > experiment report > applies the frozen rules to the actual findings and the pre-registered success rule
+ ✓ test/hw2-runner.test.ts > experiment report > marks an experiment invalid when an otherwise eligible slot does not reproduce the frozen fingerprint
+ ✓ test/hw2-runner.test.ts > experiment report > does not count ineligible slots (e.g. unproven single attempt)
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > a mislabeled condition makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > a mismatched manifest makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > a swapped slot (the trace belongs to another slot) makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > the wrong phase makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > the wrong reviewer makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > the wrong fixture PR makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > a skill attached to a "without" slot makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > two skills on a "with" slot makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > another skill instead of the target makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > experiment report > never infers what ran from the scheduled label > an unexpected Skill fingerprint makes the slot ineligible and the experiment invalid, with the reason
+ ✓ test/hw2-runner.test.ts > spending capability > stores only the token hash, with 0600 files, and validates for its own stack and phase
+ ✓ test/hw2-runner.test.ts > spending capability > refuses a budget above the phase cap or an excessive lifetime
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > previews "with" on exactly the target skill, then restores the original links
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > previews "without" on no skills, then restores the original links
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > restores the original links even when the preview fails
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > fails closed when the links did not take, or the Skill fingerprint contradicts the condition
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > fails closed when a "with" preview carries a Skill, but not the target alone
+ ✓ test/hw2-runner.test.ts > condition-faithful preview (runner `preview` command, fake API) > rejects an unknown condition or experiment before touching any link
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > passes four faithful previews at the approved reservation and cap
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when non-Skill fingerprints differ within an experiment
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a with preview carries another skill
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a with preview carries an arbitrary non-empty fingerprint
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a without preview carries a Skill
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a with preview carries no Skill
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a preview is missing
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a file holds another pair
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when the links are not the condition's
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a preview at another reservation
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a preview at another cap
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when a refused preview
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when no non-Skill fingerprint, even when both are equal
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when the worst case outgrows the reservation
+ ✓ test/hw2-runner.test.ts > Phase 0 check over the four saved previews (`phase0-check`) > fails when the target skill is missing on the stack or its body changed
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getUnresolvedReferences → [] when repoIntelEnabled=false
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getCallerSignatures → [] when repoIntelEnabled=false
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getBlastRadius → degraded-but-valid shape (never throws)
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getIndexState → degraded row (never throws) when no row exists
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getRepoMap → degraded ({ text:"", tokens:0, cached:false, degraded:true })
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > getFileRank / getSymbolsInFiles / getConventionSamples / getTopFilesByRank / getCriticalPaths → []
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag off) > indexRepo / refreshIndex → degraded T1 skeleton (never throws)
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag on, but no data) > getCallerSignatures with no clone → [] (graceful degrade, no throw)
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag on, but no data) > getUnresolvedReferences with no clone → []
+ ✓ test/repo-intel-facade-degraded.test.ts > RepoIntel facade — degraded contract (flag on, but no data) > getCallerSignatures with empty changedFiles → []
+ ✓ test/hw2-api-timeout.test.ts > stack API requests are bounded > a stack that stops answering after dispatch: the slot is ambiguous at the runner deadline, with its full reservation, not 300 s later 537ms
+ × test/experiment-loopback.test.ts > the real entrypoint (src/server.ts) binds the host it is given > experiment mode: the only listener is 127.0.0.1, and a non-loopback address is refused 1659ms
+   → server exited early (1): 
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'openai' imported from /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/reviewer-core/src/llm/structured.ts
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:855:18)
+    at defaultResolve (node:internal/modules/esm/resolve:985:11)
+    at nextResolve (node:internal/modules/esm/hooks:748:28)
+    at resolveBase (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141)
+    at resolveDirectory (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227)
+    at resolveTsPaths (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757)
+    at resolve2 (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938)
+    at nextResolve (node:internal/modules/esm/hooks:748:28) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v22.23.2
+
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 1. a fresh X3 (directory from --serve, no ledger, no run) gets a USD 0.01 first capability 381ms
+ ✓ test/conventions-helpers.test.ts > convention sample rendering > prefixes checkable 1-based line numbers
+ ✓ test/conventions-helpers.test.ts > convention sample rendering > marks per-file truncation and respects the aggregate budget
+ ✓ test/conventions-helpers.test.ts > convention sample rendering > fences repository text and neutralizes attempts to close the data block
+ ✓ test/conventions-helpers.test.ts > convention evidence verification > keeps grounded evidence and replays exact source bytes
+ ✓ test/conventions-helpers.test.ts > convention evidence verification > drops unknown files, hallucinated snippets, and snippets too short to identify
+ ✓ test/conventions-helpers.test.ts > convention evidence verification > resolves an unambiguous bare filename but refuses an ambiguous one
+ ✓ test/conventions-helpers.test.ts > convention evidence verification > normalizes unsupported categories to general
+ ✓ test/conventions-helpers.test.ts > convention deduplication and skill draft > deduplicates punctuation/case variants and prior decisions
+ ✓ test/conventions-helpers.test.ts > convention deduplication and skill draft > builds an evidence-backed convention skill draft
+ ✓ test/conventions-helpers.test.ts > convention deduplication and skill draft > makes stable, bounded anchors
+ ✓ test/hw2-source.test.ts > implementation fingerprint and pre-registration lifecycle (real git) > committing the pre-registration (a later HEAD) keeps the frozen fingerprint valid 344ms
+ ✓ test/hw2-source.test.ts > implementation fingerprint and pre-registration lifecycle (real git) > a committed implementation change produces a different fingerprint (the manifest no longer matches)
+ ✓ test/hw2-source.test.ts > implementation fingerprint and pre-registration lifecycle (real git) > refuses uncommitted implementation changes, so the fingerprint always describes the running code
+ ✓ test/hw2-source.test.ts > implementation fingerprint and pre-registration lifecycle (real git) > refuses a same-size rewrite that the index stat cache reports as clean
+ ✓ test/hw2-source.test.ts > implementation fingerprint and pre-registration lifecycle (real git) > accepts only a committed, unmodified pre-registration with a manifest block
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > writes both files exclusively with mode 0600 and releases its lock
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > never replaces an existing capability
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > refuses a symlinked capability path and writes nothing through it
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > refuses an old token that was not kept, and leaves no usable capability behind
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > refuses while another stack holds a live capability (a file)
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > refuses while another stack holds a live capability (a symlink)
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > a kept token or a ledger on another stack does not block
+ ✓ test/hw2-authorize-guard.test.ts > writeCapability guard > a leftover authorize.lock is refused, not stolen
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 3. after one completed slot, the next capability is its cost plus a reservation 307ms
+ ✓ test/pulls-status.test.ts > deriveReviewStatus > needs_review when never reviewed, or when head moved since the last review
+ ✓ test/pulls-status.test.ts > deriveReviewStatus > reviewed when the current head was reviewed and the PR is recent
+ ✓ test/pulls-status.test.ts > deriveReviewStatus > stale when the current head was reviewed but the PR is older than STALE_DAYS
+ ✓ test/pulls-status.test.ts > deriveReviewStatus > keeps merged/closed regardless of review state
+ ✓ test/pulls-status.test.ts > rollupSeverities > tallies findings into critical / warning / suggestion buckets (ignores unknown)
+ ✓ test/pulls-status.test.ts > rollupSeverities > is all-zero for no findings
+ ✓ test/pulls-status.test.ts > latestReviewPerAgent > keeps one review per agent: the run that started last, even when it finished first
+ ✓ test/pulls-status.test.ts > latestReviewPerAgent > breaks ties on the review time, then on the review id
+ ✓ test/pulls-status.test.ts > latestReviewPerAgent > groups reviews with no agent together and keeps PRs apart
+ ✓ test/pulls-status.test.ts > sortFindingPreviews > orders by severity, then the newer run, then file and line
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 4. after a failed unknown-cost slot, its full reservation stays charged 351ms
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > as stored in Gate 3 (in-run lookup not_found) stays unverified: router attempt 1 alone is no proof
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 1/2. a found record with one matching provider response makes the slot eligible and verified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 3. metadata permanently unavailable is unverified, and nothing stands in for it
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 4. more than one provider response is a fallback: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. another provider in the record: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. the requested slug in place of the served version: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. no model in the record: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. a provider response from another provider: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. a provider response for another model version: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. a provider response that did not succeed: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 5. a record that lists no provider responses: unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 6. conflicting router and generation metadata (the router selected another provider): unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 6. conflicting router and generation metadata (the router selected another model version): unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 6. conflicting router and generation metadata (the router shows a second attempt): unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > 6. conflicting router and generation metadata (the response echoes another model): unverified
+ ✓ test/hw2-generation-lookup.test.ts > eligibility on Gate 3 provenance > a found record still proves the single attempt without router metadata, and nothing else does
+ ✓ test/hw2-generation-lookup.test.ts > the generation lookup fits the runner > experiment mode polls with the Gate 3 policy, or not at all
+ ✓ test/hw2-generation-lookup.test.ts > the generation lookup fits the runner > covers the record lag seen in Gate 3 (29–38 s) with margin
+ ✓ test/hw2-generation-lookup.test.ts > the generation lookup fits the runner > a slot cannot turn ambiguous while its run waits for the request and the lookup
+ ✓ test/hw2-generation-lookup.test.ts > the generation lookup fits the runner > an experiment request may run long enough for a complete review at the slowest observed throughput
+ ✓ test/hw2-generation-lookup.test.ts > the generation lookup fits the runner > the experiment OpenRouter provider gets the experiment timeout; other modes keep the default
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 5. an unresolved (reserved or dispatched) X3 slot stops authorization: reconcile first 345ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 6. a lost ledger cannot pass as first use: the server still has runs
+ × test/hw2-authorize-guard.test.ts > writeCapability guard > two authorize processes on two stacks at once: exactly one capability exists afterwards 1035ms
+   → expected [] to have a length of 1 but got +0
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 7. a missing historical ledger stops X3 too
+ ✓ test/intent-helpers.test.ts > identifyLinkedIssue > accepts a closing keyword pointing at one issue in this repository
+ ✓ test/intent-helpers.test.ts > identifyLinkedIssue > never treats a bare #N mention as the linked issue
+ ✓ test/intent-helpers.test.ts > identifyLinkedIssue > ignores other repositories and reports several targets as ambiguous
+ ✓ test/intent-helpers.test.ts > fingerprints > is independent of file order but sensitive to every input
+ ✓ test/intent-helpers.test.ts > fingerprints > distinguishes issue content and the no-issue case
+ ✓ test/intent-helpers.test.ts > staleness and view > reports each reason a cached intent no longer matches
+ ✓ test/intent-helpers.test.ts > staleness and view > maps rows to view states without losing a valid analysis
+ ✓ test/intent-helpers.test.ts > derivationStartedAt > keeps increasing when the wall clock steps backwards or stands still
+ × test/experiment-loopback.test.ts > the real entrypoint (src/server.ts) binds the host it is given > normal mode is unchanged: it listens on 0.0.0.0 (also shows the check sees a non-loopback bind) 1629ms
+   → server exited early (1): 
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'openai' imported from /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/reviewer-core/src/llm/structured.ts
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:855:18)
+    at defaultResolve (node:internal/modules/esm/resolve:985:11)
+    at nextResolve (node:internal/modules/esm/hooks:748:28)
+    at resolveBase (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141)
+    at resolveDirectory (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227)
+    at resolveTsPaths (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757)
+    at resolve2 (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938)
+    at nextResolve (node:internal/modules/esm/hooks:748:28) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v22.23.2
+
+ ✓ test/experiment-loopback.test.ts > scripts/e2e.sh --serve listeners > passes only when every listener is 127.0.0.1
+ ✓ test/experiment-loopback.test.ts > scripts/e2e.sh --serve listeners > fails for 0.0.0.0, for a dual-stack listener, and for a port with no listener
+ ✓ test/experiment-loopback.test.ts > scripts/e2e.sh --serve listeners > expands the possibly empty UI arguments the way bash before 4.4 accepts under set -u
+ ✓ test/experiment-loopback.test.ts > scripts/e2e.sh --serve listeners > wires the UI host, the check and the loopback Postgres port into --serve
+ ✓ test/seed-content.test.ts > API Contract skill documents > breaking-change is importable: heading = name, directive description, good and bad example
+ ✓ test/seed-content.test.ts > API Contract skill documents > response-schema is importable: heading = name, directive description, good and bad example
+ ✓ test/seed-content.test.ts > API Contract skill documents > semver-discipline is importable: heading = name, directive description, good and bad example
+ ✓ test/seed-content.test.ts > API Contract skill documents > deprecation-policy is importable: heading = name, directive description, good and bad example
+ ✓ test/seed-content.test.ts > API Contract skill documents > breaking-change: every json example is valid JSON
+ ✓ test/seed-content.test.ts > API Contract skill documents > response-schema: every json example is valid JSON
+ ✓ test/seed-content.test.ts > API Contract skill documents > semver-discipline: every json example is valid JSON
+ ✓ test/seed-content.test.ts > API Contract skill documents > deprecation-policy: every json example is valid JSON
+ ✓ test/seed-content.test.ts > API Contract skill documents > seeds exactly three of them, verbatim, and leaves deprecation-policy to a real import
+ ✓ test/seed-content.test.ts > API Contract skill documents > the API Contract Reviewer prompt matches its reviewable copy
+ ✓ test/seed-content.test.ts > experiment fixture #501 > parses through the same path as a review (stored patches, no clone)
+ ✓ test/seed-content.test.ts > experiment fixture #501 > every expected anchor survives grounding and cites lines the PR adds
+ ✓ test/seed-content.test.ts > experiment fixture #501 > cites intent evidence on lines inside the diff and links no issue
+ ✓ test/seed-content.test.ts > experiment fixture #502 > parses through the same path as a review (stored patches, no clone)
+ ✓ test/seed-content.test.ts > experiment fixture #502 > every expected anchor survives grounding and cites lines the PR adds
+ ✓ test/seed-content.test.ts > experiment fixture #502 > cites intent evidence on lines inside the diff and links no issue
+ ✓ test/indexer-walk.test.ts > walkClone > returns supported-ext files relative to root, sorted
+ ✓ test/indexer-walk.test.ts > walkClone > ignores non-supported extensions
+ ✓ test/indexer-walk.test.ts > walkClone > skips EXCLUDED_DIRS (node_modules, dist, .git, etc.)
+ ✓ test/indexer-walk.test.ts > walkClone > counts files > MAX_FILE_SIZE in skippedTooLarge and omits them
+ ✓ test/indexer-walk.test.ts > walkClone > bounds the file list to MAX_INDEXED_FILES and records the excess
+ ✓ test/indexer-walk.test.ts > walkClone > does not follow symlinks (returns cleanly even if root contains one)
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 8. duplicate local slot ids across stacks stay apart
+ ✓ test/repo-intel-resync.test.ts > RepoIntelService.resyncRepo > fetches the default branch, then delegates to the incremental indexer
+ ✓ test/repo-intel-resync.test.ts > RepoIntelService.resyncRepo > degrades to no_clone WITHOUT fetching when the repo is not cloned
+ ✓ test/repo-intel-resync.test.ts > RepoIntelService.resyncRepo > degrades to sync_failed (never throws) when the fetch errors
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 9. a corrupt X3 ledger stops authorization
+ ✓ test/repo-intel-rank-map.test.ts > computeFileRank (Option B: rank = pagerank, hotness = 0) > returns [] for no files
+ ✓ test/repo-intel-rank-map.test.ts > computeFileRank (Option B: rank = pagerank, hotness = 0) > ranks depended-upon files highest (importer → imported edges)
+ ✓ test/repo-intel-rank-map.test.ts > computeFileRank (Option B: rank = pagerank, hotness = 0) > gives tied (isolated) files the same percentile
+ ✓ test/repo-intel-rank-map.test.ts > renderRepoMap > returns just the header for no candidates
+ ✓ test/repo-intel-rank-map.test.ts > renderRepoMap > renders header + per-file grouped signatures within a generous budget
+ ✓ test/repo-intel-rank-map.test.ts > renderRepoMap > never exceeds the budget (drops lowest-ranked candidates first)
+ ✓ test/repo-intel-rank-map.test.ts > renderRepoMap > dedupes dual-emit rows (same path + signature) and skips null signatures
+ ✓ test/repo-intel-rank-map.test.ts > tokenizer > approxTokens is ceil(chars / 4)
+ ✓ test/repo-intel-rank-map.test.ts > tokenizer > TiktokenTokenizer returns a positive count for non-empty text 627ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 10. an exhausted budget stops authorization
+ ✓ test/hw2-manifest-identity.test.ts > confirmatory manifest identity across stacks and the pre-registration commit (real git) > a pre-registration-only commit on the same stack keeps the manifest fingerprint
+ ✓ test/hw2-manifest-identity.test.ts > confirmatory manifest identity across stacks and the pre-registration commit (real git) > a different disposable database identity (a restarted or new stack) changes the fingerprint
+ ✓ test/llm-abort.test.ts > withAbortableTimeout > rejects with TimeoutError at the deadline and aborts the work
+ ✓ test/llm-abort.test.ts > withAbortableTimeout > forwards a parent abort to the work
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 11. key usage the ledgers do not explain stops authorization
+ ✓ test/llm-abort.test.ts > 'OpenAI' adapter request cancellation > aborts the HTTP request at the timeout instead of leaving it running
+ ✓ test/llm-abort.test.ts > 'OpenAI' adapter request cancellation > aborts the HTTP request when the caller signal aborts
+ ✓ test/prompt-callers.test.ts > assemblePrompt + callers digest > inserts ## Callers of changed symbols AFTER Project context and BEFORE Diff to review
+ ✓ test/prompt-callers.test.ts > assemblePrompt + callers digest > omits the section when callers is undefined (byte-identical user message)
+ ✓ test/prompt-callers.test.ts > assemblePrompt + callers digest > omits the section when callers is empty or whitespace-only
+ ✓ test/prompt-callers.test.ts > assemblePrompt + callers digest > neutralizes attempts to break out of the <untrusted source="callers"> wrapper
+ ✓ test/prompt-callers.test.ts > assemblePrompt + callers digest > omitting callers AND omitting specs still places Diff last (regression safety)
+ ✓ test/llm-abort.test.ts > 'Anthropic' adapter request cancellation > aborts the HTTP request at the timeout instead of leaving it running
+ ✓ test/experiment-spend-gate.test.ts > experiment spend gate > opens for one slot at a time and admits one generation per opened slot
+ ✓ test/experiment-spend-gate.test.ts > experiment-mode guarded provider > refuses an ordinary structured call without reaching the provider
+ ✓ test/experiment-spend-gate.test.ts > experiment-mode guarded provider > refuses free-text completions and embeddings
+ ✓ test/experiment-spend-gate.test.ts > experiment-mode guarded provider > refuses an experiment request for a slot that is not open, or a second request
+ ✓ test/experiment-spend-gate.test.ts > experiment-mode guarded provider > passes free metadata through
+ ✓ test/extract.test.ts > extractSymbols > finds functions, arrows, classes, methods, interfaces, types
+ ✓ test/extract.test.ts > extractSymbols > ignores keywords and comment lines
+ ✓ test/extract.test.ts > extractReferences (downstream callers) > finds call sites and excludes the declaration
+ ✓ test/extract.test.ts > extractReferences (downstream callers) > matches member calls, new, and JSX usage
+ ✓ test/extract.test.ts > extractReferences (downstream callers) > does not count the declaration line as a reference
+ ✓ test/extract.test.ts > extractEndpoints / extractCrons > detects fastify/express route registrations
+ ✓ test/extract.test.ts > extractEndpoints / extractCrons > detects cron expressions and background job kinds
+ ✓ test/llm-abort.test.ts > 'Anthropic' adapter request cancellation > aborts the HTTP request when the caller signal aborts
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > identity: the wrong stack, a slot in flight, or X2 as the target all stop it 451ms
+ ✓ test/adapters.test.ts > mock adapters (no network) > MockGitClient.diff parses into hunks with new line numbers
+ ✓ test/adapters.test.ts > mock adapters (no network) > MockGitHubClient records posted reviews and opened PRs
+ ✓ test/adapters.test.ts > mock adapters (no network) > MockCodeIndex + MockEmbedder return deterministic shapes
+ ✓ test/adapters.test.ts > structured review pipeline (mock LLM → grounding) > runs assemble → completeStructured(Review) → groundFindings end-to-end
+ ✓ test/adapters.test.ts > pricing / cost discipline > estimates cost for known models and returns null for unknown
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > the setup file gives every test a closed, disposable DATABASE_URL and no .env
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > server/.env is not read under test (and would be read without the setup) 1434ms
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > in a test run, buildApp refuses the development database before connecting
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > a config that does not say "test" is still refused under vitest
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > the closed test URL is allowed: the reaper fails fast and non-fatally
+ ✓ test/grounding.test.ts > citation grounding gate > keeps a finding whose line intersects a real hunk
+ ✓ test/grounding.test.ts > citation grounding gate > drops a finding whose line does NOT intersect any hunk
+ ✓ test/grounding.test.ts > citation grounding gate > drops a finding whose file is not in the diff
+ ✓ test/grounding.test.ts > citation grounding gate > full-file kinds (secret_leak) ground against the file, not a hunk
+ ✓ test/grounding.test.ts > citation grounding gate > range intersection across N+1 hunk lines
+ ✓ test/grounding.test.ts > citation grounding gate > groundingSummary reports kept/total
+ ✓ test/grounding.test.ts > unified diff parser > extracts files and new-side line numbers
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > the authorized amount must equal the computed capability 723ms
+ ✓ test/price-book.test.ts > PriceBook (live OpenRouter pricing for cost attribution) > uses the fallback until the cache is warm, then live OpenRouter prices
+ ✓ test/price-book.test.ts > PriceBook (live OpenRouter pricing for cost attribution) > falls back for models the OpenRouter list does not price, and returns null when neither knows it
+ ✓ test/price-book.test.ts > PriceBook (live OpenRouter pricing for cost attribution) > never throws when the model list fetch fails (stays on the fallback)
+ ✓ test/prompt-structured.test.ts > prompt assembly + injection hardening > wraps untrusted content in delimiters and neutralizes close attempts
+ ✓ test/prompt-structured.test.ts > prompt assembly + injection hardening > assembles system + skills + memory + specs + diff with the guard
+ ✓ test/prompt-structured.test.ts > structured-output helpers > toJsonSchema produces a strict object schema from Zod
+ ✓ test/prompt-structured.test.ts > structured-output helpers > extractJson pulls JSON out of fenced / prose-wrapped output
+ ✓ test/prompt-structured.test.ts > structured-output helpers > parseWithRepair returns ok for valid, and a reprompt for invalid
+ ✓ test/skills-helpers.test.ts > skill mappings and version rule > maps database names to the public text-only contract
+ ✓ test/skills-helpers.test.ts > skill mappings and version rule > creates history for changed config but not runtime enablement
+ ✓ test/skills-helpers.test.ts > skill mappings and version rule > maps immutable body history with the forward-compatible null message
+ ✓ test/run-bus.test.ts > RunBus completion > buffers but does not emit events published after complete()
+ ✓ test/run-bus.test.ts > RunBus completion > a late subscriber replays the full buffer and is told the run is done
+ ✓ test/run-bus.test.ts > RunBus completion > clears the in-memory cancel flag on complete (the database is authoritative)
+ ✓ test/agent-skill-links.test.ts > agent skill link policy > limits an agent to four skills
+ ✓ test/agent-skill-links.test.ts > agent skill link policy > never blocks reordering or reducing an agent already above the limit
+ ✓ test/agent-skill-links.test.ts > agent skill link policy > inserts at the end by default, at an index, or moves an already linked skill
+ ✓ test/reviews-helpers.test.ts > taskLine > names the PR being reviewed
+ ✓ test/reviews-helpers.test.ts > taskLine > keeps the non-negotiable "never withhold security" rule
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > the guarded lifecycle authorizes once, runs once, revokes and releases its lock 817ms
+ ✓ test/disposable.test.ts > isDisposableDatabaseName > accepts the test, e2e and experiment databases, with an optional nonce
+ ✓ test/disposable.test.ts > isDisposableDatabaseName > rejects the development database and look-alikes
+ ✓ test/experiment-rate-limit.test.ts > rate limit on an experiment stack > experiment mode: 150 loopback calls in a minute are never refused with 429
+ ✓ test/experiment-rate-limit.test.ts > rate limit on an experiment stack > experiment mode: a non-loopback client is still limited
+ ✓ test/experiment-rate-limit.test.ts > rate limit on an experiment stack > outside experiment mode the limit is unchanged (loopback too)
+ ✓ test/experiment-rate-limit.test.ts > rate limit on an experiment stack > experiment mode: a route with its own limit keeps it for loopback
+ ✓ test/routes-smoke.test.ts > routes (no DB) > GET /health → ok
+ ✓ test/routes-smoke.test.ts > routes (no DB) > POST /settings/test-connection (github) returns structured ConnTestResult
+ ✓ test/routes-smoke.test.ts > routes (no DB) > POST /settings/test-connection (openai) uses injected LLM listModels
+ ✓ test/routes-smoke.test.ts > routes (no DB) > returns 422 structured error on invalid body
+ ✓ test/experiment-rate-limit.test.ts > rate limit on an experiment stack > experiment mode: the paid dispatch POST /experiments/runs keeps its 10 per minute for loopback
+ ✓ test/routes-smoke.test.ts > routes (no DB) > rejects malformed skill config and ambiguous link operations before DB access
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > a failed check after authorizing revokes, dispatches nothing, and releases the lock 559ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > a wrong authorization amount authorizes nothing
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > an injected db that cannot prove it is a marked test database is refused before anything writes
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > an environment change after the setup cannot reintroduce the development database
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > secrets: the real key files outside test runs, never in a test run 2257ms
+ ✓ test/test-database-isolation.test.ts > test runs are isolated from the development database > outside tests the check does nothing
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on one stack: exactly one authorizes 1471ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 12. two concurrent lifecycles on different stacks: one authorization lock, exactly one authorizes 1455ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 13. another stack's live capability stops the check: its spend is in no ledger yet
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 13. the exploration envelope, not only the stack maximum, stops authorization
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 14. the check needs a fresh key usage: unset or malformed authorizes nothing 552ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 15. SIGINT during the run revokes the capability and releases the lock 463ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 15. SIGTERM during the run revokes the capability and releases the lock 465ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 15. SIGHUP during the run revokes the capability and releases the lock 468ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > 15. an authorize that writes a capability and then fails is revoked; nothing runs
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > a lifecycle killed after authorize, before any ledger, fails closed, and the stack stays refused after recovery 834ms
+ ✓ test/hw2-settlement-runbook.test.ts > X3 first use and authorization (guide blocks, verbatim) > refused, ambiguous and completed X3 slots: charge, replay list and next capability
+ × test/test-database-isolation.test.ts > test runs are isolated from the development database > normal startup is unchanged: the real entrypoint in development mode boots and runs its stale-run recovery 60004ms
+   → Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/experiment-loopback.test.ts > the real entrypoint (src/server.ts) binds the host it is given > experiment mode: the only listener is 127.0.0.1, and a non-loopback address is refused
+Error: server exited early (1): 
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'openai' imported from /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/reviewer-core/src/llm/structured.ts
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:855:18)
+    at defaultResolve (node:internal/modules/esm/resolve:985:11)
+    at nextResolve (node:internal/modules/esm/hooks:748:28)
+    at resolveBase (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141)
+    at resolveDirectory (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227)
+    at resolveTsPaths (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757)
+    at resolve2 (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938)
+    at nextResolve (node:internal/modules/esm/hooks:748:28) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v22.23.2
+
+ ❯ resolveBase node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141
+ ❯ resolveDirectory node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227
+ ❯ resolveTsPaths node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757
+ ❯ resolve2 node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938
+ ❯ start test/experiment-loopback.test.ts:121:41
+    119|     proc.stderr?.on('data', (d) => (output += d));
+    120|     for (let i = 0; i < 150; i++) {
+    121|       if (proc.exitCode !== null) throw new Error(`server exited early…
+       |                                         ^
+    122|       const up = await fetch(`http://127.0.0.1:${port}/health`).then((…
+    123|       if (up) return port;
+ ❯ test/experiment-loopback.test.ts:130:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/experiment-loopback.test.ts > the real entrypoint (src/server.ts) binds the host it is given > normal mode is unchanged: it listens on 0.0.0.0 (also shows the check sees a non-loopback bind)
+Error: server exited early (1): 
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'openai' imported from /home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/reviewer-core/src/llm/structured.ts
+    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    at packageResolve (node:internal/modules/esm/resolve:768:81)
+    at moduleResolve (node:internal/modules/esm/resolve:855:18)
+    at defaultResolve (node:internal/modules/esm/resolve:985:11)
+    at nextResolve (node:internal/modules/esm/hooks:748:28)
+    at resolveBase (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141)
+    at resolveDirectory (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227)
+    at resolveTsPaths (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757)
+    at resolve2 (file:///home/dmitri/projects/aaen-dev-digest/.claude/worktrees/agent-ab6dbf3b74b02542b/server/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938)
+    at nextResolve (node:internal/modules/esm/hooks:748:28) {
+  code: 'ERR_MODULE_NOT_FOUND'
+}
+
+Node.js v22.23.2
+
+ ❯ resolveBase node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8141
+ ❯ resolveDirectory node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9227
+ ❯ resolveTsPaths node_modules/tsx/dist/register-CqMfTiWi.mjs:2:10757
+ ❯ resolve2 node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11938
+ ❯ start test/experiment-loopback.test.ts:121:41
+    119|     proc.stderr?.on('data', (d) => (output += d));
+    120|     for (let i = 0; i < 150; i++) {
+    121|       if (proc.exitCode !== null) throw new Error(`server exited early…
+       |                                         ^
+    122|       const up = await fetch(`http://127.0.0.1:${port}/health`).then((…
+    123|       if (up) return port;
+ ❯ test/experiment-loopback.test.ts:137:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/hw2-authorize-guard.test.ts > writeCapability guard > two authorize processes on two stacks at once: exactly one capability exists afterwards
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/hw2-authorize-guard.test.ts:94:18
+     92|     const results = await Promise.all([go('hw2f-race0001'), go('hw2f-r…
+     93|     const live = ['hw2f-race0001', 'hw2f-race0002'].filter((s) => exis…
+     94|     expect(live).toHaveLength(1);
+       |                  ^
+     95|     expect(results.filter((r) => r === 'ok')).toHaveLength(1);
+     96|     expect(results.find((r) => r !== 'ok')).toMatch(/refused: (Another…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/test-database-isolation.test.ts > test runs are isolated from the development database > normal startup is unchanged: the real entrypoint in development mode boots and runs its stale-run recovery
+Error: Test timed out in 60000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  3 failed | 33 passed (36)
+      Tests  4 failed | 371 passed (375)
+   Start at  11:20:53
+   Duration  68.87s (transform 3.50s, setup 29.76s, collect 18.65s, tests 88.25s, environment 13ms, prepare 4.51s)
+

@@ -1,0 +1,43 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 1). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every validation your task lists; skip none. Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T2.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy may be an untracked file inside server/test/ that is deleted before validation and never staged; do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; T4 validation is docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs` (its changed e2e files are Markdown; CI runs the hermetic e2e suite).
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### T2: `llm-abort.test.ts` investigation (Part B). Rows B1, B2.
+
+- **Files:** `server/test/llm-abort.test.ts`, **conditionally only**. The default outcome is no change. Logs go to the scratchpad and are returned in the report. The orchestrator writes the run evidence.
+- **Skills:** none required. Read `typescript-expert` only if a fix is made.
+- **Setup:** the same installs as T1. Record `nproc`, `node -v`, `pnpm exec vitest --version`, `uptime`, `git rev-parse HEAD`, and `ps -eo pid,args | grep -c '[v]itest'`, so that other concurrent runs are visible.
+- **Paid-call safety:** the file points `OPENAI_BASE_URL` and `ANTHROPIC_BASE_URL` at a loopback `hangingServer` with the key `'test-key'` (`llm-abort.test.ts:64-65`, `:77`), and the setup file removes real key variables. Run nothing else that reaches a provider.
+- **Reproduction matrix.** Hard cap: 45 minutes wall clock in total. Use `--reporter=verbose`, `tee` each run to its own log, and record the exit code of every run.
+
+| Step | Scenario | Command shape | Repeats |
+| ---- | -------- | ------------- | ------- |
+| R1 | The file alone | `pnpm exec vitest run test/llm-abort.test.ts` in a `for` loop | 30 |
+| R2 | The full hermetic suite, default parallelism | `pnpm exec vitest run --exclude '**/*.it.test.ts'` | 3 (time the first; reduce if over 5 min) |
+| R3 | Several suites in parallel (the reported condition) | 3 concurrent hermetic-suite processes in the same `server/` dir (`( … ) & ( … ) & ( … ) & wait`), each with `--reporter=json --outputFile=<scratch>/r3-<round>-<k>.json` | 2 rounds |
+| R4 | CPU saturation | `nproc` busy loops (`timeout 600 node -e 'for(;;);' &`, killed by a `trap … EXIT`), then the file alone in a loop | 30 |
+| R5 (optional, only if Docker is up and time remains) | Hermetic and DB-backed suites concurrently | one hermetic run plus `pnpm exec vitest run .it.test` | 1 |
+
+- **Stopping rule:** at the first `llm-abort` failure, save the complete assertion error and stack trace. Then run the same scenario twice more to estimate the rate.
+- **Hypotheses**, to direct the capture only; do not conclude without evidence:
+  - **H1.** Under load, the 100 ms `timeoutMs` (`:83`) fires before the request reaches the server. `requests[0]?.closedAt` is then `undefined`, which passes `not.toBeNull()` vacuously, and `toHaveLength(1)` fails with 0.
+  - **H2.** The default 1000 ms `vi.waitFor` at `:84` or `:95` expires before the close is observed.
+  - **H3.** The `waitFor` at `:92` (request arrival) expires.
+  - **H4.** Concurrent vitest processes in one directory interfere through a shared cache. That is an infrastructure cause, not a defect in this file.
+- **What counts as a reproduced defect:** the same assertion fails in at least two runs of one scenario, the error is captured, and the cause is in this file, not EMFILE, ENOSPC or cache errors.
+- **Allowed fixes:**
+  - For H2 or H3 only: an explicit `{ timeout }` on exactly the failing `vi.waitFor`.
+  - Anything else, including H1: no edit. Report it as **Blocked** with the evidence, for an owner decision.
+- **If the file is changed:**
+  1. Rerun the reproducing scenario the same number of times. It must show 0 failures.
+  2. Run `pnpm typecheck` and the hermetic suite.
+- **If it is not changed:** `git diff --exit-code server/test/llm-abort.test.ts` must exit 0.
+- **Report:** every command, its repeat count, pass and fail counts, wall time, and what else was running.
+
+
+Orchestrator amendments to T2 (they override the matrix above):
+- Hard cap 30 minutes wall clock in total. R1: 20 repeats. R2: 2 runs. R3: 2 rounds of 3 concurrent hermetic suites. R4: 20 repeats under `nproc` busy loops, each loop wrapped in `timeout 300`. Skip R5.
+- Write the matrix as one bash script at $SCRATCH/repro.sh (it may use `&`, `wait`, `trap`, loops), and run it with `bash $SCRATCH/repro.sh`; it must tee every run's output to its own log under $SCRATCH and print a summary of exit codes per scenario. Then grep the logs for `llm-abort` failures and quote any captured error verbatim.
+- Concurrency note: the other implementers have finished; nothing else of this run is executing.

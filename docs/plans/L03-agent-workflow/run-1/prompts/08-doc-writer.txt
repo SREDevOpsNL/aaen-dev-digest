@@ -1,0 +1,7 @@
+You are the doc-writer in a DevDigest development-harness run (issue #78, run 1). Work in the current directory. Do not run commands (you have none); never read clones/.
+
+Source material: docs/plans/L03-agent-workflow/run-1/README.md and docs/plans/L03-agent-workflow/run-1/plan-verifier.md (the run's outcome: all eight agents ran on a real doc-and-test bundle; the plan-verifier passed 18 of 18 checklist rows; per-agent token usage is recorded there). Read them, and read .claude/agents/README.md in full.
+
+Document you may write, and only this one: .claude/agents/README.md (named by the orchestrator). Change only its "Status:" paragraph near the top, which still says the workflow "has not yet been demonstrated on a real change, and its token cost has not yet been measured". Rewrite it to say what is now true, with a relative link to the run-1 evidence (from .claude/agents/ the path is ../../docs/plans/L03-agent-workflow/run-1/README.md): the eight definitions exist and probes confirm their tools, models, skills and isolation; run 1 (2026-12-21) demonstrated the full order on a real change, with per-agent token usage; what is still open is the cost comparison with optimized definitions (PR C of issue #78). Keep the existing links to Verification and to issue #78. State no numbers that are not in the run-1 README, and do not call subscription usage free. Keep the repository's plain style: short sentences, no marketing words.
+
+Return: Documents, Sources, Links checked, Open questions.
