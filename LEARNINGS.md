@@ -281,6 +281,56 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   both project subagents reported `tools: ["Read","Grep","Glob"]`, models
   `claude-sonnet-5` / `claude-opus-5`, and answered that they had no write tool.
 
+- **2026-12-20** — Correction to the 2026-10-13 subagent-verification entry:
+  in Claude Code 2.1.318, `system/init` `tools` is not always the frontmatter
+  allowlist. An agent whose allowlist includes Bash starts without Grep and
+  Glob: `implementer` and `test-writer` list `Read, Edit, Write, Bash, Grep,
+  Glob` but report `["Read","Edit","Write","Bash"]`, and the main session has
+  no Grep or Glob either. Agents without Bash keep both. `claude agents` still
+  manages background sessions only. Write the allowlist as the role needs it,
+  but describe effective tools from `system/init`, not from the frontmatter.
+  Evidence: `claude -p --agent <name> --output-format stream-json --verbose`
+  for all eight `.claude/agents/` definitions; `.claude/agents/README.md`
+  (`Catalog`, `Enforcement`).
+
+- **2026-12-20** — A headless `claude -p` session emits a complete
+  `system/init` event (discovered agents, effective tools, resolved model)
+  even when its login has expired. The model call then fails, and the
+  `result` event has `is_error: true`, `total_cost_usd: 0`, and the text
+  `Failed to authenticate: this login reached its time limit…`. That makes
+  `init` a free structural probe. It also means a captured `init` line is no
+  proof that the agent ran: check `result.is_error` before quoting any
+  behavioural answer, and run `claude auth status` (`loggedIn`) before a
+  probe batch. Evidence: eleven probe sessions on 2026-12-20, every `result`
+  identical; `claude auth status` → `"loggedIn": false`.
+
+- **2026-12-21** — A subagent started with `isolation: "worktree"` gets its
+  worktree **inside** the caller's repository, at
+  `.claude/worktrees/agent-<id>`, on its own branch, and the worktree stays
+  after the subagent finishes if it changed anything. This repository ignores
+  that path only through `.git/info/exclude` (`**/.claude/worktrees/`), not
+  `.gitignore`, so in a fresh clone it shows as untracked: `git status` there
+  reports the caller "dirty", and `git add -A` would stage the subagent's
+  whole worktree. Exclude `.claude/worktrees` from any cleanliness check, and
+  remove such worktrees with `git worktree remove` before committing from a
+  clone. Evidence: `scripts/probe-dev-agents.mjs` (`isolationProbe`; its first
+  run failed on exactly this); `git check-ignore -v .claude/worktrees/x` →
+  `.git/info/exclude:11:**/.claude/worktrees/`.
+
+- **2026-12-21** — In a headless `claude -p --output-format stream-json`
+  session (2.1.318), an Agent-tool call that omits `run_in_background` may
+  run the subagent in the background. The tool result is then only an
+  `Async agent launched` placeholder. None of the subagent's events appear in
+  the stream, and its report arrives later as a **second** `result` event.
+  With `--no-session-persistence`, the transcript the placeholder points to is
+  never written, so the subagent's tool calls cannot be recovered. In the same
+  run, three of four delegations passed `run_in_background: false` and one
+  omitted it. When a script must inspect what a subagent did, require
+  `run_in_background false` in the delegation prompt and treat a placeholder
+  result as inconclusive. Evidence: `scripts/probe-dev-agents.mjs`
+  (`subagentCall`, `delegatePrompt`); the architecture-reviewer skills
+  probe of 2026-12-21 (placeholder, then the report in a second `result`).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

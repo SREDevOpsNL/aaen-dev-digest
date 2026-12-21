@@ -200,3 +200,57 @@ says which file a finding goes in.
 
   Evidence: `~/.devdigest/hw2-experiments/integration-20261024b/`
   (`sim/acceptance-matrix.md`, `r1/R1-verification.md`, `x3/steps.log`).
+
+- **2026-12-20 — L03 development harness, PR A (#78).** Six subagents joined
+  the planner and security reviewer. Two things changed what the enforcement
+  table could honestly claim:
+  - **"No commits" is technical for six agents, not zero.** Only the
+    implementer and test-writer have Bash, so for the other six the missing
+    tool enforces it; for those two it is prompt-level. The same split holds
+    for network access. Skills are preloaded through the documented `skills:`
+    field. No allowlist includes the `Skill` tool, but every agent has Read
+    and can open any `SKILL.md`, so "only the listed skills" is prompt-level
+    for all eight (owner correction in review, 2026-12-21).
+  - **The probes showed what the frontmatter hides.** Bash agents lose Grep
+    and Glob, and an expired CLI login still yields a full `init` event.
+    Details: [`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes)
+    (2026-12-20, both entries). Probing under `bypassPermissions` was refused
+    by the session's auto-mode classifier. The re-run used the default mode,
+    where a present tool should show as a `tool_use` plus a permission denial
+    and an absent one not at all; with the login expired, that behavioural
+    half is still unobserved.
+
+  Evidence: `.claude/agents/README.md` (`Enforcement`, `Verification`).
+
+- **2026-12-21 — L03 harness PR A: behavioural probes after review.** With
+  the login restored, `scripts/probe-dev-agents.mjs` passed every probe on
+  Claude Code 2.1.318. The read-only agents never called Write, Edit, or Bash.
+  The implementer and test-writer, the positive control, attempted all three
+  and were denied. Each agent with `skills:` quoted the headings of exactly its
+  listed skills without a tool call. A worktree-isolated implementer left the
+  caller's checkout untouched.
+  - **Every first-run FAIL was the checker, not an agent.** The harness frame
+    around a subagent's report contains "instructions", which matched a
+    skill heading. The main session retried a delegation that failed
+    validation, and the checker read the failed call. A fresh clone does not
+    ignore `.claude/worktrees/`
+    ([`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes),
+    2026-12-21). Read the raw report before calling a probe FAIL an agent
+    defect, and keep a `--reuse` path so a fixed checker re-runs on saved
+    logs at no cost.
+  - **Spend:** about 0.97M cache tokens and 9.6k output tokens over 15
+    sessions; $1.58 API-equivalent. That is subscription usage, not free.
+
+  Evidence: `.claude/agents/README.md` (`Enforcement`, `Verification`),
+  `scripts/probe-dev-agents.mjs` (`subagentCall`, `isolationProbe`).
+
+- **2026-12-21 — L03 harness PR A: one clean full probe run.** After the
+  owner re-authenticated, a full run of the committed script at `1e95e31`
+  passed 21 of 22 probes. The skills probe for `architecture-reviewer` failed
+  only because the main session ran that delegation in the background
+  ([`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes),
+  2026-12-21). With foreground delegation required, the four skill probes
+  passed live, so 22 of 22 pass. Spend: 18 sessions, about 1.31M cache
+  tokens and 10.7k output tokens, $1.93 API-equivalent (subscription usage,
+  not free). Evidence: `scripts/probe-dev-agents.mjs`;
+  `.claude/agents/README.md` (`Verification`).
