@@ -1,0 +1,38 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 1 failed) 12ms
+   × reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries 8ms
+     → expected [ 'f3', 'f2', 'f1' ] to deeply equal [ 'f1', 'f2', 'f3' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries
+AssertionError: expected [ 'f3', 'f2', 'f1' ] to deeply equal [ 'f1', 'f2', 'f3' ]
+
+- Expected
++ Received
+
+  Array [
+-   "f1",
+-   "f2",
+    "f3",
++   "f2",
++   "f1",
+  ]
+
+ ❯ test/reduce.test.ts:40:46
+     38|     ]);
+     39| 
+     40|     expect(merged.findings.map((f) => f.id)).toEqual(['f1', 'f2', 'f3'…
+       |                                              ^
+     41|     expect(merged.verdict).toBe('request_changes');
+     42|     expect(merged.score).toBe(65); // (90 + 45 + 60) / 3 = 65
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  17:32:21
+   Duration  371ms (transform 42ms, setup 0ms, collect 38ms, tests 12ms, environment 0ms, prepare 71ms)
+

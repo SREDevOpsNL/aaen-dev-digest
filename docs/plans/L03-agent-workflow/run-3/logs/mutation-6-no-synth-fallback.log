@@ -1,0 +1,44 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 1 failed) 12ms
+   × sliceDiff > synthesizes a header when the file is listed but absent from the raw text 8ms
+     → expected 'diff --git a/src/a.ts b/src/a.ts\n---…' to be 'diff --git a/src/c.ts b/src/c.ts\n---…' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > sliceDiff > synthesizes a header when the file is listed but absent from the raw text
+AssertionError: expected 'diff --git a/src/a.ts b/src/a.ts\n---…' to be 'diff --git a/src/c.ts b/src/c.ts\n---…' // Object.is equality
+
+- Expected
++ Received
+
+- diff --git a/src/c.ts b/src/c.ts
+- --- a/src/c.ts
++ diff --git a/src/a.ts b/src/a.ts
++ --- a/src/a.ts
++ +++ b/src/a.ts
++ @@ -1 +1 @@
++ +alpha
++ diff --git a/src/b.ts b/src/b.ts
++ --- a/src/b.ts
+- +++ b/src/c.ts
++ +++ b/src/b.ts
++ @@ -1 +1 @@
++ +beta
+
+ ❯ test/reduce.test.ts:79:41
+     77| 
+     78|   it('synthesizes a header when the file is listed but absent from the…
+     79|     expect(sliceDiff(diff, 'src/c.ts')).toBe(
+       |                                         ^
+     80|       'diff --git a/src/c.ts b/src/c.ts\n--- a/src/c.ts\n+++ b/src/c.t…
+     81|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  17:32:20
+   Duration  384ms (transform 43ms, setup 0ms, collect 38ms, tests 12ms, environment 0ms, prepare 67ms)
+

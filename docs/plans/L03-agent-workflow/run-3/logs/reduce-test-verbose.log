@@ -1,0 +1,14 @@
+
+ RUN  v2.1.9 <worktree>/reviewer-core
+
+ ✓ test/reduce.test.ts > reduceReviews > returns a single partial unchanged
+ ✓ test/reduce.test.ts > reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries
+ ✓ test/reduce.test.ts > sliceDiff > returns only the named file section
+ ✓ test/reduce.test.ts > sliceDiff > synthesizes a header when the file is listed but absent from the raw text
+ ✓ test/reduce.test.ts > sliceDiff > returns the whole raw diff for an unknown path
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:31:52
+   Duration  356ms (transform 44ms, setup 0ms, collect 39ms, tests 5ms, environment 0ms, prepare 76ms)
+

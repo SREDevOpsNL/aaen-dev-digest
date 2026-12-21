@@ -76,5 +76,46 @@
    "cacheRead": 68002,
    "cacheWrite": 24980
   }
+ },
+ {
+  "log": "03-test-writer-ui.jsonl",
+  "session": "166c0edb-667a-4fc4-87bd-452290f18ed4",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 65263,
+  "permission_denials": [
+   "Bash"
+  ],
+  "total": {
+   "input": 22,
+   "output": 6107,
+   "cacheRead": 322161,
+   "cacheWrite": 65776,
+   "usd": 0.2986841000000001
+  },
+  "subagents": [
+   {
+    "agentType": "test-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 9,
+    "input": 18,
+    "output": 5030,
+    "cacheRead": 255483,
+    "cacheWrite": 38500,
+    "tools": {
+     "Read": 3,
+     "Bash": 8,
+     "Write": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1077,
+   "cacheRead": 66678,
+   "cacheWrite": 27276
+  }
  }
 ]

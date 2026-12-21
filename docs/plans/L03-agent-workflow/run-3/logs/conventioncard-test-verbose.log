@@ -1,0 +1,18 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <worktree>/client
+
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > edits the rule and rationale, trims them, and nulls an empty rationale
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > saves a trimmed non-empty rationale
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > cancel leaves edit mode without saving
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > toggles status: pending to accepted/rejected, and back to pending
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > disables accept and reject while busy, and delete calls onDelete
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > renders evidence as a link only when evidenceHref is given
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > shows the include checkbox only when selectable and reports the new value
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  18:47:28
+   Duration  2.29s (transform 302ms, setup 66ms, collect 836ms, tests 661ms, environment 371ms, prepare 56ms)
+
+exit=0

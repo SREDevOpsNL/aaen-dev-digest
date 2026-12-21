@@ -1,0 +1,5 @@
+
+> @devdigest/api@0.0.0 typecheck <worktree>/server
+> tsc --noEmit -p tsconfig.json
+
+server typecheck exit=0

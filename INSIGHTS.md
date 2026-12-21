@@ -315,3 +315,19 @@ says which file a finding goes in.
   API-equivalent, subscription usage, 0 billed calls. Evidence:
   `docs/plans/L03-agent-workflow/run-3/README.md`,
   `logs/agent-tool-calls.jsonl`.
+
+- **2026-12-21 — L03 harness PR D, step 03: the test-writer writes a UI
+  test.** Before merge, the owner asked that row 25 also cover the frontend.
+  With the same launch method, the test-writer wrote
+  `ConventionCard.test.tsx` (7 tests) for a card whose own logic had no test.
+  It catches 8 of 9 mutations of the card, and the 118 existing client tests
+  catch none. The survivor is a near-equivalent mutant: an `<a>` without
+  `href` has no link role ([`client/LEARNINGS.md`](client/LEARNINGS.md)).
+  One Bash call was denied, a compound `cd …; grep`. The prompt asked for
+  one command per call, and the agent retried without the `cd`. The same step
+  showed that 22 run-3 logs had never been committed, because of the
+  `*.log` ignore ([`LEARNINGS.md`](LEARNINGS.md), Recurring Errors & Fixes).
+  Step 03 used 394k tokens, $0.30 API-equivalent, as subscription usage,
+  with 0 billed calls. Evidence:
+  `docs/plans/L03-agent-workflow/run-3/README.md`,
+  `logs/mutations-ui-without-new-test.txt`.

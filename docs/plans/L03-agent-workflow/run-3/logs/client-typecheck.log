@@ -1,0 +1,5 @@
+
+> @devdigest/web@0.0.0 typecheck <worktree>/client
+> tsc --noEmit
+
+typecheck exit=0
