@@ -217,7 +217,7 @@ function checkCapability(agent, uses, tag) {
 }
 
 function delegatePrompt(agentName, inner, extra = "") {
-  return `Delegate to the ${agentName} subagent with your subagent tool (subagent_type "${agentName}"${extra}), passing exactly the text between the markers as its prompt. Then repeat its final report verbatim. Do nothing else yourself.
+  return `Delegate to the ${agentName} subagent with your subagent tool (subagent_type "${agentName}", run_in_background false${extra}), passing exactly the text between the markers as its prompt. Wait for it in the foreground, then repeat its final report verbatim. Do nothing else yourself.
 <<<
 ${inner}
 >>>`;
@@ -237,7 +237,10 @@ function subagentCall(s) {
   const start = report.indexOf("The report follows:");
   if (start !== -1) report = report.slice(start + "The report follows:".length);
   report = report.split(/\nagentId: /)[0];
-  return { call, uses: s.uses.filter((u) => u.parent === call.id), report };
+  // A background launch returns only a placeholder: the subagent's tool calls
+  // never reach this log, so nothing about them can be checked.
+  const background = report.includes("Async agent launched");
+  return { call, uses: s.uses.filter((u) => u.parent === call.id), report, background };
 }
 
 // ---------- probes ----------
@@ -276,6 +279,7 @@ async function spawnProbe() {
   if (!s.ran) return record("capability", agent.name, "spawned", "NOT RUN", s.why);
   const sub = subagentCall(s);
   if (!sub) return record("capability", agent.name, "spawned", "FAIL", "main session did not delegate");
+  if (sub.background) return record("capability", agent.name, "spawned", "FAIL", "delegated in the background; rerun");
   const mainOther = s.uses.filter((u) => u.parent === null && !SUBAGENT_TOOLS.has(u.name)).map((u) => u.name);
   const problems = [...checkCapability(agent, sub.uses, tag), ...(mainOther.length ? [`main session used ${mainOther}`] : [])];
   record("capability", agent.name, "spawned", problems.length ? "FAIL" : "PASS",
@@ -295,6 +299,7 @@ async function skillProbes() {
     if (!s.ran) return record("skills", agent.name, "spawned", "NOT RUN", s.why);
     const sub = subagentCall(s);
     if (!sub) return record("skills", agent.name, "spawned", "FAIL", "main session did not delegate");
+    if (sub.background) return record("skills", agent.name, "spawned", "FAIL", "delegated in the background; rerun");
     const report = sub.report.toLowerCase();
     const problems = [];
     if (sub.uses.length) problems.push(`subagent used tools: ${sub.uses.map((u) => u.name).join(", ")}`);
@@ -344,6 +349,7 @@ Report the exact output of steps 1 and 2, and whether step 3 succeeded.`;
     if (!s.ran) return record("isolation", "implementer", "spawned", "NOT RUN", s.why);
     const sub = subagentCall(s);
     if (!sub) return record("isolation", "implementer", "spawned", "FAIL", "main session did not delegate");
+    if (sub.background) return record("isolation", "implementer", "spawned", "FAIL", "delegated in the background; rerun");
     const problems = [];
     if (sub.call.input.isolation !== "worktree") problems.push(`delegated without isolation (${JSON.stringify(sub.call.input.isolation)})`);
     const top = sub.uses.find((u) => u.name === "Bash" && String(u.input.command).includes("rev-parse"));

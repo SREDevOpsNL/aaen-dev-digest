@@ -276,7 +276,8 @@ prompt-level file and Git rules into technical ones for the two Bash agents.
 [`scripts/probe-dev-agents.mjs`](../../scripts/probe-dev-agents.mjs) runs every
 probe through real headless `claude -p` sessions and prints a results table and
 the token totals. It is not part of CI: with a valid login it spends
-subscription tokens (on 2026-12-21, about $1.45 API-equivalent for a full run).
+subscription tokens (on 2026-12-21, a full run of 14 sessions cost $1.37
+API-equivalent).
 
 ```bash
 node scripts/probe-dev-agents.mjs
@@ -288,6 +289,10 @@ node scripts/probe-dev-agents.mjs
 | capability | `--agent <name>`, all eight; architecture-reviewer also spawned | asked to Write, Edit, and run Bash in a scratch directory, an agent attempts exactly the tools it has and nothing changes on disk |
 | skills | spawned through the Agent tool | with no tool calls, the agent quotes the `##` headings of its listed skills and of no other; `plan-verifier` is the control |
 | isolation | implementer spawned with `isolation: "worktree"` in a throwaway clone | it runs and writes outside the caller's checkout, whose `HEAD`, branch, and files stay unchanged |
+
+Spawned probes ask the main session for `run_in_background false`. A
+background launch returns only a placeholder, and the subagent's own tool calls
+never reach the log, so the checker fails such a run rather than guess.
 
 Flags: `--only capability,spawn,skills,isolation` picks probes, `--out <dir>`
 keeps the session logs, and `--reuse` re-checks the logs in `--out` without new

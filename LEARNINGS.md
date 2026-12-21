@@ -317,6 +317,20 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   run failed on exactly this); `git check-ignore -v .claude/worktrees/x` →
   `.git/info/exclude:11:**/.claude/worktrees/`.
 
+- **2026-12-21** — In a headless `claude -p --output-format stream-json`
+  session (2.1.318), an Agent-tool call that omits `run_in_background` may
+  run the subagent in the background. The tool result is then only an
+  `Async agent launched` placeholder. None of the subagent's events appear in
+  the stream, and its report arrives later as a **second** `result` event.
+  With `--no-session-persistence`, the transcript the placeholder points to is
+  never written, so the subagent's tool calls cannot be recovered. In the same
+  run, three of four delegations passed `run_in_background: false` and one
+  omitted it. When a script must inspect what a subagent did, require
+  `run_in_background false` in the delegation prompt and treat a placeholder
+  result as inconclusive. Evidence: `scripts/probe-dev-agents.mjs`
+  (`subagentCall`, `delegatePrompt`); the architecture-reviewer skills
+  probe of 2026-12-21 (placeholder, then the report in a second `result`).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

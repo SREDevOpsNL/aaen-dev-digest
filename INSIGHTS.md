@@ -243,3 +243,14 @@ says which file a finding goes in.
 
   Evidence: `.claude/agents/README.md` (`Enforcement`, `Verification`),
   `scripts/probe-dev-agents.mjs` (`subagentCall`, `isolationProbe`).
+
+- **2026-12-21 — L03 harness PR A: one clean full probe run.** After the
+  owner re-authenticated, a full run of the committed script at `1e95e31`
+  passed 21 of 22 probes. The skills probe for `architecture-reviewer` failed
+  only because the main session ran that delegation in the background
+  ([`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes),
+  2026-12-21). With foreground delegation required, the four skill probes
+  passed live, so 22 of 22 pass. Spend: 18 sessions, about 1.31M cache
+  tokens and 10.7k output tokens, $1.93 API-equivalent (subscription usage,
+  not free). Evidence: `scripts/probe-dev-agents.mjs`;
+  `.claude/agents/README.md` (`Verification`).
