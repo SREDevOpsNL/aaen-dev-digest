@@ -1,0 +1,42 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests | 1 failed) 641ms
+   × ConventionCard > shows the include checkbox only when selectable and reports the new value 18ms
+     → expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <button
+  aria-checked="false"
+  role="checkbox"
+  style="width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border-strong); background: transparent; display: grid; place-items: center; padding: 0px;"
+  type="button"
+/> instead
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > shows the include checkbox only when selectable and reports the new value
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <button
+  aria-checked="false"
+  role="checkbox"
+  style="width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border-strong); background: transparent; display: grid; place-items: center; padding: 0px;"
+  type="button"
+/> instead
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx:117:48
+    115|   it("shows the include checkbox only when selectable and reports the …
+    116|     const hidden = setup();
+    117|     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+       |                                                ^
+    118|     cleanup();
+    119|     expect(hidden.onSelect).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  18:49:21
+   Duration  2.28s (transform 300ms, setup 62ms, collect 835ms, tests 641ms, environment 363ms, prepare 56ms)
+
+exit=1

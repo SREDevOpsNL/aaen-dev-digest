@@ -1,0 +1,67 @@
+
+> @devdigest/web@0.0.0 test <worktree>/client
+> vitest run
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <worktree>/client
+
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/IntentCard/IntentCard.test.tsx (7 tests) 345ms
+ ✓ src/app/repos/[repoId]/pulls/_components/PRRow/PRRow.test.tsx (4 tests) 430ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/RunHistory/RunHistory.test.tsx (9 tests) 500ms
+ ✓ src/app/repos/[repoId]/pulls/_components/FindingsPreview/FindingsPreview.test.tsx (9 tests) 546ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx (2 tests) 665ms
+   ✓ FindingsPanel > keeps the counter and separate filter button in sync when either is toggled 644ms
+ ✓ src/app/agents/_components/AgentsListView/AgentsListView.test.tsx (2 tests) 702ms
+   ✓ AgentsListView linked-skill count > refreshes the count after link, unlink and skill deletion 401ms
+ ✓ src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab.test.tsx (7 tests) 1051ms
+   ✓ Agent Skills tab > lists every skill with a link toggle and its category label 341ms
+ ✓ src/app/repos/[repoId]/conventions/page.test.tsx (8 tests) 1142ms
+ ✓ src/app/skills/_components/SkillEditor/_components/VersionsTab.test.tsx (6 tests) 1083ms
+   ✓ VersionsTab > is labelled Versioning in the skill editor tabs 344ms
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests) 1636ms
+   ✓ ConventionCard > edits the rule and rationale, trims them, and nulls an empty rationale 564ms
+ ✓ src/app/skills/helpers.test.ts (9 tests) 14ms
+ ✓ src/app/skills/page.test.tsx (11 tests) 2189ms
+   ✓ Skills page > keyboard: Tab reaches preview, toggle and Delete in order; each key acts only on its own control 302ms
+   ✓ Skills page > clicking the card footer or other non-control surface opens the preview 358ms
+ ✓ src/app/agents/_components/AgentCard/AgentCard.test.tsx (3 tests) 449ms
+ ✓ src/app/agents/[id]/_components/AgentEditor/AgentEditor.test.tsx (2 tests) 279ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.test.tsx (3 tests) 181ms
+ ✓ src/app/skills/_components/DeleteSkillModal/DeleteSkillModal.test.tsx (4 tests) 484ms
+ ✓ src/app/repos/[repoId]/conventions/_components/CreateSkillModal/CreateSkillModal.test.tsx (5 tests) 810ms
+   ✓ Conventions CreateSkillModal > prefills the literal repo-conventions name and requires an agent before creating 396ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/RunTraceDrawer.test.tsx (2 tests) 308ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.test.tsx (3 tests) 463ms
+ ✓ src/components/confirm-modal/ConfirmModal.test.tsx (3 tests) 368ms
+ ✓ src/app/skills/_components/SkillsRail/_components/ImportSkillDrawer.test.tsx (1 test) 268ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/ReviewRunAccordion/ReviewRunAccordion.test.tsx (1 test) 192ms
+ ✓ src/app/repos/[repoId]/pulls/_components/FindingsPreview/helpers.test.ts (4 tests) 5ms
+ ✓ src/lib/format-cost.test.ts (2 tests) 28ms
+ ✓ src/app/agents/[id]/_components/AgentEditor/helpers.test.ts (3 tests) 4ms
+ ✓ src/app/repos/[repoId]/pulls/constants.test.ts (1 test) 5ms
+stderr | src/test/smoke.test.tsx > web smoke (both themes) > component gallery renders in dark
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+stderr | src/test/smoke.test.tsx > web smoke (both themes) > component gallery renders in light
+The width(0) and height(0) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width.
+
+ ✓ src/test/smoke.test.tsx (3 tests) 477ms
+   ✓ web smoke (both themes) > component gallery renders in dark 316ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/RunReviewDropdown/RunReviewDropdown.test.tsx (1 test) 57ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/VerdictBanner/VerdictBanner.test.tsx (1 test) 83ms
+ ✓ src/components/app-shell/nav-sections.test.ts (1 test) 3ms
+ ✓ src/app/repos/[repoId]/pulls/[number]/_components/RunStatus/RunStatus.test.tsx (1 test) 18ms
+
+ Test Files  31 passed (31)
+      Tests  125 passed (125)
+   Start at  18:47:16
+   Duration  8.63s (transform 3.29s, setup 3.45s, collect 35.44s, tests 14.79s, environment 23.64s, prepare 3.85s)
+
+test exit=0

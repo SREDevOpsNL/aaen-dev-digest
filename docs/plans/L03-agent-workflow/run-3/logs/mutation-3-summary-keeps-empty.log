@@ -1,0 +1,30 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 1 failed) 10ms
+   × reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries 7ms
+     → expected 'first  third' to be 'first third' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries
+AssertionError: expected 'first  third' to be 'first third' // Object.is equality
+
+Expected: "first third"
+Received: "first  third"
+
+ ❯ test/reduce.test.ts:43:28
+     41|     expect(merged.verdict).toBe('request_changes');
+     42|     expect(merged.score).toBe(65); // (90 + 45 + 60) / 3 = 65
+     43|     expect(merged.summary).toBe('first third'); // empty summary dropp…
+       |                            ^
+     44| 
+     45|     // rounding, and comment beats approve
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  17:32:17
+   Duration  377ms (transform 45ms, setup 0ms, collect 36ms, tests 10ms, environment 0ms, prepare 67ms)
+

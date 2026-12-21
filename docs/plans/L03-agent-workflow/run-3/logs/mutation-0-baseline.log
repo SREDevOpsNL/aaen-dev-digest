@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ✓ test/reduce.test.ts (5 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:32:14
+   Duration  381ms (transform 46ms, setup 0ms, collect 40ms, tests 5ms, environment 1ms, prepare 81ms)
+

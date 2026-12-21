@@ -1,0 +1,13 @@
+You are the test-writer in a DevDigest development-harness run (issue #78, run 3), working in the current directory (main at 1278eb7). Do not commit, push, merge, stash or switch branches; do not run git add. Never read clones/. No network, no LLM or paid call. node_modules are installed in reviewer-core/ and server/. One command per Bash call, from the repository root.
+
+The change to cover: none is new. The orchestrator found a coverage gap in existing, shipped behaviour. `reviewer-core/src/review/reduce.ts` exports `reduceReviews` and `sliceDiff`, which the map-reduce review path uses (`reviewer-core/src/review/run.ts:196` and `:247`) and the server re-exports (`server/src/modules/reviews/helpers.ts:10`). No test names either function. The only map-reduce test (`reviewer-core/test/run.test.ts`, "aggregates provider cost only when every map-reduce call reports it") asserts cost alone, so none of this behaviour is pinned:
+- `reduceReviews`: one partial is returned as is; several partials concatenate findings in order, take the worst verdict (request_changes > comment > approve), take the rounded mean score, and join the non-empty summaries with a space.
+- `sliceDiff`: returns only the named file's `diff --git` section of the raw diff; falls back to a synthesized header when the file is in `diff.files` but not in the raw text; returns the whole raw diff when the path is unknown.
+
+Behaviour to cover: the bullets above, read from the source first; test what the code does, and if you believe a behaviour is a defect, report it under Defects found instead of asserting a different result.
+
+Test file you may write, and only this one: reviewer-core/test/reduce.test.ts (new). Follow the layout and imports of the existing tests in reviewer-core/test/. Keep it hermetic and small: the happy paths plus the edges that matter.
+
+Validation you must run (reviewer-core is an npm package): `npm run typecheck --prefix reviewer-core`, then `npm test --prefix reviewer-core`. Report pass, fail and skip counts.
+
+Return: Tests added, Validation, Defects found, Not covered.

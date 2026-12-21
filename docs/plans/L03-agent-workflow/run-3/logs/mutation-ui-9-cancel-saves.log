@@ -1,0 +1,59 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests | 1 failed) 714ms
+   ✓ ConventionCard > edits the rule and rationale, trims them, and nulls an empty rationale 306ms
+   × ConventionCard > cancel leaves edit mode without saving 106ms
+     → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "rationale": "Callers rely on it",
+        "rule": "Throw NotFoundError changed",
+      },
+    ]
+
+
+Number of calls: 1
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > cancel leaves edit mode without saving
+AssertionError: expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "rationale": "Callers rely on it",
+        "rule": "Throw NotFoundError changed",
+      },
+    ]
+
+
+Number of calls: 1
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx:72:24
+     70|     await user.click(screen.getByRole("button", { name: "Cancel" }));
+     71| 
+     72|     expect(onSave).not.toHaveBeenCalled();
+       |                        ^
+     73|     expect(screen.getByText("Throw NotFoundError")).toBeInTheDocument(…
+     74|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  18:49:31
+   Duration  2.38s (transform 317ms, setup 65ms, collect 870ms, tests 714ms, environment 365ms, prepare 60ms)
+
+exit=1

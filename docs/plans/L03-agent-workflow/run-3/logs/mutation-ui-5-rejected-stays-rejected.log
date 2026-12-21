@@ -1,0 +1,54 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests | 1 failed) 667ms
+   × ConventionCard > toggles status: pending to accepted/rejected, and back to pending 91ms
+     → expected "spy" to be called with arguments: [ 'pending' ]
+
+Received: 
+
+  1st spy call:
+
+  Array [
+-   "pending",
++   "rejected",
+  ]
+
+
+Number of calls: 1
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > toggles status: pending to accepted/rejected, and back to pending
+AssertionError: expected "spy" to be called with arguments: [ 'pending' ]
+
+Received: 
+
+  1st spy call:
+
+  Array [
+-   "pending",
++   "rejected",
+  ]
+
+
+Number of calls: 1
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx:90:31
+     88|     const rejected = setup({ candidate: candidate({ status: "rejected"…
+     89|     await rejected.user.click(screen.getByRole("button", { name: "Reje…
+     90|     expect(rejected.onStatus).toHaveBeenCalledWith("pending");
+       |                               ^
+     91|   });
+     92| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  18:48:47
+   Duration  2.28s (transform 297ms, setup 62ms, collect 824ms, tests 667ms, environment 373ms, prepare 58ms)
+
+exit=1

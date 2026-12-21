@@ -1,0 +1,17 @@
+You are the test-writer in a DevDigest development-harness run (issue #78, run 3, step 03), working in the current directory (branch claude/l03-harness-pr-d at 611bc3c). Do not commit, push, merge, stash or switch branches; do not run git add. Never read clones/. No network, no LLM or paid call. node_modules are installed in client/. One command per Bash call, from the repository root.
+
+The change to cover: none is new. The orchestrator found a coverage gap in an existing, shipped React component: `client/src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.tsx`, rendered once per candidate by the conventions page (`client/src/app/repos/[repoId]/conventions/page.tsx:117`). It has no test of its own. The page test (`client/src/app/repos/[repoId]/conventions/page.test.tsx`) only clicks Accept on a pending candidate and checks the evidence link's href, so none of the following is pinned:
+- the edit flow: Edit shows the rule and rationale inputs pre-filled; Save calls `onSave` with the rule and rationale trimmed, and an empty rationale becomes `null`; Save is disabled while the rule is blank; Cancel leaves without calling `onSave`;
+- the status toggles: Accept on an accepted candidate sends `pending` (and its label reads Accepted); Reject sends `rejected`, and on a rejected candidate sends `pending`;
+- `busy` disables the Accept and Reject buttons;
+- Delete calls `onDelete`;
+- with no `evidenceHref` the evidence location renders as text, not a link;
+- the include checkbox appears only when `selectable`, and reports its new value through `onSelect`.
+
+Behaviour to cover: the bullets above, read from the source first; test what the code does, and if you believe a behaviour is a defect, report it under Defects found instead of asserting a different result.
+
+Test file you may write, and only this one: `client/src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx` (new). Use Vitest and React Testing Library, following your react-testing-library skill and the layout, providers (next-intl messages) and imports of the existing client tests, for example `client/src/app/repos/[repoId]/conventions/_components/CreateSkillModal/CreateSkillModal.test.tsx` and the page test above. Query by role and accessible name where the markup allows it. Keep it hermetic and small: the behaviours above, no snapshot tests.
+
+Validation you must run (client is a pnpm package): `pnpm --dir client typecheck`, then `pnpm --dir client lint`, then `pnpm --dir client test`. Report pass, fail and skip counts.
+
+Return: Tests added, Validation, Defects found, Not covered.

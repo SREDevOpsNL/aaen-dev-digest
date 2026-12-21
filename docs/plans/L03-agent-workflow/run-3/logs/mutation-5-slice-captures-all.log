@@ -1,0 +1,74 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 2 failed) 14ms
+   × sliceDiff > returns only the named file section 8ms
+     → expected 'diff --git a/src/a.ts b/src/a.ts\n---…' not to contain '+alpha'
+   × sliceDiff > synthesizes a header when the file is listed but absent from the raw text 2ms
+     → expected 'diff --git a/src/a.ts b/src/a.ts\n---…' to be 'diff --git a/src/c.ts b/src/c.ts\n---…' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > sliceDiff > returns only the named file section
+AssertionError: expected 'diff --git a/src/a.ts b/src/a.ts\n---…' not to contain '+alpha'
+
+- Expected
++ Received
+
+- +alpha
++ diff --git a/src/a.ts b/src/a.ts
++ --- a/src/a.ts
++ +++ b/src/a.ts
++ @@ -1 +1 @@
++ +alpha
++ diff --git a/src/b.ts b/src/b.ts
++ --- a/src/b.ts
++ +++ b/src/b.ts
++ @@ -1 +1 @@
++ +beta
+
+ ❯ test/reduce.test.ts:74:23
+     72|     const slice = sliceDiff(diff, 'src/b.ts');
+     73|     expect(slice).toContain('+beta');
+     74|     expect(slice).not.toContain('+alpha');
+       |                       ^
+     75|     expect(slice.startsWith('diff --git a/src/b.ts b/src/b.ts')).toBe(…
+     76|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/reduce.test.ts > sliceDiff > synthesizes a header when the file is listed but absent from the raw text
+AssertionError: expected 'diff --git a/src/a.ts b/src/a.ts\n---…' to be 'diff --git a/src/c.ts b/src/c.ts\n---…' // Object.is equality
+
+- Expected
++ Received
+
+- diff --git a/src/c.ts b/src/c.ts
+- --- a/src/c.ts
++ diff --git a/src/a.ts b/src/a.ts
++ --- a/src/a.ts
++ +++ b/src/a.ts
++ @@ -1 +1 @@
++ +alpha
++ diff --git a/src/b.ts b/src/b.ts
++ --- a/src/b.ts
+- +++ b/src/c.ts
++ +++ b/src/b.ts
++ @@ -1 +1 @@
++ +beta
+
+ ❯ test/reduce.test.ts:79:41
+     77| 
+     78|   it('synthesizes a header when the file is listed but absent from the…
+     79|     expect(sliceDiff(diff, 'src/c.ts')).toBe(
+       |                                         ^
+     80|       'diff --git a/src/c.ts b/src/c.ts\n--- a/src/c.ts\n+++ b/src/c.t…
+     81|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  17:32:19
+   Duration  373ms (transform 43ms, setup 0ms, collect 36ms, tests 14ms, environment 0ms, prepare 66ms)
+

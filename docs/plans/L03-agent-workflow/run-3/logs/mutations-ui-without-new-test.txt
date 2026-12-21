@@ -1,0 +1,11 @@
+# Each mutation of ConventionCard.tsx run against the client suite WITHOUT ConventionCard.test.tsx (the 118 tests that existed before step 03)
+baseline: Tests 118 passed (118)
+1-rule-not-trimmed: Tests 118 passed (118) exit=0
+2-empty-rationale-kept: Tests 118 passed (118) exit=0
+3-save-enabled-on-blank-rule: Tests 118 passed (118) exit=0
+4-accepted-stays-accepted: Tests 118 passed (118) exit=0
+5-rejected-stays-rejected: Tests 118 passed (118) exit=0
+6-busy-ignored: Tests 118 passed (118) exit=0
+7-evidence-always-link: Tests 118 passed (118) exit=0
+8-checkbox-always-shown: Tests 118 passed (118) exit=0
+9-cancel-saves: Tests 118 passed (118) exit=0

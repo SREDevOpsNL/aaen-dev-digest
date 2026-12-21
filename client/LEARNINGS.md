@@ -32,6 +32,17 @@ correction. Genuinely cross-package findings belong in
   `client/src/app/skills/_components/SkillsRail/_components/CreateSkillModal.tsx`
   (body field), `client/src/app/skills/page.test.tsx` (selects it by name).
 
+- **2026-12-21** — `queryByRole("link")` returning `null` does not prove that
+  a component chose its non-link branch. An `<a>` with no `href` has no
+  `link` role, so a mutation that always renders the anchor (`href={null}`)
+  still passes a "renders as text, not a link" test. When the branch matters,
+  also assert on the element, e.g. `getByText(label).tagName` or
+  `closest("a")`. Evidence:
+  `docs/plans/L03-agent-workflow/run-3/logs/mutation-ui-7-evidence-always-link.log`
+  (7 of 7 pass under that mutation),
+  `client/src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx`
+  ("renders evidence as a link only when evidenceHref is given").
+
 ## Decisions
 
 ## Recurring Errors & Fixes

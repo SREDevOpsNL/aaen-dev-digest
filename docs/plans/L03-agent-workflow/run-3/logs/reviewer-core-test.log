@@ -1,0 +1,29 @@
+
+> @devdigest/reviewer-core@0.0.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v2.1.9 <worktree>/reviewer-core
+
+ ✓ test/prompt.test.ts (8 tests) 7ms
+ ✓ test/reduce.test.ts (5 tests) 7ms
+ ✓ test/openrouter-cost.test.ts (4 tests) 28ms
+ ✓ test/openrouter-generation-lookup.test.ts (12 tests) 116ms
+ ✓ test/openrouter-error-detail.test.ts (25 tests) 147ms
+ ✓ test/openrouter-experiment.test.ts (24 tests) 57ms
+ ✓ test/to-review.test.ts (14 tests) 9ms
+ ✓ test/run.test.ts (8 tests) 14ms
+ ✓ test/intent.test.ts (11 tests) 15ms
+ ✓ test/openrouter-abort.test.ts (3 tests) 695ms
+   ✓ OpenRouter request timeout and cancellation > aborts on the caller signal and starts no further attempt 305ms
+ ✓ test/openrouter-request-deadline.test.ts (7 tests) 2350ms
+   ✓ experiment request deadline (headers and body) > the SDK timeout alone ends at the headers: a slow body is not bounded by it 660ms
+   ✓ experiment request deadline (headers and body) > the experiment deadline covers the body: a generation still running at the deadline is ended, once, as a timeout 324ms
+   ✓ experiment request deadline (headers and body) > headers that never come within the deadline: a timeout, one request 312ms
+   ✓ experiment request deadline (headers and body) > a cancellation during generation is a cancellation, not a timeout; the late body changes nothing 711ms
+
+ Test Files  11 passed (11)
+      Tests  121 passed (121)
+   Start at  17:31:48
+   Duration  3.06s (transform 1.10s, setup 0ms, collect 4.45s, tests 3.45s, environment 3ms, prepare 1.39s)
+

@@ -1,0 +1,5 @@
+
+> @devdigest/web@0.0.0 lint <worktree>/client
+> eslint . --max-warnings=0
+
+lint exit=0

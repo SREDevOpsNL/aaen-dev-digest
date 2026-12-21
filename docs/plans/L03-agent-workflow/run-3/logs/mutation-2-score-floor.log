@@ -1,0 +1,33 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 1 failed) 11ms
+   × reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries 7ms
+     → expected 10 to be 11 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries
+AssertionError: expected 10 to be 11 // Object.is equality
+
+- Expected
++ Received
+
+- 11
++ 10
+
+ ❯ test/reduce.test.ts:51:27
+     49|     ]);
+     50|     expect(rounded.verdict).toBe('comment');
+     51|     expect(rounded.score).toBe(11); // 10.5 rounds up
+       |                           ^
+     52|   });
+     53| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  17:32:16
+   Duration  390ms (transform 44ms, setup 0ms, collect 37ms, tests 11ms, environment 0ms, prepare 83ms)
+

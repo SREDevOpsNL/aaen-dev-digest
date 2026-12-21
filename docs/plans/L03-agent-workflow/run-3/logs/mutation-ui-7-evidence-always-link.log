@@ -1,0 +1,12 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ✓ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests) 673ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  18:49:09
+   Duration  2.31s (transform 301ms, setup 63ms, collect 838ms, tests 673ms, environment 370ms, prepare 58ms)
+
+exit=0

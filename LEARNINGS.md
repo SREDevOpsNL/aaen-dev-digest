@@ -467,6 +467,17 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   `docs/plans/L03-agent-workflow/run-1/logs/llm-abort/r2-1.log`,
   `logs/hermetic-merged.log`.
 
+- **2026-12-21** — The root `.gitignore` ignores `*.log` (`.gitignore:18`),
+  including evidence logs under `docs/plans/`. A plain `git add` of an
+  evidence folder silently leaves out every `.log`, while a local link check
+  still passes, because the files exist on disk. PR #83's first commit
+  (`611bc3c`) linked 22 run-3 logs from its README and committed none of them.
+  Runs 1 and 2 had used `git add -f`. After staging evidence, run
+  `git status --short --ignored <dir>` or compare `git ls-files <dir>` with
+  the links. Evidence: `git ls-files docs/plans/L03-agent-workflow/run-3/logs`
+  at `611bc3c` (2 files) against the 22 `.log` links in that folder's
+  `README.md`.
+
 ## Session Notes
 
 ## Open Questions

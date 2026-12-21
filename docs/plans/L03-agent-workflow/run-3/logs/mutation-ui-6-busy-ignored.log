@@ -1,0 +1,38 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests | 1 failed) 675ms
+   × ConventionCard > disables accept and reject while busy, and delete calls onDelete 22ms
+     → expect(element).toBeDisabled()
+
+Received element is not disabled:
+  <button
+  style="display: inline-flex; align-items: center; gap: 8px; justify-content: center; padding: 5px 9px; font-size: 12.5px; font-weight: 500; border-radius: 6px; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; line-height: 1.2; letter-spacing: -0.01em; background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-strong);"
+/>
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > disables accept and reject while busy, and delete calls onDelete
+Error: expect(element).toBeDisabled()
+
+Received element is not disabled:
+  <button
+  style="display: inline-flex; align-items: center; gap: 8px; justify-content: center; padding: 5px 9px; font-size: 12.5px; font-weight: 500; border-radius: 6px; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; line-height: 1.2; letter-spacing: -0.01em; background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-strong);"
+/>
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx:95:60
+     93|   it("disables accept and reject while busy, and delete calls onDelete…
+     94|     const { user, onDelete } = setup({ busy: true });
+     95|     expect(screen.getByRole("button", { name: "Accept" })).toBeDisable…
+       |                                                            ^
+     96|     expect(screen.getByRole("button", { name: "Reject" })).toBeDisable…
+     97| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  18:48:57
+   Duration  2.34s (transform 304ms, setup 64ms, collect 859ms, tests 675ms, environment 379ms, prepare 59ms)
+
+exit=1

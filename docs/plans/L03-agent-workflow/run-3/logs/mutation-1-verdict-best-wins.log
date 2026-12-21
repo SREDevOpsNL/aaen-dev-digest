@@ -1,0 +1,30 @@
+
+ RUN  v2.1.9 $SCRATCH/run3/mut/reviewer-core
+
+ ❯ test/reduce.test.ts (5 tests | 1 failed) 12ms
+   × reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries 8ms
+     → expected 'approve' to be 'request_changes' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/reduce.test.ts > reduceReviews > concats findings in order, takes the worst verdict, rounded mean score, joined summaries
+AssertionError: expected 'approve' to be 'request_changes' // Object.is equality
+
+Expected: "request_changes"
+Received: "approve"
+
+ ❯ test/reduce.test.ts:41:28
+     39| 
+     40|     expect(merged.findings.map((f) => f.id)).toEqual(['f1', 'f2', 'f3'…
+     41|     expect(merged.verdict).toBe('request_changes');
+       |                            ^
+     42|     expect(merged.score).toBe(65); // (90 + 45 + 60) / 3 = 65
+     43|     expect(merged.summary).toBe('first third'); // empty summary dropp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  17:32:15
+   Duration  362ms (transform 48ms, setup 0ms, collect 39ms, tests 12ms, environment 0ms, prepare 73ms)
+

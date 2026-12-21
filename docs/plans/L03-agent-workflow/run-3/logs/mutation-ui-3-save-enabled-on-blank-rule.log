@@ -1,0 +1,38 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 $SCRATCH/run3/mut-ui/new/client
+
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx (7 tests | 1 failed) 578ms
+   × ConventionCard > edits the rule and rationale, trims them, and nulls an empty rationale 171ms
+     → expect(element).toBeDisabled()
+
+Received element is not disabled:
+  <button
+  style="display: inline-flex; align-items: center; gap: 8px; justify-content: center; padding: 5px 9px; font-size: 12.5px; font-weight: 500; border-radius: 6px; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; line-height: 1.2; letter-spacing: -0.01em; background: var(--accent); color: rgb(255, 255, 255); border-color: var(--accent);"
+/>
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx > ConventionCard > edits the rule and rationale, trims them, and nulls an empty rationale
+Error: expect(element).toBeDisabled()
+
+Received element is not disabled:
+  <button
+  style="display: inline-flex; align-items: center; gap: 8px; justify-content: center; padding: 5px 9px; font-size: 12.5px; font-weight: 500; border-radius: 6px; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; line-height: 1.2; letter-spacing: -0.01em; background: var(--accent); color: rgb(255, 255, 255); border-color: var(--accent);"
+/>
+ ❯ src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx:47:58
+     45| 
+     46|     await user.clear(rule);
+     47|     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(…
+       |                                                          ^
+     48| 
+     49|     await user.type(rule, "  New rule  ");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  18:48:24
+   Duration  2.23s (transform 303ms, setup 64ms, collect 836ms, tests 578ms, environment 369ms, prepare 57ms)
+
+exit=1
