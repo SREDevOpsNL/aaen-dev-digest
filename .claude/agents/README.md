@@ -60,19 +60,33 @@ flowchart LR
     V --> D[doc-writer]
 ```
 
-1. **researcher** answers the open questions in the brief. Skip it when the
-   curated files already answer them.
-2. **implementation-planner** turns the brief and the research into a plan
-   that names, for each task, the files it owns and the skills it applies.
+1. **researcher** answers the open questions in the brief, fixed before
+   planning, and ends with a **context pack**: the quoted, line-numbered
+   excerpts the later steps need. Skip it when the curated files already
+   answer the questions.
+2. **implementation-planner** turns the brief and the context pack into a
+   plan that names, for each task, the files it owns, the skills it applies,
+   and its targeted checks. It treats the pack as already read.
 3. **implementers** run in parallel, one per independent task, each in its
-   own Git worktree. The orchestrator merges their worktrees into the feature
-   branch.
-4. **test-writer** adds tests for the merged change.
+   own Git worktree. Tightly coupled or trivial edits share one task. Each
+   implementer runs only its task's targeted checks. The orchestrator merges
+   their worktrees into the feature branch, then runs **every** check the
+   validation routing in [`AGENTS.md`](../../AGENTS.md#validation-routing)
+   requires, once, on the merged result.
+4. **test-writer** adds tests for the merged change. The orchestrator skips
+   it when the plan assigns it no work, and records that decision.
 5. **architecture-reviewer** and **security-reviewer** review the change in
    parallel. The orchestrator sends confirmed findings back to an implementer.
 6. **plan-verifier** checks the change against every requirement in the plan.
    A `FAIL` sends the gaps back to step 3.
 7. **doc-writer** documents what was built.
+
+**Handoffs by path.** The orchestrator writes each large handoff (the
+research, the plan, the merged diff) to a file once, and passes the path, not
+the text. An agent reads only the part it needs, and a delegating session does
+not re-emit the text as the Agent tool's input. The reasons and the measured
+effect are in the
+[cost report](../../docs/plans/L03-agent-workflow-cost.md).
 
 ## Agents
 
@@ -113,10 +127,18 @@ flowchart LR
   isolation.
 - **Returns:** Change, Validation (each command with exit status and
   pass/fail/skip counts), Deviations, Blocked, Open questions.
-- **Validation:** **all** the checks that the validation routing in
-  [`AGENTS.md`](../../AGENTS.md#validation-routing) requires for each changed
-  package. The definition never skips tests. Skipping them to save tokens is a
-  later optimization hypothesis, to be tested against measured cost first.
+- **Validation:** the targeted checks its task names for the files it owns
+  (the package typecheck and the changed test files, or the link check for
+  Markdown). It does not run a package's whole suite unless the task says so.
+  The orchestrator runs **all** the checks the validation routing in
+  [`AGENTS.md`](../../AGENTS.md#validation-routing) requires, once, on the
+  merged result, so no required check is skipped; it moves from the
+  implementers to the orchestrator. This was a hypothesis before run 2 and is
+  tested there (see the
+  [cost report](../../docs/plans/L03-agent-workflow-cost.md)).
+- **Commands:** one allowed command per Bash call, from the worktree root,
+  with `pnpm --dir` or `git -C` instead of `cd … &&`. A denied command is
+  reported, not retried in variants.
 - **Handoff:** the orchestrator reviews the change and the validation report,
   then merges the worktree. A **Blocked** item goes back to the planner or to
   the implementer that owns the file.
@@ -214,7 +236,7 @@ flowchart LR
   tasks with disjoint file sets. A task that needs another task's file reports
   it as **Blocked**; it does not edit that file.
 - **Only the orchestrator merges.** It merges the worktrees into the feature
-  branch one at a time and reruns the validation routing on the result.
+  branch one at a time and runs the full validation routing on the result.
 - The test-writer and doc-writer run after the merge, in the orchestrator's
   worktree, so they never race an implementer.
 
@@ -260,7 +282,7 @@ but "load only the listed skills" is prompt-level for every agent.
 | An agent loads only the skills its role lists | agent body | **prompt-level only**: every agent has Read and can open any `SKILL.md` | — |
 | Parallel implementers isolated | worktree isolation, when the orchestrator requests it | **technical when requested** | an implementer spawned with `isolation: "worktree"` ran in `.claude/worktrees/agent-<id>` and wrote its sentinel there; the caller's checkout, `HEAD`, and branch were unchanged |
 | File ownership (which files a writer may change) | agent body and task brief | **prompt-level only** | — |
-| Validation scope (all required checks) | agent body | **prompt-level only** | — |
+| Validation scope (targeted checks per implementer; all required checks by the orchestrator after the merge) | agent body and README | **prompt-level only** | — |
 | Source priority, never `clones/` | agent body | **prompt-level only** | the read tools can open any path |
 
 The evidence comes from `node scripts/probe-dev-agents.mjs` (see

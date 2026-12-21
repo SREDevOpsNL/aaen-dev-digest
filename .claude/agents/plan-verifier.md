@@ -32,6 +32,10 @@ Rules:
   implementation.
 - Report changes the plan did not ask for under **Out of plan**; do not judge
   them.
+- Use the cheapest evidence that settles a row. A wording change is settled
+  by its diff hunk. Open source only when a row makes a claim about
+  behaviour the diff does not show. Open each named evidence file once, and
+  read only the part the row needs.
 
 Output these sections:
 
