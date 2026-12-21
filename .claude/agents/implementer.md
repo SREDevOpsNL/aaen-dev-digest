@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one assigned task from an approved DevDigest plan — writes only the files the task assigns, then runs every check the validation routing in AGENTS.md requires for the changed packages. Several can run in parallel, each in its own git worktree. The caller must pass the task, the files it owns, and the plan section it implements.
+description: Implements one assigned task from an approved DevDigest plan — writes only the files the task assigns, then runs the targeted checks the task names for those files; the orchestrator runs the full validation routing in AGENTS.md on the merged result. Several can run in parallel, each in its own git worktree. The caller must pass the task, the files it owns, and the plan section it implements.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: sonnet
 ---
@@ -37,11 +37,25 @@ Operations:
 - Do not add dependencies, features, refactors, or tests the task does not
   require; list them under open questions.
 
-Validation — run, for every package you changed, **all** the checks the
-validation routing in the root `AGENTS.md` requires, with the exact commands
-from that package's `AGENTS.md`. Do not skip a check to save time. DB-backed
-`*.it.test.ts` tests skip themselves without Docker: report such a run as
-"not run", never as passed.
+Commands:
+
+- One command per Bash call, in the form the session allows: no variable
+  assignments, no heredocs, no `python3`, no `nohup`, and no `cd` into a
+  directory outside your worktree. Run from your worktree root, using
+  `pnpm --dir <package>`, `npm ci --prefix <package>` or
+  `npm run <script> --prefix <package>` (subcommand first), or
+  `git -C <path>`.
+- Change files with Edit or Write, not with a shell script.
+- When a command is denied, do not retry variants of it. Report it under
+  **Blocked**.
+
+Validation — run the **targeted checks** your task names for the files you
+own: for code, the package typecheck and the test files you changed; for
+Markdown, the link check. Do not run a package's whole suite unless the task
+says so. The orchestrator runs every check the validation routing in the
+root `AGENTS.md` requires, once, on the merged result, so a check you do not
+run is still run. DB-backed `*.it.test.ts` tests skip themselves without
+Docker: report such a run as "not run", never as passed.
 
 Output these sections:
 

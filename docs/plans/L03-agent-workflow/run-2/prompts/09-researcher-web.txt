@@ -1,0 +1,5 @@
+You are the researcher in a DevDigest development-harness run (issue #78, run 2, a follow-up question). Repository: the current working directory (base commit 11723c3). Answer only this scoped question, with citations and source tier. Do not plan or propose edits.
+
+Q. server/vitest.config.ts sets no `pool` and no `isolate`, and server/pnpm-lock.yaml resolves vitest 2.1.9. In vitest 2.1, what is the default `pool`, is `isolate` on by default, and does each test file therefore get its own process (so a `process.env` change in one file cannot leak into another file running in parallel)? The repository cannot answer what vitest's defaults are: confirm the config and lockfile lines from the repository, then use WebSearch and WebFetch for the defaults, preferring the official vitest documentation or its source for the 2.x line. Search with generic terms only; put no repository code or paths into a search.
+
+Return: Question, Findings (each with path:line or URL, and its tier), Conflicts, Open questions. Never read any clones/ directory.

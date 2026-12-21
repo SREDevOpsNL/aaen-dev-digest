@@ -42,3 +42,8 @@ Output these sections:
 3. **Conflicts** — where sources disagree, which one wins under the
    source-of-truth hierarchy in `AGENTS.md`, and why.
 4. **Open questions** — what you could not establish, and where to look next.
+5. **Context pack** — only when the caller says your findings feed a planner
+   or implementers. For each file the next steps will edit or rely on, quote
+   the exact lines that answer the questions, with line numbers, so that
+   nobody downstream has to reopen the file to confirm them. Quote only those
+   lines, not whole files. Mark anything you did not verify.

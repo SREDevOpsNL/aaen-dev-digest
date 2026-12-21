@@ -1,0 +1,10 @@
+You are the plan-verifier in a DevDigest development-harness run (issue #78, run 2). The requirements to verify are the rows of the frozen acceptance checklist docs/plans/L03-agent-workflow/ACCEPTANCE-CHECKLIST.md (A1–A5, B1–B2, C1–C7, D1–D4); its brief is docs/plans/L03-agent-workflow/TASK-BRIEF.md. Read both in full. The merged change is in the current directory. Base commit: 11723c3.
+
+You cannot run git, so here is the evidence of the change:
+- Files changed since the base commit, excluding the orchestrator's own files under docs/plans/L03-agent-workflow/ and the agent definitions under .claude/agents/ (overlaid in the frozen-inputs commit 8d77c2b, before any agent ran): README.md TESTING.md docs/architecture/00_ARCHITECTURE_OVERVIEW.md docs/plans/HW2-experiment-operator-guide.md e2e/AGENTS.md e2e/README.md e2e/docs/agent-browser-usage.md scripts/e2e.sh server/docs/architecture.md server/test/hw2-settlement-runbook.test.ts 
+- server/test/llm-abort.test.ts is NOT in that list (unchanged since the base).
+- The diff of the merged implementer work (against the frozen-inputs commit 8d77c2b) is in the file $SCRATCH/handoff/impl.diff. Read it first.
+
+For rows marked "(run evidence)", the evidence is in docs/plans/L03-agent-workflow/run-2/: validation.md and logs/ (A4, A5, D2, D3), llm-abort-investigation.md and logs/llm-abort/ (B1), README.md and usage.json (D4; the plan-verifier and doc-writer rows are added after you finish, so judge D4 on the agents recorded so far plus the billing statement). Open the logs themselves, not only the summaries. An implementer's report is never evidence. For the other rows, check the current source and the diff. Never read clones/.
+
+Return a table with one row per checklist requirement: ID, quoted requirement, met | partial | missing, evidence (path:line or log file and line), gap. Then an "Out of plan" list (changes that no checklist row asks for), then a PASS or FAIL verdict.

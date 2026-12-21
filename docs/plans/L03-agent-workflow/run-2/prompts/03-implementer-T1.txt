@@ -1,0 +1,51 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 2). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every targeted check your task lists; skip none. One command per Bash call, from your worktree root (pnpm --dir, git -C). Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T1.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy is an untracked file inside the worktree, server/test/zz-forced-runbook.scratch.test.ts, made with cp and one sed, run with `pnpm --dir server exec vitest run test/zz-forced-runbook.scratch.test.ts -t '12\. two concurrent' --reporter=verbose` piped to tee $SCRATCH/a4-forced-codes.log, then deleted with `rm server/test/zz-forced-runbook.scratch.test.ts` before any other check, never staged (do not build a repository copy under the scratchpad); do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; the e2e changes are Markdown plus one hint string, so they follow the docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs`, with no e2e:hermetic run (CI runs it). The full validation routing (server typecheck, the hermetic suite, link checks) is run by the orchestrator on the merged result.
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### Task T1: Part A, runbook diagnostics
+
+**Files:** `server/test/hw2-settlement-runbook.test.ts` only.
+
+**Checklist rows:** A1, A2, A3, A4 (evidence), A5 (preliminary).
+
+**Behaviour:**
+1. **Extend `x3()` additively.** It returns `{ code, out, stdout, stderr, signal }`:
+   - `out` stays exactly `${stdout}${stderr}`, so the roughly 25 other callers and the assertion at `:426`/`:440` are unchanged.
+   - On failure, read `e.signal` as well. If a lifecycle is killed, `code` is `null`, and the signal is the only useful clue.
+2. **Add a small file-local formatter.** It takes the unsorted pair `[a, b]` in invocation order, labelled with the lifecycle's stack:
+   - "same stack": `lifecycle 1 (X3)` and `lifecycle 2 (X3)`;
+   - "different stacks": `lifecycle 1 (X3)` and `lifecycle 2 (X4)`.
+   
+   For each lifecycle it prints:
+   - `exit code <code>`, plus the signal if there is one;
+   - a `--- stdout ---` section;
+   - a `--- stderr ---` section, which prints `(empty)` when there is nothing.
+3. **In both "12." tests (`:419-429`, `:431-443`),** pass that string as the message argument to all four `expect` calls. Keep each call's subject, matcher and expected value exactly as they are:
+   - `.toEqual([0, 1])`
+   - `.toContain('another lifecycle holds')`
+   - `.toHaveLength(1)`
+   - `.toBe(false)`
+   
+   The sort at `:424`/`:438` also stays. Change nothing else in the file.
+
+**Skills:** `typescript-expert`. No production code is touched, so no Fastify or Drizzle skill is needed.
+
+**Targeted checks, one command per Bash call:**
+1. `pnpm --dir server install --frozen-lockfile`, only if `server/node_modules` is missing.
+2. `pnpm --dir server typecheck`.
+3. `pnpm --dir server exec vitest run test/hw2-settlement-runbook.test.ts`. The whole file must pass unmodified. This is a preliminary A5; the orchestrator's merged run is the A5 evidence.
+4. **Forced-failure proof (A4).** It never touches the repository tree. Use a directory `S` under the session scratchpad:
+   1. Recreate the repository layout in `S`, so that `REPO = ../..` resolves:
+      - `S/server/{src,test,vitest.config.ts,package.json,tsconfig*.json}`, copied with `cp -r` from the worktree;
+      - `S/docs/plans/HW2-experiment-operator-guide.md`;
+      - `S/docs/plans/hw2-settle.py`.
+   2. Symlink `S/server/node_modules` to the worktree's `server/node_modules`.
+   3. In the copy at `S/server/test/hw2-settlement-runbook.test.ts`, change both `.toEqual([0, 1])` to `.toEqual([1, 1])`, with one `sed` call, and nothing else. The real outcome `[0, 1]` then fails the code assertion, which is the assertion CI failed on.
+   4. Run `pnpm --dir S/server exec vitest run test/hw2-settlement-runbook.test.ts -t "^.*12\. two concurrent"` and save the full output to `S/forced-failure.log`.
+   5. Expected result: exactly 2 failures. For each test, the output shows `lifecycle 1` and `lifecycle 2`, each with its exit code (0 and 1) and its stdout and stderr sections. The loser's stdout contains `FAILED: another lifecycle holds`.
+   6. Run `git -C <worktree> status --porcelain` and confirm only the one test file is modified.
+   7. Return the log path and an excerpt for the orchestrator's run-2 evidence.
+   
+   If any of these steps is denied, report it as **Blocked** and do not try variants. The orchestrator then runs the same recipe on the merged result.

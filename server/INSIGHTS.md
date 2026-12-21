@@ -113,3 +113,15 @@ server/src/vendor/shared/contracts/platform.ts:178.
   failed with `Failed to connect to Reaper`, because the previous run's
   testcontainers Ryuk container was still exiting. Waiting for it to exit
   fixed that. Evidence: `server/test/intent.it.test.ts:490`.
+
+- **2026-12-21** — Should `server/test/llm-abort.test.ts` be hardened? In the
+  L03 run-2 investigation, 1 of 288 executions failed, in one of six runs with
+  three hermetic suites at once:
+  `expected [] to have a length of 1 but got +0` at `llm-abort.test.ts:85:26`
+  (the OpenAI timeout case). The 100 ms timeout fired before the request
+  reached the hanging server, and the `vi.waitFor` at `:84` passed vacuously
+  on `undefined`. That is the mechanism run 1 only hypothesized (0 in 288).
+  One occurrence is below the brief's threshold, so nothing changed. To
+  settle it, run a larger concurrent-suite matrix, then assert that the
+  request arrived before waiting for its close. Evidence:
+  `docs/plans/L03-agent-workflow/run-2/logs/llm-abort/R3-1-3.log:390-412`.

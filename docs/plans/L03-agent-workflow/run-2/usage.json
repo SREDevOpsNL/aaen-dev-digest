@@ -1,0 +1,358 @@
+[
+ {
+  "log": "01-researcher.jsonl",
+  "session": "c92992bc-ecb8-4d55-b9ad-d6e600124d8b",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 115340,
+  "permission_denials": [],
+  "total": {
+   "input": 20,
+   "output": 17305,
+   "cacheRead": 216601,
+   "cacheWrite": 85351,
+   "usd": 0.46134759999999997
+  },
+  "subagents": [
+   {
+    "agentType": "researcher",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 6,
+    "input": 16,
+    "output": 16164,
+    "cacheRead": 150502,
+    "cacheWrite": 49871,
+    "tools": {
+     "Read": 15,
+     "Grep": 11
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1141,
+   "cacheRead": 66099,
+   "cacheWrite": 35480
+  }
+ },
+ {
+  "log": "02-planner.jsonl",
+  "session": "4235cd8b-6056-4680-b605-4fa577751fbe",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 241954,
+  "permission_denials": [],
+  "total": {
+   "input": 26,
+   "output": 25698,
+   "cacheRead": 493550,
+   "cacheWrite": 100291,
+   "usd": 1.0660535
+  },
+  "subagents": [
+   {
+    "agentType": "implementation-planner",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 10,
+    "input": 22,
+    "output": 24718,
+    "cacheRead": 425685,
+    "cacheWrite": 68710,
+    "tools": {
+     "Read": 15,
+     "Grep": 9,
+     "Glob": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 980,
+   "cacheRead": 67865,
+   "cacheWrite": 31581
+  }
+ },
+ {
+  "log": "03-impl-T1.jsonl",
+  "session": "0776c208-510f-40db-8970-1bce239e22ad",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 103207,
+  "permission_denials": [
+   "Bash"
+  ],
+  "total": {
+   "input": 34,
+   "output": 8634,
+   "cacheRead": 441646,
+   "cacheWrite": 69998,
+   "usd": 0.34847209999999995
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 15,
+    "input": 30,
+    "output": 6141,
+    "cacheRead": 372292,
+    "cacheWrite": 41395,
+    "tools": {
+     "Bash": 15,
+     "Read": 2,
+     "Edit": 3
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 2493,
+   "cacheRead": 69354,
+   "cacheWrite": 28603
+  }
+ },
+ {
+  "log": "03-impl-T3.jsonl",
+  "session": "55e8b566-ea01-490c-a090-34cde98bfe06",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 72257,
+  "permission_denials": [],
+  "total": {
+   "input": 20,
+   "output": 8824,
+   "cacheRead": 230449,
+   "cacheWrite": 51504,
+   "usd": 0.2822559
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 8,
+    "input": 16,
+    "output": 6179,
+    "cacheRead": 160936,
+    "cacheWrite": 23390,
+    "tools": {
+     "Bash": 11,
+     "Read": 4,
+     "Edit": 9
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 2645,
+   "cacheRead": 69513,
+   "cacheWrite": 28114
+  }
+ },
+ {
+  "log": "04-impl-T2.jsonl",
+  "session": "5e581255-1b31-4702-9b2e-c3f1e36488bb",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 332134,
+  "permission_denials": [
+   "Bash"
+  ],
+  "total": {
+   "input": 48,
+   "output": 10833,
+   "cacheRead": 547437,
+   "cacheWrite": 60352,
+   "usd": 0.3572242
+  },
+  "subagents": [
+   {
+    "agentType": "implementer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 22,
+    "input": 44,
+    "output": 8192,
+    "cacheRead": 477928,
+    "cacheWrite": 31569,
+    "tools": {
+     "Bash": 16,
+     "Read": 5,
+     "Write": 1,
+     "Edit": 3,
+     "Monitor": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 2641,
+   "cacheRead": 69509,
+   "cacheWrite": 28783
+  }
+ },
+ {
+  "log": "06-architecture-reviewer.jsonl",
+  "session": "0727b159-6b70-4c14-aeaf-05efb0f6a52c",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 57757,
+  "permission_denials": [],
+  "total": {
+   "input": 24,
+   "output": 6401,
+   "cacheRead": 330340,
+   "cacheWrite": 66912,
+   "usd": 0.4898592
+  },
+  "subagents": [
+   {
+    "agentType": "architecture-reviewer",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 9,
+    "input": 20,
+    "output": 5647,
+    "cacheRead": 262752,
+    "cacheWrite": 42334,
+    "tools": {
+     "Read": 5,
+     "Grep": 9
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 754,
+   "cacheRead": 67588,
+   "cacheWrite": 24578
+  }
+ },
+ {
+  "log": "06-security-reviewer.jsonl",
+  "session": "ec57e295-2f1b-443c-ae08-1a9d81c4c022",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 21855,
+  "permission_denials": [],
+  "total": {
+   "input": 10,
+   "output": 2763,
+   "cacheRead": 102553,
+   "cacheWrite": 48978,
+   "usd": 0.1963593
+  },
+  "subagents": [
+   {
+    "agentType": "security-reviewer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 3,
+    "input": 6,
+    "output": 2020,
+    "cacheRead": 34978,
+    "cacheWrite": 24972,
+    "tools": {
+     "Read": 2,
+     "Grep": 3
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 743,
+   "cacheRead": 67575,
+   "cacheWrite": 24006
+  }
+ },
+ {
+  "log": "07-plan-verifier.jsonl",
+  "session": "a6672483-4751-4cd8-b73e-959095203cd7",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 110731,
+  "permission_denials": [],
+  "total": {
+   "input": 32,
+   "output": 12523,
+   "cacheRead": 541881,
+   "cacheWrite": 91482,
+   "usd": 0.7711011
+  },
+  "subagents": [
+   {
+    "agentType": "plan-verifier",
+    "shape": "foreground",
+    "model": "claude-opus-5-5",
+    "messages": 13,
+    "input": 28,
+    "output": 11506,
+    "cacheRead": 474040,
+    "cacheWrite": 63171,
+    "tools": {
+     "Read": 14,
+     "Glob": 1,
+     "Grep": 12
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 1017,
+   "cacheRead": 67841,
+   "cacheWrite": 28311
+  }
+ },
+ {
+  "log": "08-doc-writer.jsonl",
+  "session": "fdebf013-3561-4057-ac1e-67c488513352",
+  "cc": "2.1.318",
+  "is_error": false,
+  "duration_ms": 26726,
+  "permission_denials": [
+   "Edit"
+  ],
+  "total": {
+   "input": 12,
+   "output": 3579,
+   "cacheRead": 149348,
+   "cacheWrite": 58119,
+   "usd": 0.23204180000000002
+  },
+  "subagents": [
+   {
+    "agentType": "doc-writer",
+    "shape": "foreground",
+    "model": "claude-sonnet-5-5",
+    "messages": 4,
+    "input": 8,
+    "output": 2902,
+    "cacheRead": 81970,
+    "cacheWrite": 34122,
+    "tools": {
+     "Read": 4,
+     "Glob": 2,
+     "Edit": 1
+    }
+   }
+  ],
+  "wrapper": {
+   "model": "claude-sonnet-5-5",
+   "input": 4,
+   "output": 677,
+   "cacheRead": 67378,
+   "cacheWrite": 23997
+  }
+ }
+]

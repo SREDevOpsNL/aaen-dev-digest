@@ -1,0 +1,56 @@
+You are an implementer in a DevDigest development-harness run (issue #78, run 2). You run in your own git worktree, created for you. FIRST run `git rev-parse HEAD` and `pwd`: HEAD must be 11723c3108e7b8a390bffde9dbbe72e64b360eb1. If it is not, change nothing and report Blocked with the actual HEAD.
+Rules: write ONLY the files your task lists; another implementer owns every other file. Do not commit, push, merge, stash, rebase or switch branches; do not run `git add`. Never read or write any clones/ directory, lockfiles, migrations or src/vendor. Make no network call except a frozen install (`pnpm install --frozen-lockfile`, `npm ci`) when node_modules is missing. Make no LLM or paid API call. Run every targeted check your task lists; skip none. One command per Bash call, from your worktree root (pnpm --dir, git -C). Use the scratchpad directory SCRATCH for logs (create it with mkdir -p): SCRATCH=$SCRATCH/work/T3.
+Orchestrator decisions on the plan's open questions: the forced-failure scratch copy is an untracked file inside the worktree, server/test/zz-forced-runbook.scratch.test.ts, made with cp and one sed, run with `pnpm --dir server exec vitest run test/zz-forced-runbook.scratch.test.ts -t '12\. two concurrent' --reporter=verbose` piped to tee $SCRATCH/a4-forced-codes.log, then deleted with `rm server/test/zz-forced-runbook.scratch.test.ts` before any other check, never staged (do not build a repository copy under the scratchpad); do not install or upgrade the global agent-browser, only record `agent-browser --version`; do not fix other stale anchors or out-of-brief text; add no signal or pnpm log to the diagnostics; the e2e changes are Markdown plus one hint string, so they follow the docs-only routing plus `bash -n scripts/e2e.sh` and `node scripts/verify-agent-instructions.mjs`, with no e2e:hermetic run (CI runs it). The full validation routing (server typecheck, the hermetic suite, link checks) is run by the orchestrator on the merged result.
+Return: Change, Validation (each command with exit status and pass/fail/skip counts), Deviations, Blocked, Open questions.
+
+Your task, from the approved plan:
+### Task T3: Part C, documentation and the install hint
+
+**Files:**
+- `docs/plans/HW2-experiment-operator-guide.md`
+- `server/docs/architecture.md`
+- `docs/architecture/00_ARCHITECTURE_OVERVIEW.md`
+- `README.md`
+- `TESTING.md`
+- `e2e/AGENTS.md`
+- `e2e/README.md`
+- `e2e/docs/agent-browser-usage.md`
+- `scripts/e2e.sh`
+
+**Checklist rows:** C1–C7, and D2 for these files.
+
+**Behaviour:**
+
+1. **Operator guide, `:1023-1030`, prose only.** Do not edit any ```` ```bash ```` fence. The block markers at test `:32-35` must stay unique. Rewrite the "What the lock does not cover" bullet to say five things:
+   - Only this block takes `authorization.lock`. The Authorizing-a-paid-phase example, X2 step 6, Gate 4 step 6, and `cli.ts authorize` run by hand do not take it (C2).
+   - They are not unguarded. Each one runs `cli.ts authorize`, which since PR #50 does all of the following (C1):
+     - writes `capability.json` and `capability.token` exclusively, with mode 0600;
+     - never replaces either file, and refuses a symlink at either path;
+     - refuses while another `hw2f-*` stack directory holds a `capability.json`;
+     - takes `authorize.lock`, which every stack shares (one `authorize` at a time; a leftover lock is refused, not stolen).
+   - `authorize.lock` is held only for the write. "Live" means only that a `capability.json` exists. Those guards do not run the cross-stack envelope check, and they do not hold anything across this block's check → authorize → run → revoke sequence.
+   - The X3 block's own `authorize` call takes both locks.
+   - Keep "Never run any of them while an X3 lifecycle may be running."
+2. **`server/docs/architecture.md:22-24`.** Next to the 120/min limit, add the exemption:
+   - It applies only in experiment mode, meaning a `DEVDIGEST_EXPERIMENT_*` configuration is set.
+   - It covers only loopback clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`).
+   - It applies only on routes without their own `config.rateLimit`. Route limits still apply, for example `POST /experiments/runs` at 10 per minute.
+   
+   Replace the stale `src/app.ts:89-96` with a reference by name: the `rateLimit` registration and `loopbackOnGlobalLimit` in `src/app.ts`. Names do not go stale the way line numbers do (C3).
+3. **`docs/architecture/00_ARCHITECTURE_OVERVIEW.md:534`.** Extend the "global request rate limit outside tests" item with the same three scope conditions, or add a sub-item for them (C4).
+4. **agent-browser pin.**
+   - Change `npm i -g agent-browser` to `npm i -g agent-browser@0.45.1` at `README.md:223` (and at `:220` if the code line is there too), `TESTING.md:77`, `e2e/AGENTS.md:16`, `e2e/README.md:53` and the hint string at `scripts/e2e.sh:94` (C5, C6).
+   - Rewrite `e2e/docs/agent-browser-usage.md:4-8` to say three things (C7):
+     - CI pins 0.45.1 (`.github/workflows/e2e-web.yml`);
+     - local runs should install the same version;
+     - the limits found with 0.27.0 and the 0.45.1 changes are in `../LEARNINGS.md`.
+   - Grep for any other `npm i -g agent-browser` outside `clones/` and `.github/`. Report it rather than editing it. `LEARNINGS.md` and `INSIGHTS.md` are append-only.
+   - Do not touch the `CLAUDE.md` symlinks.
+
+**Skills:** none needed. Read the documentation rules in root `AGENTS.md`.
+
+**Targeted checks:**
+- `bash -n scripts/e2e.sh`.
+- `node scripts/verify-agent-instructions.mjs` (because `e2e/AGENTS.md` changed).
+- A relative-link check of the eight Markdown files: every `](relative)` target resolves, anchors included where practical.
+- `pnpm --dir server exec vitest run test/hw2-settlement-runbook.test.ts`, which shows the guide's blocks still extract and pass after the prose edit. Do a frozen install first if needed.
