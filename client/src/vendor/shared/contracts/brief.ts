@@ -165,6 +165,66 @@ export const BlastRadius = z.object({
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 
+// ---- Blast Radius route (L04, specs/05-blast-radius.md) ----
+// GET /pulls/:id/blast-radius. Read from the repo-intel index only: no LLM,
+// no GitHub, no clone. Extends BlastRadius so a later PR Brief can reuse it.
+
+export const BlastRadiusReason = z.enum(['flag_off', 'no_data', 'index_failed', 'index_partial', 'no_pr_files']);
+export type BlastRadiusReason = z.infer<typeof BlastRadiusReason>;
+
+export const BlastRadiusCaller = BlastCaller.extend({
+  /** The caller lives in test code; test callers are listed after the others. */
+  is_test: z.boolean(),
+});
+export type BlastRadiusCaller = z.infer<typeof BlastRadiusCaller>;
+
+export const BlastRadiusDownstream = DownstreamImpact.extend({
+  /** Declaring (changed) file of `symbol`, so equal names in two files stay apart. */
+  file: z.string(),
+  callers: z.array(BlastRadiusCaller),
+  /** Direct callers before the per-symbol cap. */
+  callers_total: z.number().int().nonnegative(),
+});
+export type BlastRadiusDownstream = z.infer<typeof BlastRadiusDownstream>;
+
+export const BlastRadiusTotals = z.object({
+  symbols: z.number().int().nonnegative(),
+  callers: z.number().int().nonnegative(),
+  test_callers: z.number().int().nonnegative(),
+  caller_files: z.number().int().nonnegative(),
+  endpoints: z.number().int().nonnegative(),
+});
+export type BlastRadiusTotals = z.infer<typeof BlastRadiusTotals>;
+
+export const BlastRadiusIndex = z.object({
+  status: z.enum(['full', 'partial', 'degraded', 'failed']),
+  sha: z.string(),
+  updated_at: z.string(),
+});
+export type BlastRadiusIndex = z.infer<typeof BlastRadiusIndex>;
+
+export const BlastRadiusResponse = BlastRadius.extend({
+  downstream: z.array(BlastRadiusDownstream),
+  /** Endpoints in direct (non-test) caller files. */
+  endpoints_affected: z.array(z.string()),
+  /** Endpoints declared in changed files: file-level, the handler may be unchanged. */
+  endpoints_in_changed_files: z.array(z.string()),
+  /** Counts before any cap. */
+  totals: BlastRadiusTotals,
+  /** A cap removed callers. */
+  truncated: z.boolean(),
+  /** Changed source files with no index entry (added, vendored or skipped). */
+  files_not_indexed: z.array(z.string()),
+  /** The PR has more files than DevDigest stores for it. */
+  pr_files_incomplete: z.boolean(),
+  index: BlastRadiusIndex.nullable(),
+  degraded: z.boolean(),
+  reason: BlastRadiusReason.nullable(),
+  /** Server time spent answering, in milliseconds. */
+  elapsed_ms: z.number().nonnegative(),
+});
+export type BlastRadiusResponse = z.infer<typeof BlastRadiusResponse>;
+
 // ---- Risks ----
 export const RiskSeverity = z.enum(['high', 'medium', 'low']);
 export type RiskSeverity = z.infer<typeof RiskSeverity>;

@@ -151,6 +151,13 @@ export function assembleBlast(input: AssembleBlastInput): BlastResult {
     else groups.set(key, [caller]);
   }
 
+  // Facts: test files contribute nothing; template paths are dropped.
+  const factsByPath = new Map<string, { endpoints: string[]; crons: string[] }>();
+  for (const f of input.facts) {
+    if (isTestPath(f.filePath)) continue;
+    factsByPath.set(f.filePath, { endpoints: usableEndpoints(f.endpoints), crons: f.crons });
+  }
+
   const callers: BlastCallerRow[] = [];
   const callerFiles = new Set<string>();
   let callersTotal = 0;
@@ -167,19 +174,21 @@ export function assembleBlast(input: AssembleBlastInput): BlastResult {
     );
     sym.callersTotal = group.length;
     callersTotal += group.length;
+    // Endpoints and crons from EVERY caller of this symbol, before the cap, so
+    // a cut caller list never hides an endpoint.
+    const endpoints = new Set<string>();
+    const crons = new Set<string>();
     for (const c of group) {
       callerFiles.add(c.file);
       if (c.isTest) testCallers += 1;
+      const f = factsByPath.get(c.file);
+      for (const e of f?.endpoints ?? []) endpoints.add(e);
+      for (const cron of f?.crons ?? []) crons.add(cron);
     }
+    sym.endpoints = [...endpoints].sort();
+    sym.crons = [...crons].sort();
     if (group.length > input.maxCallersPerSymbol) truncated = true;
     callers.push(...group.slice(0, input.maxCallersPerSymbol));
-  }
-
-  // Facts: test files contribute nothing; template paths are dropped.
-  const factsByPath = new Map<string, { endpoints: string[]; crons: string[] }>();
-  for (const f of input.facts) {
-    if (isTestPath(f.filePath)) continue;
-    factsByPath.set(f.filePath, { endpoints: usableEndpoints(f.endpoints), crons: f.crons });
   }
 
   const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
@@ -215,6 +224,7 @@ export function assembleBlast(input: AssembleBlastInput): BlastResult {
       endpoints: impacted.size,
     },
     truncated,
+    callerCapPerSymbol: input.maxCallersPerSymbol,
     filesNotIndexed,
     index: input.index,
     degraded: partial,
