@@ -32,7 +32,7 @@ Each package and the repository root keep two files with different roles:
    package the task touches:
    `client/**` -> `client/`; `server/**`, including
    `server/src/modules/repo-intel/**` -> `server/`; `reviewer-core/**` ->
-   `reviewer-core/`; `e2e/**` and `scripts/e2e.sh` -> `e2e/`. The root files
+   `reviewer-core/`; `e2e/**` and `scripts/e2e.sh` -> `e2e/`; `mcp/**` -> `mcp/`. The root files
    take CI, repository tooling, `*/src/vendor/shared/**`, and findings that
    genuinely apply across packages. Split unrelated findings between their
    module files.

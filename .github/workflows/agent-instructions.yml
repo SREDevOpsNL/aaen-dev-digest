@@ -1,5 +1,5 @@
 # agent-instructions — the repository side of the AGENTS.md contract.
-# The five canonical project/package AGENTS.md files are regular files with
+# The six canonical project/package AGENTS.md files are regular files with
 # resolvable links and an explicit hierarchy; each has a CLAUDE.md symlink to
 # it, and no other CLAUDE-style file shadows them. Skill-local files such as
 # .claude/skills/*/AGENTS.md are out of scope. Also runs the pr-self-review
