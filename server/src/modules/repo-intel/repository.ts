@@ -126,8 +126,11 @@ export interface FullSymbolRow {
 export interface ResolvedCallerRow {
   fromPath: string;
   toSymbol: string;
+  /** The changed file the reference resolved to. */
+  declFile: string;
   line: number;
-  rank: number;
+  /** `file_rank.rank` of `fromPath`; null when the file has no rank row. */
+  rank: number | null;
 }
 
 export class RepoIntelRepository {
@@ -506,15 +509,18 @@ export class RepoIntelRepository {
     names: string[],
   ): Promise<ResolvedCallerRow[]> {
     if (declFiles.length === 0 || names.length === 0) return [];
-    return this.db
+    // LEFT join: a caller in a file without a rank row (rank skipped on a
+    // partial index, or the file outside the graph) is still a caller.
+    const rows = await this.db
       .select({
         fromPath: t.references.fromPath,
         toSymbol: t.references.toSymbol,
+        declFile: t.references.declFile,
         line: t.references.line,
         rank: t.fileRank.rank,
       })
       .from(t.references)
-      .innerJoin(
+      .leftJoin(
         t.fileRank,
         and(
           eq(t.fileRank.repoId, t.references.repoId),
@@ -528,6 +534,32 @@ export class RepoIntelRepository {
           inArray(t.references.toSymbol, names),
         ),
       );
+    // `decl_file IN (...)` excludes NULL, so every row has a declFile.
+    return rows.map((r) => ({ ...r, declFile: r.declFile ?? '' }));
+  }
+
+  /**
+   * Which of `paths` have any index entry: a symbol, an outgoing reference, or
+   * a rank row. A file with none of them was not indexed (added after the
+   * indexed SHA, vendored, skipped, or not a parsed file type).
+   */
+  async getIndexedPaths(repoId: string, paths: string[]): Promise<Set<string>> {
+    if (paths.length === 0) return new Set();
+    const [syms, refs, ranks] = await Promise.all([
+      this.db
+        .selectDistinct({ path: t.symbols.path })
+        .from(t.symbols)
+        .where(and(eq(t.symbols.repoId, repoId), inArray(t.symbols.path, paths))),
+      this.db
+        .selectDistinct({ path: t.references.fromPath })
+        .from(t.references)
+        .where(and(eq(t.references.repoId, repoId), inArray(t.references.fromPath, paths))),
+      this.db
+        .select({ path: t.fileRank.filePath })
+        .from(t.fileRank)
+        .where(and(eq(t.fileRank.repoId, repoId), inArray(t.fileRank.filePath, paths))),
+    ]);
+    return new Set([...syms, ...refs, ...ranks].map((r) => r.path));
   }
 
   /** Per-file facts (endpoints/crons) for the given files. */

@@ -50,14 +50,18 @@ export interface IndexState extends IndexResult {
 }
 
 // ---------------------------------------------------------------------------
-// Blast radius (facade method `getBlastRadius`). Adopted by blast/service.ts in
-// T2; in T1 the facade returns a degraded best-effort over container.codeIndex.
+// Blast radius (facade method `getBlastRadius`). The persistent path reads the
+// index (assembled in blast.ts); without a usable index the facade either falls
+// back to a degraded best-effort over container.codeIndex or, with
+// `indexOnly`, returns an empty degraded result with a reason.
 // ---------------------------------------------------------------------------
 
 export interface BlastChangedSymbol {
   file: string;
   name: string;
   kind: string;
+  /** Direct callers before the per-symbol cap (persistent path only). */
+  callersTotal?: number;
 }
 
 export interface BlastCallerRow {
@@ -65,6 +69,10 @@ export interface BlastCallerRow {
   symbol: string;
   /** Which changed symbol this caller reaches. */
   viaSymbol: string;
+  /** The changed file that declares `viaSymbol` (persistent path only). */
+  declFile?: string;
+  /** The caller lives in test code (persistent path only). */
+  isTest?: boolean;
   /** 1-based line of the reference (representative; for the BlastRadius view). */
   line: number;
   /** file_rank.rank of the caller file (0 in the degraded/ripgrep path). */
@@ -82,8 +90,43 @@ export interface BlastResult {
    * Present on the persistent (non-degraded) path; absent otherwise.
    */
   factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
+  /**
+   * Endpoints declared in the changed files themselves (file-level: the handler
+   * may be unchanged). Persistent path only.
+   */
+  endpointsInChangedFiles?: string[];
+  /** Counts before any cap. Persistent path only. */
+  totals?: BlastTotals;
+  /** A per-symbol caller cap removed callers. */
+  truncated?: boolean;
+  /** Changed source files with no index entry (added, vendored or skipped). */
+  filesNotIndexed?: string[];
+  /** The index the result was read from. */
+  index?: BlastIndexInfo;
   degraded?: boolean;
   reason?: DegradedReason;
+}
+
+export interface BlastTotals {
+  symbols: number;
+  callers: number;
+  testCallers: number;
+  callerFiles: number;
+  endpoints: number;
+}
+
+export interface BlastIndexInfo {
+  status: IndexStatus;
+  sha: string;
+  updatedAt: Date;
+}
+
+export interface BlastOptions {
+  /**
+   * Read the persistent index only. When it is unusable the result is empty and
+   * degraded with a reason; the ripgrep/clone fallback is never reached.
+   */
+  indexOnly?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +187,7 @@ export interface RepoIntel {
   getIndexState(repoId: string): Promise<IndexState>;
 
   // --- Reads --------------------------------------------------------------
-  getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult>;
+  getBlastRadius(repoId: string, changedFiles: string[], options?: BlastOptions): Promise<BlastResult>;
   getRepoMap(repoId: string, tokenBudget?: number): Promise<RepoMapResult>;
   getFileRank(repoId: string, paths: string[]): Promise<FileRankRow[]>;
   getSymbolsInFiles(repoId: string, paths: string[]): Promise<SymbolRow[]>;
