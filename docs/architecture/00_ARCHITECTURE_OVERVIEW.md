@@ -474,7 +474,7 @@ calls GitHub and does not persist a second local comment copy.
 | Health | `GET /health`, `GET /health/ready` |
 | Workspace/settings | `GET /workspace`, `GET/PUT /settings`, `GET /settings/secrets-status`, `POST /settings/test-connection` |
 | Repositories | `GET/POST /repos`, `POST /repos/:id/refresh`, `DELETE /repos/:id` |
-| Pull requests | `GET /repos/:id/pulls`, `GET /pulls/:id`, `POST /repos/:id/poll` |
+| Pull requests | `GET /repos/:id/pulls`, `GET /repos/:id/pulls/:number` (database-only lookup), `GET /pulls/:id`, `POST /repos/:id/poll` |
 | GitHub comments | `GET/POST /pulls/:id/comments` |
 | Repo intelligence | `GET /repos/:id/index-state`, `POST /repos/:id/resync` |
 | Agents | Agent CRUD, versions, model lists, and ordered skill links (`GET/POST /agents/:id/skills`; at most 4 per agent, enforced under the agent row lock, `422 skill_limit_reached`) under `/agents` and `/providers`; `GET /agents` adds each agent's `skill_count` (linked skills in its workspace, enabled or not, from one query) |
