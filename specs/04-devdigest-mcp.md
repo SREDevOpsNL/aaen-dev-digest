@@ -137,8 +137,11 @@ extraction in the studio.
 ### `get_blast_radius(repo, pr)`
 
 Returns the [Blast Radius](05-blast-radius.md) response with at most 50 callers
-across all symbols and the real totals. Until that route exists, the tool
-answers "not available on this server version".
+across all symbols, shared out one caller per symbol per pass so a symbol with
+many callers cannot crowd out the others, and the real totals. At most 50
+symbols and 30 unindexed files are listed, with their real counts. A server
+without the route (Fastify's own 404) gets "not available on this server
+version", never "no impact".
 
 ### Errors that name the next step
 

@@ -141,6 +141,7 @@ export async function runIncremental(
   const factsBuf: IndexerFileFactsRow[] = [];
   let filesIndexed = 0;
   let filesSkipped = 0;
+  let filesDeleted = 0;
   const parseDegraded: Array<{ file: string; reason: string }> = [];
 
   for (const relPath of changed) {
@@ -153,8 +154,14 @@ export async function runIncremental(
     try {
       source = await readFile(join(repo.clonePath, relPath), 'utf8');
     } catch (err) {
-      // File was deleted between the diff and the read — count as skipped
-      // (its old rows still get cleared below).
+      // `git diff --name-only` lists deleted files too. A missing file is a
+      // deletion, not a failure: its old rows are cleared below by
+      // deleteForFiles. Counting it as degraded marked the index 'partial',
+      // and an incremental run never returns a partial index to 'full'.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        filesDeleted += 1;
+        continue;
+      }
       filesSkipped += 1;
       parseDegraded.push({ file: relPath, reason: asMessage(err) });
       continue;
@@ -245,6 +252,7 @@ export async function runIncremental(
   const stats: Record<string, unknown> = {
     incremental: true,
     changedFiles: changed.length,
+    filesDeleted,
     symbolsWritten: symbolsBuf.length,
     referencesWritten: refsBuf.length,
     edgesWritten: edgeRows.length,

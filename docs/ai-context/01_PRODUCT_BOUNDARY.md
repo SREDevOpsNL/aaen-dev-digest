@@ -59,6 +59,7 @@ flow, read
 | Finding disposition | Operational | Findings can be accepted or dismissed locally. |
 | Inline GitHub comments | Operational | Comments authored in the Files view are read from and posted directly to GitHub; they are not a local comment mirror. |
 | Offline read degradation | Partial | Persisted repositories, PRs, and review history remain viewable, but cloning, fresh GitHub sync, comments, and LLM review require their external services. |
+| Blast Radius | Operational | API and MCP only; there is no UI. `GET /pulls/:id/blast-radius` and the `devdigest-mcp` tool `get_blast_radius` report a PR's changed symbols, direct callers, endpoints and unindexed files from the `repo-intel` index only, with no LLM call. Reviews still use only caller signatures, repo map and a high-rank note. Evidence: [`docs/plans/L04-homework-evidence.md`](../plans/L04-homework-evidence.md). |
 
 ## Partially wired or scaffolded capabilities
 
@@ -66,8 +67,7 @@ flow, read
 | --- | --- | --- |
 | Persistent memory / RAG | Tables, vector-oriented schema, embedder wiring, trace fields, and a prompt slot exist. The studio executor does not retrieve memory or pass it to `reviewer-core`. | Not operational. `EMBEDDINGS_ENABLED=true` alone does not make it operational. |
 | Project context / specs | Tables, contracts, client hooks, and prompt slots exist, but no context module is registered and the studio executor supplies no specs. | Scaffolded. |
-| PR brief (blast radius, risks, history, smart diff) | Schema/contracts exist, but no registered brief module participates in the current review flow. The Intent part is operational (see above). | Scaffolded. |
-| Blast Radius | The repo-intelligence facade can calculate impact data, but there is no registered Blast Radius product module or primary UI. Reviews use only caller signatures, repo map, and a high-rank note. | Partial infrastructure, not an operational user feature. |
+| PR brief card (blast radius, risks, history, smart diff) | Schema/contracts exist, but no registered brief module participates in the current review flow. The Intent part is operational (see above), and Blast Radius is operational on its own over API and MCP; the combined brief card (L05) is not built. | Scaffolded. |
 | Onboarding generator | Schema and a system prompt exist, but no registered onboarding service/route/UI was verified. | Scaffolded. |
 | Evaluation and conformance | Schema and contracts exist without a registered eval module or current UI workflow. | Scaffolded. |
 | CI export / GitHub Action | CI tables and `reviewer-core` payload helpers exist, but this repository has no active CI runner/export product workflow. | Scaffolded. |

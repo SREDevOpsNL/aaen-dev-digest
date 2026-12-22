@@ -1,6 +1,6 @@
 # Blast Radius — a PR impact map from the index (L04 homework)
 
-**Status:** in progress (L04: facade and route built; MCP tool and evidence pending)\
+**Status:** operational via API and MCP, no UI (L04; [evidence](../docs/plans/L04-homework-evidence.md))\
 **Packages touched:** server (`repo-intel`, new `blast` module), shared contracts, client contract mirror, `mcp/`\
 **Related:** [`devdigest-mcp`](04-devdigest-mcp.md) ·
 [L04 implementation plan](../docs/plans/L04-implementation-plan.md) ·
@@ -119,28 +119,36 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
   endpoint.
 - `pr_files` is filled only when the PR detail is opened, and the GitHub fetch
   reads one page of 100 files, so a larger PR reports `pr_files_incomplete`.
+- References are matched by name. A method with a common name can collect
+  callers that call a different method of the same name: on PR #4,
+  `AgentsRepository.insert` lists `seed.ts` lines that call Drizzle's
+  `db.insert(...)`.
+- Callers come from the indexed SHA. For a merged PR that is the code on the
+  default branch today, not the code at the PR's head.
 
 ## Acceptance criteria
 
-- [ ] Facade tests cover each change above. DB-backed cases cover the SQL: two
+- [x] Facade tests cover each change above. DB-backed cases cover the SQL: two
       symbols with 25 callers each both keep 20 and both report 25.
-- [ ] Mapper tests cover grouping, totals, the summary wording, and each
+- [x] Mapper tests cover grouping, totals, the summary wording, and each
       `reason`.
-- [ ] DB-backed route tests cover the response shape, workspace scoping, a PR
+- [x] DB-backed route tests cover the response shape, workspace scoping, a PR
       with no `pr_files`, and a PR whose only file is added.
-- [ ] Recording doubles for the LLM provider, `codeIndex`, and the GitHub client
+- [x] Recording doubles for the LLM provider, `codeIndex`, and the GitHub client
       show zero calls on the route. A positive control proves each recorder
       works.
-- [ ] CI does not assert the 200 ms target. It is measured on the dev stack
+- [x] CI does not assert the 200 ms target. It is measured on the dev stack
       instead, after a resync shows a `full` index at a recorded SHA.
-- [ ] On PR #4, after the PR detail has been opened once, the route reports
+- [x] On PR #4, after the PR detail has been opened once, the route reports
       `degraded: false` and more than zero callers. Over 20 paced calls each to
       the route and to the MCP tool, p95 is under 200 ms.
 - [ ] Zero LLM calls during the measurement: no new `agent_runs` rows and no
       provider log lines. The same log search does find the lab's review run,
-      proving it can detect one.
-- [ ] Three reported callers are checked against the source by hand.
-- [ ] On PR #3 the response says that its file is not indexed.
-- [ ] The product boundary marks Blast Radius operational via API and MCP, with
+      proving it can detect one. *Partly met: no new `agent_runs` rows and only
+      non-LLM routes in the request log; the adapters write no provider log
+      lines, and the positive control waits for the Step 4 review run.*
+- [x] Three reported callers are checked against the source by hand.
+- [x] On PR #3 the response says that its file is not indexed.
+- [x] The product boundary marks Blast Radius operational via API and MCP, with
       no UI. The architecture overview, the `repo-intel` README, and the README
       L04 row are updated.

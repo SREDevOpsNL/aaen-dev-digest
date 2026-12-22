@@ -540,6 +540,22 @@ correction. Repo-intel remains server-scoped;
   and the `fstall` simulation run's trace (`failureReason` "request exceeded
   its 360 s deadline", `durationMs` 341045).
 
+- **2026-12-22** — An incremental index run (`POST /repos/:id/resync`) over a
+  diff that deletes files left the index `partial` for good. `git diff
+  --name-only` lists deleted files; reading them failed with ENOENT, which
+  `pipeline/incremental.ts` recorded as a parse failure, and an incremental run
+  keeps `full` only when the previous state was `full`, so no later resync
+  could recover. Since L04 Step 5, `getBlastRadius` reports a partial index as
+  degraded (`index_partial`), so Blast Radius turned "could not tell" for every
+  PR. Fixed in L04 Step 7: ENOENT counts as a deletion (rows are cleared by
+  `deleteForFiles`), any other read error still degrades. To recover an index
+  that is already stuck, run a full reindex inline:
+  `new RepoIntelService(app.container).indexRepo(repoId)` after `buildApp()`,
+  from a `.mts` file under `pnpm exec tsx` (a `.ts` file outside the package is
+  compiled as CommonJS and rejects top-level `await`). Also, `filesIndexed`
+  from incremental runs only ever adds: 607 after the resync versus 509 after
+  the full reindex of the same SHA.
+
 ## Session Notes
 
 ## Open Questions

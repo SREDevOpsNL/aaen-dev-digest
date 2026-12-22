@@ -136,7 +136,7 @@ status column shows this fork's progress.
 | L01 | Run cost badge · severity filter on findings | Done |
 | L02 | Skills in the product · Conventions extractor | Done |
 | L03 | Intent layer · Smart Diff | Intent done · Smart Diff not built |
-| L04 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) | Not started |
+| L04 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) | Blast Radius done (API and MCP, no UI) · lab evidence pending |
 | L05 | Project Context Folder · Onboarding generator · PR Brief card | Not started |
 | L06 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI | Not started |
 | L07 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats | Not started |

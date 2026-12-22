@@ -381,6 +381,44 @@ describe('runIncremental', () => {
     expect(stub.getState()!.lastIndexedSha).toBe('sha-new');
   });
 
+  it('a file deleted in the diff keeps a full index full and clears its rows', async () => {
+    await writeFileAt(root, 'src/kept.ts', `export function kept() { return 1; }\n`);
+    const stub = makeRepoStub({
+      basics: { id: 'r1', owner: 'acme', name: 'app', clonePath: root },
+      initialState: makeInitialState({ status: 'full' }),
+    });
+    stub.symbols.push({ repoId: 'r1', path: 'src/gone.ts', name: 'gone' });
+    const container = makeContainer({
+      currentHead: async () => 'sha-new',
+      // src/gone.ts is in the diff but no longer on disk: it was deleted.
+      diffNameOnly: async () => ['src/kept.ts', 'src/gone.ts'],
+    });
+
+    const result = await runIncremental(container, stub.repo, { repoId: 'r1' });
+    expect(result.status).toBe('full');
+    expect(result.filesSkipped).toBe(0);
+    const names = stub.symbols.map((s) => (s as { name: string }).name);
+    expect(names).toContain('kept');
+    expect(names).not.toContain('gone');
+  });
+
+  it('a file that exists but cannot be read still marks the index partial', async () => {
+    // A directory where a file is expected: readFile fails with EISDIR, not ENOENT.
+    await mkdir(join(root, 'src', 'odd.ts'), { recursive: true });
+    const stub = makeRepoStub({
+      basics: { id: 'r1', owner: 'acme', name: 'app', clonePath: root },
+      initialState: makeInitialState({ status: 'full' }),
+    });
+    const container = makeContainer({
+      currentHead: async () => 'sha-new',
+      diffNameOnly: async () => ['src/odd.ts'],
+    });
+
+    const result = await runIncremental(container, stub.repo, { repoId: 'r1' });
+    expect(result.status).toBe('partial');
+    expect(result.filesSkipped).toBe(1);
+  });
+
   it('large diff (> threshold) → delegates to runFullIndex', async () => {
     await writeFileAt(root, 'src/a.ts', 'export const a = 1;');
 
