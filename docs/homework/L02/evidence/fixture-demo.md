@@ -1,13 +1,13 @@
 # L02 P1 fixture walkthrough
 
-The [1:12 demo video](l02-p1-fixture-demo.mp4) shows the attached LMS P1 product flow in one isolated DevDigest session:
+The [3:01 demo video](l02-p1-fixture-demo.mp4) is recorded at 1920 × 1080 and shows the attached LMS P1 product flow in one isolated DevDigest session:
 
 1. Run Scan produces three mechanically grounded candidates in the Conventions UI.
 2. Accept two candidates and reject one.
-3. Create an enabled Skill from the accepted candidates only and link it to General Reviewer.
-4. Review seeded PR #501 and open the run trace. The Skills block contains the two accepted rules and omits the rejected rule.
+3. Create an enabled Skill from the accepted candidates only and link it to General Reviewer. The Skills page and General Reviewer's Skills tab show the saved link.
+4. Open seeded PR #501, choose General Reviewer from the readable Run Review menu, and inspect its completed review and run trace. The Skills block contains the two accepted rules and omits the rejected rule.
 
-This is a deterministic fixture demonstration, **not** a fresh live provider extraction or review. The visible banner says so. The API injects mock providers for every configured model provider, injects an empty secrets provider, and uses a marked disposable Testcontainers database. The shown model name is seeded configuration; the run has no provider credentials and reports zero cost. The source sample and candidate responses are defined in [the demo entry point](../../../../server/demo/l02-p1.ts).
+This is a deterministic fixture demonstration, **not** a fresh live provider extraction or review. The visible banner says so and notes that code selects the sampled files while the fixture model only proposes rules. The API injects mock providers for every configured model provider, injects an empty secrets provider, and uses a marked disposable Testcontainers database. The shown model name is seeded configuration; the run has no provider credentials and reports zero cost. The source sample and candidate responses are defined in [the demo entry point](../../../../server/demo/l02-p1.ts).
 
 To reproduce from a clean native WSL checkout, install the package lockfiles with their own package managers, then run these in two terminals:
 

@@ -76,6 +76,16 @@ client/src/app/repos/[repoId]/pulls/_components/FindingsPreview/FindingsPreview.
 FindingsPreview.test.tsx:90, e2e/specs/07a-findings-preview-scroll.flow.json:33.
 
 
+- **2026-12-22** — The PR list's `1fr` title track collapsed when seven fixed
+  tracks consumed a narrow viewport, and its ellipsis hid nearly every fixture
+  title; the 250px Run Review menu also squeezed agent names beside long model
+  IDs. Keep a minimum title width with wrapping, allow table scrolling, and
+  give the menu separate wrapping lines for name and model. Verify these in a
+  real browser at the target recording size as well as a narrower viewport.
+  Evidence: `client/src/app/repos/[repoId]/pulls/constants.ts:27` (`GRID`),
+  `client/src/app/repos/[repoId]/pulls/styles.ts:6` (`row`),
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/RunReviewDropdown/RunReviewDropdown.module.css:8` (`menu`).
+
 ## Session Notes
 
 ## Open Questions

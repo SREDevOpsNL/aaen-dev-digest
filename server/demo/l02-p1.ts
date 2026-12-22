@@ -41,7 +41,7 @@ const pg = await startPg();
 let app: Awaited<ReturnType<typeof buildApp>> | undefined;
 try {
   await seed(pg.handle.db, { experimentFixtures: true });
-  const fixtures = { structured: review, structuredBySchema: { ConventionExtraction: { candidates } }, providerCostUsd: 0, costUsd: 0 };
+  const fixtures = { structured: review, structuredBySchema: { ConventionExtraction: { candidates }, Intent: fixturePr.intent.analysis }, providerCostUsd: 0, costUsd: 0 };
   const config = loadConfig({ ...process.env, NODE_ENV: "test", DATABASE_URL: pg.url } as NodeJS.ProcessEnv);
   app = await buildApp({
     config: { ...config, apiHost: "127.0.0.1" },

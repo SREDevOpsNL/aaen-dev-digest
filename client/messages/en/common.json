@@ -14,6 +14,7 @@
     "error": "Something went wrong"
   },
   "fixtureDemo": "L02 FIXTURE DEMO — deterministic candidates and review; no paid model calls",
+  "fixtureDemoSampling": "Code chooses the sampled files; the model only proposes rules.",
   "repoNotFound": {
     "title": "No repo selected",
     "body": "This repository isn't in your workspace — it may have been removed, or the link is stale. Add a repo or pick another from the switcher to get started.",

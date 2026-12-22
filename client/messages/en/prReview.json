@@ -41,6 +41,7 @@
   },
   "runReview": {
     "runAll": "Run all enabled agents",
+    "noAgents": "No agents yet — create one",
     "configureAgents": "Configure agents…",
     "running": "Running…",
     "runReview": "Run Review",
