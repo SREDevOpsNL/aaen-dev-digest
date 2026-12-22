@@ -28,7 +28,14 @@ cd mcp && npm ci && npm run build
 npx @modelcontextprotocol/inspector node mcp/dist/index.js   # optional: browse the tools
 ```
 
-The Inspector needs Node 24 or newer.
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DEVDIGEST_API_URL` | `http://127.0.0.1:3001` | DevDigest API base URL |
+| `DEVDIGEST_MCP_ALLOW_REMOTE` | unset | `1` allows a non-loopback API host |
+
+Logs are JSON lines on stderr. stdout carries only MCP frames.
 
 ## Use it from Claude Code
 
@@ -49,14 +56,7 @@ lists repositories, so "the demo repo" makes Claude search for the name first.
 server, in local or user scope (`claude mcp add --scope local|user`), with
 their tokens from the environment, never in this file.
 
-## Configuration
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `DEVDIGEST_API_URL` | `http://127.0.0.1:3001` | DevDigest API base URL |
-| `DEVDIGEST_MCP_ALLOW_REMOTE` | unset | `1` allows a non-loopback API host |
-
-Logs are JSON lines on stderr. stdout carries only MCP frames.
+The MCP Inspector needs Node 24 or newer.
 
 ## Layout
 
