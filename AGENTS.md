@@ -11,7 +11,7 @@ capability is operational.
 agent. This file holds the shared engineering contract; each package's own
 `AGENTS.md` adds module-local context. Keep tool-specific configuration in that
 tool's directory — `.claude/` for Claude Code skills, hooks, and settings,
-`.codex/` for Codex configuration. Next to each of the five `AGENTS.md` files
+`.codex/` for Codex configuration. Next to each of the six `AGENTS.md` files
 there is a `CLAUDE.md` for Claude Code, which is a symlink to that `AGENTS.md`:
 edit `AGENTS.md`, never replace the symlink with a file of its own. Do not add
 `CLAUDE.local.md` or `.claude/CLAUDE.md`: an agent that prefers those names
@@ -69,7 +69,7 @@ Read these before any material product or architecture decision:
 - [Architecture overview](docs/architecture/00_ARCHITECTURE_OVERVIEW.md) — how
   the running system fits together
 - [Repository README](README.md) — setup, quick start, what works on day 1
-- [Testing strategy](TESTING.md) — the five suites and what each one covers
+- [Testing strategy](TESTING.md) — the six suites and what each one covers
 
 **A schema, contract, prompt slot, i18n namespace, or placeholder is not proof
 that a feature is operational.** This repository ships a great deal of
@@ -133,6 +133,7 @@ prove that the evaluation ran or that an entry was written.
 | Client          | `cd client && pnpm dev \| build \| typecheck \| lint \| test` |
 | Engine          | `cd reviewer-core && npm test \| npm run typecheck`           |
 | E2E (hermetic)  | `cd e2e && npm run e2e:hermetic`                              |
+| MCP server      | `cd mcp && npm ci && npm run typecheck \| test \| build`      |
 | Agent guidance  | `node scripts/verify-agent-instructions.mjs`                  |
 
 Flags for `dev.sh`: `--no-seed` · `--no-client` · `--db-only` · `--help`.
@@ -145,6 +146,7 @@ Flags for `dev.sh`: `--no-seed` · `--no-client` · `--db-only` · `--help`.
 | `client/`                   | Next.js studio, App Router                                  | [client/AGENTS.md](client/AGENTS.md)               |
 | `reviewer-core/`            | Pure engine: diff + repo map → prompt → LLM → findings      | [reviewer-core/AGENTS.md](reviewer-core/AGENTS.md) |
 | `e2e/`                      | Deterministic browser flows, no LLM                         | [e2e/AGENTS.md](e2e/AGENTS.md)                     |
+| `mcp/`                      | `devdigest-mcp`: stdio MCP server over the HTTP API         | [mcp/AGENTS.md](mcp/AGENTS.md)                     |
 | `server/src/vendor/shared/` | `@devdigest/shared` — Zod contracts for every package       | owned by `server/`                                 |
 | `client/src/vendor/ui/`     | `@devdigest/ui` — vendored UI primitives                    | vendored, do not change                            |
 
@@ -154,8 +156,8 @@ not restate what is here.
 ## Conventions (non-default — you cannot infer these from the code)
 
 - **Not a monorepo workspace.** Each package has its own `package.json` and its
-  own lockfile. `server/` + `client/` use **pnpm**; `reviewer-core/` + `e2e/`
-  use **npm**. There is no root package manager. Never run the wrong one in a
+  own lockfile. `server/` + `client/` use **pnpm**; `reviewer-core/`, `e2e/`
+  and `mcp/` use **npm**. There is no root package manager. Never run the wrong one in a
   package.
 - Cross-package imports resolve through **tsconfig path aliases**, not published
   modules. `reviewer-core` is consumed as TypeScript **source** and never emits
@@ -218,7 +220,7 @@ not restate what is here.
 - **Lockfiles are generated, not edited.** Never hand-edit `pnpm-lock.yaml` or
   `package-lock.json`. When a dependency changes, regenerate the lockfile with
   that package's own package manager (pnpm in `client/` and `server/`, npm in
-  `reviewer-core/` and `e2e/`) and commit it alongside the `package.json` change —
+  `reviewer-core/`, `e2e/` and `mcp/`) and commit it alongside the `package.json` change —
   a mismatched pair breaks frozen installs in CI.
 
 ## Validation routing
@@ -230,6 +232,7 @@ not restate what is here.
 | `server/` data   | also the DB-backed `*.it.test.ts` subset (needs Docker)              |
 | `reviewer-core/` | `npm run typecheck` and `npm test` in `reviewer-core/`               |
 | `e2e/`           | `npm run typecheck`, then `npm run e2e:hermetic`                     |
+| `mcp/`           | `npm run typecheck`, `npm test` and `npm run build` in `mcp/`        |
 | docs only        | check every relative link resolves; no code checks needed            |
 
 Exact commands live in each module's `AGENTS.md`, because the package manager and

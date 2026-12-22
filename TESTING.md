@@ -1,6 +1,6 @@
 # Testing & CI strategy
 
-DevDigest is four independent packages (no workspace), so testing is organised
+DevDigest is five independent packages (no workspace), so testing is organised
 as **one suite per package**, each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
@@ -35,6 +35,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
+| mcp | `mcp/` | unit (hermetic) + built-file stdio check | vitest | `mcp.yml` | no |
 
 ## What each suite covers
 
@@ -56,6 +57,13 @@ Docker is unavailable.
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 
+**mcp** — `devdigest-mcp` with `fetch` faked: argument resolution, run
+polling (success, failure, timeout, cancellation, 429), the single `POST`
+rule, every `get_findings` state, finding caps, both kinds of 404, and the
+loopback guard. One test drives the five tools through the SDK client; another
+builds `dist/index.js`, starts it from `/`, and checks that stdout carries only
+protocol frames. No API, DB, or key.
+
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
 No `chat`, no model key.
@@ -66,6 +74,7 @@ No `chat`, no model key.
 # per package
 cd client        && pnpm test           # + pnpm typecheck, pnpm lint
 cd reviewer-core && npm test
+cd mcp           && npm ci && npm test   # + npm run typecheck, npm run build
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
@@ -97,7 +106,7 @@ cd e2e && npm install && npm test
   because the server type-checks against `../reviewer-core/src`).
 - **Agent instructions are checked on every change.**
   `agent-instructions.yml` runs `node scripts/verify-agent-instructions.mjs`
-  without a path filter or dependencies: the five canonical project/package `AGENTS.md` files are regular files, an
+  without a path filter or dependencies: the six canonical project/package `AGENTS.md` files are regular files, an
   explicit hierarchy, resolvable links, a `CLAUDE.md` symlink beside each that
   points to it, and no other shadowing `CLAUDE`-style file.
   It is a repository check, not a test suite.
