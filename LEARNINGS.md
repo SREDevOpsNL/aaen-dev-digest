@@ -492,6 +492,21 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   at `611bc3c` (2 files) against the 22 `.log` links in that folder's
   `README.md`.
 
+- **2026-12-22** — A third stacked-PR fact, after the 2026-10-24 entry
+  above: **a child PR whose base is the parent's branch stays based on that
+  branch after the parent is squash-merged**, unless the parent's branch is
+  deleted. Merging the child then lands it on the parent's now-unused branch,
+  not on `main`, and GitHub reports it as merged. Here #90 was squash-merged
+  at 16:10:19Z with `server/l04-step2-pr-lookup` kept, and #92, still based on
+  it, was merged 89 s later as `5b4f57a` into that branch; `mcp/` was missing
+  from `main` until it was re-landed by cherry-pick as #94. After merging a
+  parent, retarget each child to `main` (or delete the parent branch, which
+  makes GitHub retarget it) before merging the child, and confirm the result
+  on `main` (`git cat-file -e origin/main:<new path>`), not by the PR's
+  "merged" state. Evidence: `gh pr view 92 --json baseRefName,mergeCommit`
+  → `server/l04-step2-pr-lookup`, `5b4f57a`; `git cat-file -e
+  origin/main:mcp/AGENTS.md` failed after both merges.
+
 ## Session Notes
 
 ## Open Questions
