@@ -96,6 +96,24 @@ describe('assembleBlast', () => {
     expect(out.truncated).toBe(true);
   });
 
+  it("attributes endpoints from callers past the cap to the symbol, and reports the cap", () => {
+    // 25 callers ranked so that the one with an endpoint sorts last and is cut.
+    const refs = Array.from({ length: 25 }, (_, i) => ref(`src/c${String(i).padStart(2, '0')}.ts`, 'foo', 'src/a.ts', 5, 25 - i));
+    const out = assembleBlast(
+      input({
+        references: refs,
+        facts: [
+          { filePath: 'src/c24.ts', endpoints: ['GET /late'], crons: ['0 0 * * *'] },
+          { filePath: 'test/x.test.ts', endpoints: ['GET /test-only'], crons: [] },
+        ],
+      }),
+    );
+    expect(out.callers.map((c) => c.file)).not.toContain('src/c24.ts');
+    expect(out.changedSymbols[0]).toMatchObject({ callersTotal: 25, endpoints: ['GET /late'], crons: ['0 0 * * *'] });
+    expect(out.impactedEndpoints).toEqual(['GET /late']);
+    expect(out.callerCapPerSymbol).toBe(20);
+  });
+
   it('keeps equal names in two changed files separate', () => {
     const out = assembleBlast(
       input({

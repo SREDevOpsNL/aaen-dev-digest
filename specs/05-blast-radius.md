@@ -1,6 +1,6 @@
 # Blast Radius — a PR impact map from the index (L04 homework)
 
-**Status:** agreed (L04, not started)\
+**Status:** in progress (L04: facade and route built; MCP tool and evidence pending)\
 **Packages touched:** server (`repo-intel`, new `blast` module), shared contracts, client contract mirror, `mcp/`\
 **Related:** [`devdigest-mcp`](04-devdigest-mcp.md) ·
 [L04 implementation plan](../docs/plans/L04-implementation-plan.md) ·
@@ -84,6 +84,8 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
 | --- | --- |
 | `downstream[].file` | Declaring file of the changed symbol |
 | `downstream[].callers_total` | Callers before the cap |
+| `downstream[].callers[].is_test` | The caller is in test code; test callers come after the others |
+| `downstream[].endpoints_affected` | Endpoints in that symbol's non-test caller files, from every caller before the cap |
 | `endpoints_affected` | Endpoints in direct caller files |
 | `endpoints_in_changed_files` | Endpoints declared in changed files. This is file-level: the handler itself may be unchanged. |
 | `totals` | Symbols, callers, test callers, caller files, and endpoints, all before caps |

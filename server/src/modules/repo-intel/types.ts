@@ -62,6 +62,10 @@ export interface BlastChangedSymbol {
   kind: string;
   /** Direct callers before the per-symbol cap (persistent path only). */
   callersTotal?: number;
+  /** Endpoints in this symbol's non-test caller files, from every caller before the cap (persistent path only). */
+  endpoints?: string[];
+  /** Crons in this symbol's non-test caller files, from every caller before the cap (persistent path only). */
+  crons?: string[];
 }
 
 export interface BlastCallerRow {
@@ -99,6 +103,8 @@ export interface BlastResult {
   totals?: BlastTotals;
   /** A per-symbol caller cap removed callers. */
   truncated?: boolean;
+  /** The per-symbol caller cap that was applied (persistent path only). */
+  callerCapPerSymbol?: number;
   /** Changed source files with no index entry (added, vendored or skipped). */
   filesNotIndexed?: string[];
   /** The index the result was read from. */
