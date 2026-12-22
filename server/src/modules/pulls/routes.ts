@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
-import { PrCommentInput } from '@devdigest/shared';
+import { PrCommentInput, PrLookup, PrStatus } from '@devdigest/shared';
+import { z } from 'zod';
 import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -13,7 +14,14 @@ import {
   sortFindingPreviews,
   type CompletedReview,
 } from './status.js';
+import { findPullByNumber, repoInWorkspace } from './repository.js';
 const FINDING_PREVIEW_MAX_LENGTH = 180;
+
+/** `/repos/:id/pulls/:number` — repo uuid and a positive GitHub PR number. */
+const RepoPullNumberParams = z.object({
+  id: z.string().uuid(),
+  number: z.coerce.number().int().positive(),
+});
 
 function toFindingPreview(rationale: string): string {
   const compact = rationale.replace(/\s+/g, " ").trim();
@@ -28,6 +36,8 @@ function toFindingPreview(rationale: string): string {
  *   GET /repos/:id/pulls → list PRs for a repo (open + recently merged/closed,
  *                          synced from GitHub, persisted). `status` is GitHub's
  *                          merge state (open/merged/closed).
+ *   GET /repos/:id/pulls/:number → resolve a PR number to the imported PR
+ *                          (database only, never calls GitHub; used by devdigest-mcp)
  *   GET /pulls/:id       → full PR detail (diff/files, commits, body, linked issue)
  *
  * Import is idempotent (unique repo_id+number). Review trigger is MANUAL
@@ -268,6 +278,38 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       };
     });
   });
+
+  // ---- Resolve a PR number (database only) --------------------------------
+  // Unlike the list above, this never syncs from GitHub: it is a cheap,
+  // side-effect-free lookup for clients that know only the PR number.
+  app.get(
+    '/repos/:id/pulls/:number',
+    {
+      schema: {
+        params: RepoPullNumberParams,
+        response: { 200: PrLookup },
+      },
+    },
+    async (req): Promise<PrLookup> => {
+      const { workspaceId } = await getContext(container, req);
+      const { id: repoId, number } = req.params;
+      if (!(await repoInWorkspace(container.db, workspaceId, repoId))) {
+        throw new NotFoundError('Repo not found');
+      }
+      const pr = await findPullByNumber(container.db, workspaceId, repoId, number);
+      if (!pr) throw new NotFoundError(`Pull request #${number} is not imported`);
+      const status = PrStatus.safeParse(pr.status);
+      return {
+        id: pr.id,
+        number: pr.number,
+        title: pr.title,
+        // The column is free text; an unknown value must not fail the lookup.
+        status: status.success ? status.data : 'needs_review',
+        head_sha: pr.headSha,
+        files_count: pr.filesCount,
+      };
+    },
+  );
 
   app.get('/pulls/:id', { schema: { params: IdParams } }, async (req): Promise<PrDetail> => {
     const { workspaceId } = await getContext(container, req);

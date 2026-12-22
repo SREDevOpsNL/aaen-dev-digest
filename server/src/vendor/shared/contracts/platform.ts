@@ -180,6 +180,21 @@ export const PrMeta = z.object({
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 
+/**
+ * `GET /repos/:id/pulls/:number` — resolve a GitHub PR number to the imported
+ * PR's id. Database only: it never calls GitHub, so it is cheap and has no side
+ * effects (unlike `GET /repos/:id/pulls`, which syncs). Used by devdigest-mcp.
+ */
+export const PrLookup = z.object({
+  id: z.string(),
+  number: z.number().int(),
+  title: z.string(),
+  status: PrStatus,
+  head_sha: z.string(),
+  files_count: z.number().int(),
+});
+export type PrLookup = z.infer<typeof PrLookup>;
+
 export const PrFile = z.object({
   path: z.string(),
   additions: z.number().int(),
