@@ -29,6 +29,7 @@ flow, read
 | Capability | Status | Current behavior |
 | --- | --- | --- |
 | Local workspace | Operational | The MVP runs as one seeded user in one default workspace without a login flow. |
+| Agent access over MCP | Operational | `devdigest-mcp` (`mcp/`, registered in `.mcp.json`) gives Claude Code five tools over stdio: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius`. It calls the local API over HTTP and holds no secret. Evidence: [`docs/plans/L04-lab-evidence.md`](../plans/L04-lab-evidence.md). |
 | Provider and GitHub keys | Operational | Keys can be entered and tested in Settings; values are stored outside Postgres and are never returned by the API. |
 | Repository registration | Operational | A GitHub URL is parsed, deduplicated in the workspace, persisted, and queued for cloning. |
 | Local clone and refresh | Operational | Repositories are cloned/fetched through the Git adapter; private repositories can use the configured GitHub token. |

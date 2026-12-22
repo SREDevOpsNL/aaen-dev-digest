@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "devdigest-mcp": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/mcp/dist/index.js"],
+      "env": {
+        "DEVDIGEST_API_URL": "${DEVDIGEST_API_URL:-http://127.0.0.1:3001}"
+      }
+    }
+  }
+}

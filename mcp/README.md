@@ -28,6 +28,27 @@ cd mcp && npm ci && npm run build
 npx @modelcontextprotocol/inspector node mcp/dist/index.js   # optional: browse the tools
 ```
 
+The Inspector needs Node 24 or newer.
+
+## Use it from Claude Code
+
+The repository's [`.mcp.json`](../.mcp.json) registers `devdigest-mcp` for this
+project. `dist/` is not in Git, so build it first:
+
+```sh
+cd mcp && npm ci && npm run build
+```
+
+Then start `claude` in the repository and approve `devdigest-mcp` once
+(`claude mcp list` shows "Pending approval" until then). Ask, for example:
+"review PR #3 in SREDevOpsNL/aaen-dev-digest with the security-reviewer agent,
+are there any critical findings?" Name the repository as `owner/name`: no tool
+lists repositories, so "the demo repo" makes Claude search for the name first.
+
+`.mcp.json` holds only `devdigest-mcp`. Add other servers, such as GitHub's MCP
+server, in local or user scope (`claude mcp add --scope local|user`), with
+their tokens from the environment, never in this file.
+
 ## Configuration
 
 | Variable | Default | Meaning |
