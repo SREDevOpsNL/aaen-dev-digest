@@ -29,6 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NEXT_PUBLIC_L02_FIXTURE_DEMO === "1" && (
           <div role="status" style={{ background: "#663c00", color: "white", padding: "8px 16px", textAlign: "center", fontWeight: 700 }}>
             {t("fixtureDemo")}
+            <div style={{ fontSize: 13, fontWeight: 400 }}>{t("fixtureDemoSampling")}</div>
           </div>
         )}
         <NextIntlClientProvider locale={locale} messages={messages}>
