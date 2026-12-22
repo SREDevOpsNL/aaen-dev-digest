@@ -142,11 +142,11 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
 - [x] On PR #4, after the PR detail has been opened once, the route reports
       `degraded: false` and more than zero callers. Over 20 paced calls each to
       the route and to the MCP tool, p95 is under 200 ms.
-- [ ] Zero LLM calls during the measurement: no new `agent_runs` rows and no
+- [x] Zero LLM calls during the measurement: no new `agent_runs` rows and no
       provider log lines. The same log search does find the lab's review run,
-      proving it can detect one. *Partly met: no new `agent_runs` rows and only
-      non-LLM routes in the request log; the adapters write no provider log
-      lines, and the positive control waits for the Step 4 review run.*
+      proving it can detect one. *Met with the run tables and the request log:
+      the adapters write no provider log lines. Both checks catch the Step 4
+      lab review run.*
 - [x] Three reported callers are checked against the source by hand.
 - [x] On PR #3 the response says that its file is not indexed.
 - [x] The product boundary marks Blast Radius operational via API and MCP, with

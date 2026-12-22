@@ -16,7 +16,7 @@ DevDigest LLM review ran.
 | PR #4 callers | more than 0 | 166 direct callers (59 in tests) in 62 files, for 224 changed symbols |
 | Route p95, 20 paced calls | under 200 ms | **60.0 ms** (p50 31.9 ms; server `elapsed_ms` p95 50.1 ms) |
 | MCP tool p95, 20 paced calls | under 200 ms | **73.1 ms** (p50 45.7 ms) |
-| LLM calls during the window | 0 | 0: no new `agent_runs` or `run_traces` rows; only the three expected GET routes were requested |
+| LLM calls during the window | 0 | 0: no new `agent_runs` or `run_traces` rows; only the three expected GET routes were requested. The same checks catch the Step 4 lab review run |
 | PR #3 | says its file is not indexed | "Impact unknown for 1 changed source file not in the index …: `server/src/demo/payment-forwarder.ts`" |
 | Three callers checked by hand | match the source | All three match; one false positive found in another symbol (below) |
 
@@ -90,11 +90,12 @@ None of these routes calls an LLM. The DB-backed route test from Step 6
 all three LLM providers, the embedder, `codeIndex` and GitHub stay at zero
 calls, and a positive control shows that each double records calls.
 
-**Still open:** spec 05 also asks for "no provider log lines", with the same
-search finding the lab's review run. The LLM adapters write no log lines of their
-own, so there is nothing to search for. A review run does write an `agent_runs`
-row; the 12 existing rows show that the row count sees runs. The positive control
-on a fresh run waits for the Step 4 Security Reviewer run.
+**Positive control.** The adapters write no provider log lines, so the checks
+are the run tables and the request log. Both catch a real review: the L04 Step 4
+lab run (Security Reviewer on PR #3, run `24521cda-06a7-4113-9729-bf1ab79fea63`,
+2026-12-22 21:18 UTC, $0.00070656) moved `agent_runs` from 12 to 13, and the
+request log of that window shows exactly one `POST /pulls/:id/review`, next to
+the `GET /pulls/:id/runs` polls. Neither appears in the measurement window.
 
 ## PR #4: what the response says
 
