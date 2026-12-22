@@ -131,9 +131,9 @@ command was not found and the intended check did not run.
 ## Verifying instruction discovery
 
 `node scripts/verify-agent-instructions.mjs` checks the repository side of the
-`AGENTS.md` contract on every pull request. Its scope is the five canonical
+`AGENTS.md` contract on every pull request. Its scope is the six canonical
 project/package instruction files — `AGENTS.md`, `client/AGENTS.md`,
-`server/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md` — not tool- or
+`server/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`, `mcp/AGENTS.md` — not tool- or
 skill-local files such as `.claude/skills/zod/AGENTS.md`. It checks regular
 (non-symlink) files,
 resolvable relative links, each package file extending `../AGENTS.md`, the root

@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// The five canonical project/package instruction files. Skill-local files such
+// The six canonical project/package instruction files. Skill-local files such
 // as .claude/skills/zod/AGENTS.md are a different scope and are not checked.
 // Each must be a regular, non-empty file: a symlink can silently resolve to
 // nothing on another checkout.
 const rootInstructions = "AGENTS.md";
-const packageInstructions = ["client/AGENTS.md", "server/AGENTS.md", "reviewer-core/AGENTS.md", "e2e/AGENTS.md"];
+const packageInstructions = ["client/AGENTS.md", "server/AGENTS.md", "reviewer-core/AGENTS.md", "e2e/AGENTS.md", "mcp/AGENTS.md"];
 const instructionPaths = [rootInstructions, ...packageInstructions];
 
 // Claude Code reads CLAUDE.md and, once any exists, no longer reads AGENTS.md.
@@ -35,6 +35,7 @@ const discoveryCases = [
   ["server/src/modules", "server/AGENTS.md"],
   ["reviewer-core/src", "reviewer-core/AGENTS.md"],
   ["e2e/specs", "e2e/AGENTS.md"],
+  ["mcp/src/tools", "mcp/AGENTS.md"],
 ];
 
 function fail(message) {
