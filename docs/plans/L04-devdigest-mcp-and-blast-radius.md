@@ -1,7 +1,11 @@
 # L04 pre-development brief — `devdigest-mcp` and Blast Radius
 
-**Status:** draft brief, written before any L04 code (2026-12-21). Not a spec:
-nothing here is agreed acceptance behaviour yet.
+**Status:** historical brief, written before any L04 code (2026-12-21).
+**Decisions resolved (2026-12-22), see the specs:**
+[`devdigest-mcp`](../../specs/04-devdigest-mcp.md) ·
+[Blast Radius](../../specs/05-blast-radius.md), and the
+[L04 implementation plan](L04-implementation-plan.md). Where this brief and the
+specs differ, the specs win.
 **Course source:** [L04 course notes](../course-data/L04-mcp-servers-hybrid-patterns.md)
 (English translation of the lesson's key concepts, lecture deck and lab deck).
 **Baseline:** `main` at `77953ab`.
