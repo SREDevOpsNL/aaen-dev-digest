@@ -30,7 +30,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   try {
     url = new URL(raw);
   } catch {
-    throw new ConfigError(`DEVDIGEST_API_URL is not a valid URL: ${JSON.stringify(raw)}`);
+    // The raw value is not echoed: it may hold credentials.
+    throw new ConfigError('DEVDIGEST_API_URL is not a valid URL');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new ConfigError(`DEVDIGEST_API_URL must use http or https, got ${url.protocol}`);

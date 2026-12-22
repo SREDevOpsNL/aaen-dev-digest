@@ -92,6 +92,7 @@ export class ApiClient {
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
     let response: Response;
+    let text: string;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
@@ -101,7 +102,12 @@ export class ApiClient {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal,
+        // Never follow a redirect: the loopback guard checked only the configured URL.
+        redirect: 'manual',
       });
+      // Read the body inside the same guard: a stalled or reset body is a
+      // timeout or a lost response, exactly like a failure before the headers.
+      text = await response.text();
     } catch (error) {
       if (options.signal?.aborted) throw new CancelledError();
       if (timeout.aborted) {
@@ -116,7 +122,6 @@ export class ApiClient {
       );
     }
 
-    const text = await response.text();
     let json: unknown;
     try {
       json = text ? JSON.parse(text) : undefined;
@@ -124,6 +129,10 @@ export class ApiClient {
       json = undefined;
     }
 
+    if (response.status >= 300 && response.status < 400) {
+      log('warn', 'api redirect refused', { method, path, status: response.status });
+      throw new ApiError('http', `DevDigest API answered ${response.status} (a redirect); devdigest-mcp does not follow redirects.`, response.status);
+    }
     if (!response.ok) throw classify(method, path, response.status, json);
 
     const parsed = schema.safeParse(json);

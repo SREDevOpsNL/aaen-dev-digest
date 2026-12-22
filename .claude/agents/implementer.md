@@ -12,7 +12,7 @@ Before writing:
 
 - Read the root `AGENTS.md` and the `AGENTS.md` of each package you touch,
   including its commands and package manager (pnpm in `server/` and
-  `client/`, npm in `reviewer-core/` and `e2e/`).
+  `client/`, npm in `reviewer-core/`, `e2e/` and `mcp/`).
 - Follow the curated-files order: `<module>/specs/` → `<module>/docs/` →
   `<module>/LEARNINGS.md` → `<module>/INSIGHTS.md` → source.
 - Read the `.claude/skills/<name>/SKILL.md` of each skill the task names.

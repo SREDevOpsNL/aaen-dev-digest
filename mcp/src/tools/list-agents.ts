@@ -1,12 +1,6 @@
-import { z } from 'zod';
-import { Agent } from '@devdigest/shared';
 import { slugify } from '../resolve.js';
+import { AgentList } from '../schemas.js';
 import { READ_ONLY, defineTool } from './shared.js';
-
-/** Only the fields this server reads, so unrelated contract drift cannot break it. */
-export const AgentSummary = Agent.pick({ id: true, name: true, model: true, enabled: true });
-export const AgentList = z.array(AgentSummary);
-export type AgentSummary = z.infer<typeof AgentSummary>;
 
 export const listAgents = defineTool({
   name: 'list_agents',

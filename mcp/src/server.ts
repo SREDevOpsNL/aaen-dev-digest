@@ -1,14 +1,17 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { z } from 'zod';
 import { ApiClient } from './api.js';
+import { getBlastRadius } from './tools/get-blast-radius.js';
+import { getConventions } from './tools/get-conventions.js';
+import { getFindings } from './tools/get-findings.js';
 import { listAgents } from './tools/list-agents.js';
+import { runAgentOnPr } from './tools/run-agent-on-pr.js';
 import { defaultSleep, runTool, type ToolDefinition, type ToolDeps } from './tools/shared.js';
 
 export const SERVER_NAME = 'devdigest-mcp';
 export const SERVER_VERSION = '0.1.0';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const TOOLS: ToolDefinition<any>[] = [listAgents];
+export const TOOLS: ToolDefinition<any>[] = [listAgents, runAgentOnPr, getFindings, getConventions, getBlastRadius];
 
 export function createDeps(apiUrl: string, overrides: Partial<ToolDeps> = {}): ToolDeps {
   return {
