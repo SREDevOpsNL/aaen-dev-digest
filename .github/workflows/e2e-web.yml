@@ -15,12 +15,14 @@ on:
       - 'client/**'
       - 'server/**'
       - 'e2e/**'
+      - 'mcp/**'
       - '.github/workflows/e2e-web.yml'
   pull_request:
     paths:
       - 'client/**'
       - 'server/**'
       - 'e2e/**'
+      - 'mcp/**'
       - '.github/workflows/e2e-web.yml'
 
 permissions:
@@ -96,6 +98,16 @@ jobs:
             sleep 2
           done
           curl -fsS http://localhost:3001/health || { echo "::error::API never became healthy"; cat "$RUNNER_TEMP/api.log"; exit 1; }
+
+      # devdigest-mcp against the real seeded API: the mcp unit tests fake
+      # fetch, so only this sees the API drift from what the tools parse.
+      # Read-only: no review is started and no LLM is called.
+      - name: devdigest-mcp live smoke
+        working-directory: mcp
+        run: |
+          npm ci
+          npm run build
+          node scripts/smoke-live.mjs --api http://localhost:3001
 
       # --- Web: build against the API, then serve in the background ---
       - name: Build + start web (:3000)

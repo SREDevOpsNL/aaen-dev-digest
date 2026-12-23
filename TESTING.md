@@ -51,8 +51,9 @@ fails there if the win32 prebuilt is missing).
 **server-integration** — the `*.it.test.ts` files. Each starts a real Postgres
 (pgvector) via testcontainers, builds the Fastify app, migrates + seeds, and
 drives routes end-to-end: reviews + run lifecycle (incl. grounding), agents CRUD,
-repo-intel symbol clamping, pulls comments, settings models. They self-skip when
-Docker is unavailable.
+repo-intel symbol clamping, pulls comments, settings models. `routes-smoke.it.test.ts`
+gives every route no other test calls one happy path plus its workspace-scoping
+edge. They self-skip when Docker is unavailable.
 
 **reviewer-core** — the pure engine: `toReview` selection, prompt construction,
 and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
@@ -66,7 +67,10 @@ protocol frames. No API, DB, or key.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
-No `chat`, no model key.
+No `chat`, no model key. The same job runs `mcp/scripts/smoke-live.mjs` once the
+API is up: the built `devdigest-mcp` against the seeded API, cross-checking
+`get_findings` with the API's own answer, so contract drift that the faked-`fetch`
+unit tests cannot see fails CI. It starts no review and calls no LLM.
 
 ## Running locally
 
@@ -75,6 +79,7 @@ No `chat`, no model key.
 cd client        && pnpm test           # + pnpm typecheck, pnpm lint
 cd reviewer-core && npm test
 cd mcp           && npm ci && npm test   # + npm run typecheck, npm run build
+cd mcp           && npm run build && node scripts/smoke-live.mjs   # needs a seeded API on :3001
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
@@ -86,6 +91,16 @@ cd server && pnpm test                                          # both
 npm i -g agent-browser@0.45.1 && agent-browser install
 cd e2e && npm install && npm test
 ```
+
+## Measuring coverage
+
+No package commits a coverage provider, on purpose (see Philosophy). To look for
+untested *kinds* of behaviour, install `@vitest/coverage-v8` at the package's
+vitest version without saving it (`npm i --no-save`, or `pnpm add -D` and revert
+the manifest), then run `vitest run --coverage.enabled --coverage.include='src/**'`.
+Line figures are a pointer, not a target: map registered routes to the URLs the
+tests inject to find untested behaviour. The last review is
+[docs/testing/2026-12-23-coverage-review.md](docs/testing/2026-12-23-coverage-review.md).
 
 ## Conventions
 

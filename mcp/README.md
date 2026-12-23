@@ -77,3 +77,4 @@ The MCP Inspector needs Node 24 or newer.
 | `src/tools/` | One file per tool |
 | `scripts/build.mjs` | esbuild bundle to `dist/index.js` |
 | `scripts/measure-blast-radius.mjs` | Blast Radius latency check on a running stack |
+| `scripts/smoke-live.mjs` | Live smoke of the built server against a seeded API (run in the e2e lane) |
