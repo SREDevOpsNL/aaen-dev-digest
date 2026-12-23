@@ -1,6 +1,6 @@
 # `devdigest-mcp` — DevDigest as MCP tools (L04 lab)
 
-**Status:** agreed (L04, not started)\
+**Status:** operational (L04; [lab evidence](../docs/plans/L04-lab-evidence.md))\
 **Packages touched:** new `mcp/` package, server, shared contracts, client contract mirror, repository tooling and CI\
 **Related:** [Blast Radius](05-blast-radius.md) ·
 [L04 implementation plan](../docs/plans/L04-implementation-plan.md) ·
@@ -161,23 +161,25 @@ answers "not available on this server version".
 
 ## Acceptance criteria
 
-- [ ] MCP Inspector lists exactly five tools with their descriptions, and
+- [x] MCP Inspector lists exactly five tools with their descriptions, and
       `list_agents` includes Security Reviewer.
-- [ ] In Claude Code, "review PR #3 in the demo repo with the security-reviewer
+- [x] In Claude Code, "review PR #3 in the demo repo with the security-reviewer
       agent, are there any critical findings?" runs `list_agents →
       run_agent_on_pr → get_findings`, and the answer quotes the findings. The
       run id and its cost are recorded. This is a paid run and needs the
       owner's go-ahead.
-- [ ] `/context` figures are recorded for: baseline with `devdigest-mcp` only →
+- [x] `/context` figures are recorded for: baseline with `devdigest-mcp` only →
       add GitHub MCP with all toolsets → trimmed (`GITHUB_TOOLSETS="pull_requests,repos"`,
       `GITHUB_READ_ONLY=1`) → Tool Search on → Tool Search with only our server.
       The first three use `ENABLE_TOOL_SEARCH=false` and the last two `true`,
       because Tool Search is on by default and `auto` defers tools only above
       10% of the context window. The write-up explains schema bloat against
       result bloat.
-- [ ] GitHub MCP is registered at local or user scope with its token from the
+- [x] GitHub MCP is registered at local or user scope with its token from the
       environment; the committed `.mcp.json` holds only `devdigest-mcp`.
-- [ ] Hermetic `mcp/` tests cover:
+      *For the audit it ran from a config file outside the repository
+      (`--mcp-config`), with the token in an environment variable.*
+- [x] Hermetic `mcp/` tests cover:
   - resolution, including a disabled agent and an ambiguous slug
   - poll success, failure, cancellation, timeout, and a 429 followed by success
   - attaching to an active run, and exactly one POST after a lost response
@@ -185,12 +187,12 @@ answers "not available on this server version".
   - 25 findings whose only CRITICAL is last, which must be returned first
   - both kinds of 404
   - the loopback guard
-- [ ] An SDK-client test asserts exactly five tools and their annotations. A
+- [x] An SDK-client test asserts exactly five tools and their annotations. A
       test of the built file asserts that stdout carries only protocol frames.
-- [ ] The new route has hermetic parameter tests and DB-backed tests for found,
+- [x] The new route has hermetic parameter tests and DB-backed tests for found,
       missing, and another workspace's PR, with a GitHub client that fails the
       test if called.
-- [ ] `node scripts/verify-agent-instructions.mjs` passes with the sixth
+- [x] `node scripts/verify-agent-instructions.mjs` passes with the sixth
       `AGENTS.md`, and the `mcp` workflow runs `npm ci`, typecheck, test, and
       build.
 
