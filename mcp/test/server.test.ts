@@ -49,12 +49,4 @@ describe('devdigest-mcp over the SDK client', () => {
     expect(result.isError).toBe(true);
     expect(calls).toHaveLength(0);
   });
-
-  it('get_blast_radius says it is not available, without calling the API', async () => {
-    const { client, calls } = await connect();
-    const result = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'a/b', pr: 4 } });
-    expect(result.isError).toBe(true);
-    expect((result.content as { text: string }[])[0]!.text).toMatch(/not available on this server version/);
-    expect(calls).toHaveLength(0);
-  });
 });

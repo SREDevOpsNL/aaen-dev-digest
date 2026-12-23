@@ -40,7 +40,9 @@ touch the pipeline internals:
 - `getCallerSignatures(repoId, files, limit)` → callers of changed symbols.
 - `getBlastRadius(repoId, files, { indexOnly })` → direct callers of the changed
   symbols (capped per symbol, with totals), endpoints, unindexed files and index
-  status (used by L04; rules in `blast.ts` and [spec 05](../../../../specs/05-blast-radius.md)).
+  status. Served by `GET /pulls/:id/blast-radius` (`modules/blast`) and the
+  `devdigest-mcp` tool `get_blast_radius` (L04; rules in `blast.ts` and
+  [spec 05](../../../../specs/05-blast-radius.md)).
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
 

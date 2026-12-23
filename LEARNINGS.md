@@ -507,6 +507,14 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   → `server/l04-step2-pr-lookup`, `5b4f57a`; `git cat-file -e
   origin/main:mcp/AGENTS.md` failed after both merges.
 
+- **2026-12-22** — In WSL the `devdigest-postgres` container can be `Up
+  (healthy)` while unreachable: `docker inspect` shows `NetworkSettings.Networks`
+  empty, no published ports, and `devdigest_default` with 0 containers, so
+  `127.0.0.1:5432` refuses connections. `docker restart` alone does not fix
+  it. `docker network connect --alias postgres devdigest_default
+  devdigest-postgres` followed by `docker restart devdigest-postgres` restores
+  the port binding; the `devdigest_pgdata` volume is untouched.
+
 ## Session Notes
 
 ## Open Questions
