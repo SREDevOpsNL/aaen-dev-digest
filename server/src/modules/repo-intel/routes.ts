@@ -1,7 +1,7 @@
 /**
  * repo-intel HTTP module.
  *
- *   GET  /repos/:id/index-state  → IndexState (always works; degraded on missing data)
+ *   GET  /repos/:id/index-state  → IndexState (degraded on missing data; 404 outside the workspace)
  *   POST /repos/:id/resync       → enqueues a RESYNC_JOB_KIND job (202 + job id):
  *                                  fetch latest from origin + incremental reindex.
  *
@@ -13,6 +13,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { getContext } from '../_shared/context.js';
+import { NotFoundError } from '../../platform/errors.js';
 import { IdParams } from '../_shared/schemas.js';
 import { RepoIntelService } from './service.js';
 import { RESYNC_JOB_KIND } from './constants.js';
@@ -29,13 +30,22 @@ export default async function repoIntelRoutes(appBase: FastifyInstance) {
   const service = new RepoIntelService(container);
   service.registerIndexJobHandlers();
 
+  // The facade is tenant-agnostic (it takes a bare repo id), so the route
+  // checks ownership first: a repo outside the caller's workspace, or an
+  // unknown id, is a 404 like every other repo route.
+  async function ownedRepoId(req: Parameters<typeof getContext>[1], repoId: string) {
+    const { workspaceId } = await getContext(container, req);
+    if (!(await container.reposRepo.getById(workspaceId, repoId))) {
+      throw new NotFoundError('Repo not found');
+    }
+    return workspaceId;
+  }
+
   app.get(
     '/repos/:id/index-state',
     { schema: { params: IdParams } },
     async (req): Promise<IndexState> => {
-      // Resolve tenancy so the request is workspace-scoped even though the
-      // facade itself is tenant-agnostic (consistent with blast routes).
-      await getContext(container, req);
+      await ownedRepoId(req, req.params.id);
       return container.repoIntel.getIndexState(req.params.id);
     },
   );
@@ -44,7 +54,7 @@ export default async function repoIntelRoutes(appBase: FastifyInstance) {
     '/repos/:id/resync',
     { schema: { params: IdParams } },
     async (req, reply) => {
-      const { workspaceId } = await getContext(container, req);
+      const workspaceId = await ownedRepoId(req, req.params.id);
       // 202 even when enqueue fails (no handler / DB hiccup) so the UI can
       // still poll /index-state without an inline error path. The actual
       // outcome shows up in `repo_index_state` once the worker runs.

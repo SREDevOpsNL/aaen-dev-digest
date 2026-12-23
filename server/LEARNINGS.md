@@ -556,6 +556,15 @@ correction. Repo-intel remains server-scoped;
   from incremental runs only ever adds: 607 after the resync versus 509 after
   the full reindex of the same SHA.
 
+- **2026-12-23** — The repo-intel facade (`container.repoIntel`) takes a bare
+  repo id and checks no tenancy, so every route in front of it must check
+  ownership itself. `GET /repos/:id/index-state` and `POST /repos/:id/resync`
+  only called `getContext` and passed the id through: any workspace could read
+  another's index state or queue a fetch and reindex of its clone. Found by
+  mapping all 63 registered routes to the URLs the tests inject (12 were never
+  called). Both now 404 a repo outside the workspace
+  (`test/routes-smoke.it.test.ts`). `blast` checks via `getPull`.
+
 ## Session Notes
 
 ## Open Questions

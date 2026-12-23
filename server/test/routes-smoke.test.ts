@@ -19,6 +19,15 @@ describe('routes (no DB)', () => {
     await app.close();
   });
 
+  it('GET /health/ready → 503 {ready:false} when the database is unreachable', async () => {
+    // The test DATABASE_URL is a closed loopback port, so `select 1` fails fast.
+    const app = await buildApp({ config });
+    const res = await app.inject({ method: 'GET', url: '/health/ready' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ ready: false });
+    await app.close();
+  });
+
   it('POST /settings/test-connection (github) returns structured ConnTestResult', async () => {
     const app = await buildApp({
       config,
