@@ -3,8 +3,9 @@
 How DevDigest builds a feature from a specification. This document is
 **client-neutral**: it holds the rules once, for any coding agent. Claude Code
 runs them through thin adapters in [`.claude/agents/`](../../.claude/agents/README.md)
-and [`.claude/skills/`](../../.claude/skills/README.md); another client reads
-this file and the same scripts directly.
+and the manual skills [`run-plan`](../../.claude/skills/run-plan/SKILL.md) and
+[`workflow-retro`](../../.claude/skills/workflow-retro/SKILL.md); another client
+reads this file and runs the same scripts directly.
 
 The course background is in the
 [L05 notes](../course-data/L05-spec-driven-development.md). They are reference
@@ -146,8 +147,10 @@ Run by hand after a multi-agent run. It reports, per agent and in total:
 
 **A metric the transcript lacks is `unavailable`, never `0`.** Persisted output
 holds counts, names and proposals only: never message bodies, prompts, secrets,
-emails or absolute home paths. The ledger lives in `docs/retros/`, which
-arrives with the skill.
+emails or absolute home paths. The numbers come from
+[`scripts/retro-usage.mjs`](../../scripts/retro-usage.mjs), and each run lands in
+[`docs/retros/`](../retros/README.md) with a row in its
+[ledger](../retros/LEDGER.md).
 
 ## Related
 
