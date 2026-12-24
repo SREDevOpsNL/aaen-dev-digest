@@ -69,7 +69,7 @@ choice must be explicit and recorded.
 | AC-6 | When the clone exists and has no `.md` documents, the page shall show the empty state ("No spec files yet. Drop your PRDs, tech specs, and acceptance criteria here.") with a link to the repository on GitHub, and no create or upload actions. | US-1 | component |
 | AC-7 | When a `.md` file is over 256 KB, or is not valid UTF-8 text, the page shall list it in a "Not attachable" group with its reason, and shall not offer to attach it. | US-1 | unit + component |
 | AC-8 | When the pinned commit has more than 500 `.md` documents, the system shall list the first 500 in path order, and the footer shall show "N more not listed". | US-1 | unit |
-| AC-9 | The page footer shall show "N files · T tokens · at `<short sha>`" and the last sync time. T is the sum of the attachable documents' tokens. | US-1, US-3 | component |
+| AC-9 | The page footer shall show "N files · T tokens · at `<short sha>`" and the last sync time. N is the number of attachable documents and T the sum of their tokens. The last sync time is when the newest successful clone or resync of the repository finished, or none. | US-1, US-3 | component |
 | AC-10 | When the user presses Refresh, the system shall list again at the clone's current `HEAD` without fetching from GitHub. | US-1 | component + integration |
 | AC-11 | The selected document shall be held in the page URL (`?path=`), so a reload or a shared link reopens it. With no selection, the first listed document shall be shown. | US-1 | component |
 | AC-12 | The page shall show the selected document as a read-only rendered preview, with no edit mode. | US-1 | component |
@@ -102,7 +102,7 @@ choice must be explicit and recorded.
 | AC-29 | The Context tab shall state that attached documents are sent to the model provider on every run and are stored in the run trace. | US-2 | component |
 | AC-30 | When the user saves an agent's or skill's list, the system shall replace the whole ordered list in one atomic change. A failed save leaves the stored list unchanged. | US-2 | integration (DB-backed) |
 | AC-31 | If a save fails, then the Context tab shall revert to the stored list and show a toast with the reason. | US-2 | component |
-| AC-32 | If a save adds a path that does not exist at the repository's current `HEAD`, then the system shall reject the save. | US-2 | integration |
+| AC-32 | If a save adds a path that is not already in that agent's or skill's list, and that path does not exist or is not attachable (AC-7) at the repository's current `HEAD`, then the system shall reject the save. Entries already in the list are not re-checked, so a missing one can be kept and reordered (AC-33). | US-2 | integration |
 | AC-33 | While a saved attachment's path no longer exists at the current `HEAD`, the Context tab shall keep it in the list, mark it "missing at `<short sha>`", and offer to remove it. | US-2 | component + integration |
 | AC-34 | If a save would leave an agent or a skill with more than 20 attached documents across all repositories, then the system shall reject the save. | US-2 | integration |
 | AC-35 | Attaching, removing or reordering documents shall not create a new agent or skill version. Restoring a version shall leave attachments unchanged. | US-2 | integration |
@@ -125,7 +125,7 @@ choice must be explicit and recorded.
 | AC-47 | The system shall never truncate a document. A document is included whole or skipped. | US-4 | unit |
 | AC-48 | If the clone cannot be read when the run starts, then the review shall continue without project context. Every candidate is recorded as skipped with reason `unavailable`. | US-4 | integration |
 | AC-49 | The system shall pass each included document's text to the prompt's project-context section as one untrusted fenced block, after the trusted guard. Text that imitates a closing fence, a system header or instructions shall stay inside its block. | US-4 | unit (security, injection document) |
-| AC-50 | In a map-reduce run, the system shall give every map call and the reduce call the same included set under the same budget. | US-4 | unit |
+| AC-50 | In a map-reduce run, the system shall give every map call the same included set under the same budget. The reduce step makes no model call. | US-4 | unit |
 | AC-51 | An experiment run shall receive no project context. Its prompt and fingerprints shall be byte-identical with and without attachments, and its trace shall carry no project-context record. | US-4 | integration (regression) |
 | AC-52 | Run logs shall record document paths and content hashes only, never document bodies. | US-4, US-5 | unit |
 
@@ -163,6 +163,7 @@ choice must be explicit and recorded.
 - **Invalid budget overrides:** AC-45.
 - **Overlapping saves:** AC-38.
 - **A PR that edits an attached spec:** the review gets the default-branch version (Non-goals).
+- **Known limitations (L05):** the review path does not yet know the model's context length, so the configured total applies (AC-43 is met by its formula, unit-tested). The untrusted fence escapes only the exact closing tag; case or whitespace variants stay as text inside the block and are not escaped (AC-49), and hardening that is reviewer-core work outside this spec.
 
 ## Non-functional requirements
 
@@ -252,3 +253,4 @@ sequenceDiagram
 
 - 2026-12-24: First draft from the lab's five user stories, decisions 6–13 of the L05 plan, the lab's settled answers, the 40 round-1 answers (all accepted as recommended), and the human's added constraint that loading be reusable (US-6).
 - 2026-12-24: Approved by the human, including AC-46 (later, smaller documents are still tried), AC-48 (`unavailable` when the clone cannot be read) and AC-56 (record kept on failed or cancelled runs).
+- 2026-12-24: Clarified during planning, with the human's approval ([plan](../docs/plans/L05-project-context-plan.md) §12): AC-9 defines N and the last sync time; AC-32 checks only newly added paths, and rejects not-attachable ones; AC-50 notes the reduce step makes no model call; known limitations for AC-43 and AC-49 added under Edge cases. Status stays approved.

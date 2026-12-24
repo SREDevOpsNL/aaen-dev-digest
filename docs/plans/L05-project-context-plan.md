@@ -1,11 +1,11 @@
-**Status:** draft
+**Status:** approved 2026-12-24 by the human, with all 12 questions answered as recommended (§12).
 
 # L05 Step 6 — Project Context (SPEC-06) implementation plan
 
 **Spec:** [`specs/06-project-context.md`](../../specs/06-project-context.md) (SPEC-06, `Status: approved`).
 **Fixed constraints:** decisions 6–13 and "What main already has" in [`L05-implementation-plan.md`](L05-implementation-plan.md). This plan cites them and does not re-derive them. Nothing in `reviewer-core/` changes.
 **PRs:** 6a → 6b → 6c, merged in that order and never stacked.
-**Author:** `implementation-planner` (headless, read-only; 85 turns, about 9.5 minutes, $3.62 API-equivalent as `claude -p` reported it). Saved unchanged by the orchestrator; the `[TO CONFIRM]` answers are applied before approval.
+**Author:** `implementation-planner` (headless, read-only; 85 turns, about 9.5 minutes, $3.62 API-equivalent as `claude -p` reported it). Saved by the orchestrator; the human's answers to the `[RESOLVED §12]` questions are recorded in §12 and override the assumptions in §1.
 
 ---
 
@@ -80,21 +80,21 @@
 
 ### Unclear, contradictory or hard-to-test points
 
-1. **AC-21 conflicts with the vendored Sidebar.** `Sidebar.tsx:45-67` renders every `NAV` item unconditionally. Only `nav.ts` data may change (root `AGENTS.md`, "Do not touch"). The Sidebar does take the app's `Link` component (`ctx.Link`, `Sidebar.tsx:10`; supplied in `useShellContext.ts:62`). **Assumption:** the app's `Link` wrapper renders nothing for an href that resolves to `/repos/_/context`, so the entry is hidden without editing `vendor/ui`. `[TO CONFIRM]` Is this acceptable, or should a one-line vendored Sidebar change be authorised?
-2. **AC-13/AC-14 versus decision 13.** Decision 13 says the preview "keeps the no-raw-HTML `Markdown` primitive". The vendored primitive (`client/src/vendor/ui/primitives/Markdown.tsx`) accepts no `components` or `urlTransform` props, so it cannot resolve relative links, set `target`/`rel`, or suppress images, and `vendor/ui` is frozen. **Assumption:** a feature-local renderer uses the same `react-markdown` 9 plus `remark-gfm` setup with no `rehype-raw`, so it keeps the primitive's no-raw-HTML property, and adds custom `a` and `img`. `[TO CONFIRM]`
-3. **AC-50 "the reduce call".** reviewer-core's reduce step is the deterministic `reduceReviews` (`reviewer-core/src/review/run.ts:247`) and makes no model call. **Assumption:** AC-50 is met when every map call gets the identical project-context section, and `model_calls` equals the number of map calls. `[TO CONFIRM]`
-4. **AC-43: the context length is never known on the review path today.** It is known only on the experiment path (`_shared/experiment.ts:135`; "What main already has"). **Assumption:** the review path passes `contextLength = null`, so the effective total is the configured total. The AC-43 formula is implemented and unit-tested as a pure function, and the rest-of-prompt count is computed only when a length is known. No model-metadata lookup is added. `[TO CONFIRM]`
-5. **AC-49 fence imitations.** `wrapUntrusted` escapes only the exact string `</untrusted>` (`reviewer-core/src/prompt.ts:56-60`), and reviewer-core is out of scope. Case or whitespace variants such as `</UNTRUSTED>` or `</untrusted >` stay as literal text inside the block; structurally they are not closing fences. The test proves that the exact form is escaped, that there is one opening and one closing fence per document, and that the guard is in the system message ahead of the user message. `[TO CONFIRM]` Is that sufficient, given that reviewer-core changes are excluded?
+1. **AC-21 conflicts with the vendored Sidebar.** `Sidebar.tsx:45-67` renders every `NAV` item unconditionally. Only `nav.ts` data may change (root `AGENTS.md`, "Do not touch"). The Sidebar does take the app's `Link` component (`ctx.Link`, `Sidebar.tsx:10`; supplied in `useShellContext.ts:62`). **Assumption:** the app's `Link` wrapper renders nothing for an href that resolves to `/repos/_/context`, so the entry is hidden without editing `vendor/ui`. `[RESOLVED §12]` Is this acceptable, or should a one-line vendored Sidebar change be authorised?
+2. **AC-13/AC-14 versus decision 13.** Decision 13 says the preview "keeps the no-raw-HTML `Markdown` primitive". The vendored primitive (`client/src/vendor/ui/primitives/Markdown.tsx`) accepts no `components` or `urlTransform` props, so it cannot resolve relative links, set `target`/`rel`, or suppress images, and `vendor/ui` is frozen. **Assumption:** a feature-local renderer uses the same `react-markdown` 9 plus `remark-gfm` setup with no `rehype-raw`, so it keeps the primitive's no-raw-HTML property, and adds custom `a` and `img`. `[RESOLVED §12]`
+3. **AC-50 "the reduce call".** reviewer-core's reduce step is the deterministic `reduceReviews` (`reviewer-core/src/review/run.ts:247`) and makes no model call. **Assumption:** AC-50 is met when every map call gets the identical project-context section, and `model_calls` equals the number of map calls. `[RESOLVED §12]`
+4. **AC-43: the context length is never known on the review path today.** It is known only on the experiment path (`_shared/experiment.ts:135`; "What main already has"). **Assumption:** the review path passes `contextLength = null`, so the effective total is the configured total. The AC-43 formula is implemented and unit-tested as a pure function, and the rest-of-prompt count is computed only when a length is known. No model-metadata lookup is added. `[RESOLVED §12]`
+5. **AC-49 fence imitations.** `wrapUntrusted` escapes only the exact string `</untrusted>` (`reviewer-core/src/prompt.ts:56-60`), and reviewer-core is out of scope. Case or whitespace variants such as `</UNTRUSTED>` or `</untrusted >` stay as literal text inside the block; structurally they are not closing fences. The test proves that the exact form is escaped, that there is one opening and one closing fence per document, and that the guard is in the system message ahead of the user message. `[RESOLVED §12]` Is that sufficient, given that reviewer-core changes are excluded?
 6. **AC-39:** agent duplication does not exist (no route in `agents/routes.ts`). **Assumption:** a regression test asserts that no duplicate route exists, and nothing is implemented.
 7. **AC-35 "restoring a version":** only skills have a restore (`skills/routes.ts:138`); agents have none. The test covers skill restore only.
-8. **AC-32 versus AC-33.** Rejecting every saved path that is absent at `HEAD` would make reordering impossible while a stale entry exists. **Assumption:** only entries that are not already stored for that owner are checked against `HEAD`. `[TO CONFIRM]`
-9. **AC-7 on save.** **Assumption:** a save that adds a not-attachable path (over 256 KB, or not text) is rejected like AC-32. `[TO CONFIRM]`
-10. **AC-9 meanings.** **Assumptions:** "N files" is the number of attachable documents. "Last sync time" is the `finished_at` of the newest `done` clone, refresh or resync job for the repo (`db/schema/ops.ts:6-27`), or `null`. `[TO CONFIRM]`
-11. **AC-57 skill name.** Decision 11 stores `source: "skill:<id>"` only. **Assumption:** the client resolves the name from the workspace skills list and shows "deleted skill" when the id is gone. The alternative is an additive `source_name` field in the record. `[TO CONFIRM]`
+8. **AC-32 versus AC-33.** Rejecting every saved path that is absent at `HEAD` would make reordering impossible while a stale entry exists. **Assumption:** only entries that are not already stored for that owner are checked against `HEAD`. `[RESOLVED §12]`
+9. **AC-7 on save.** **Assumption:** a save that adds a not-attachable path (over 256 KB, or not text) is rejected like AC-32. `[RESOLVED §12]`
+10. **AC-9 meanings.** **Assumptions:** "N files" is the number of attachable documents. "Last sync time" is the `finished_at` of the newest `done` clone, refresh or resync job for the repo (`db/schema/ops.ts:6-27`), or `null`. `[RESOLVED §12]`
+11. **AC-57 skill name.** Decision 11 stores `source: "skill:<id>"` only. **Assumption:** the client resolves the name from the workspace skills list and shows "deleted skill" when the id is gone. The alternative is an additive `source_name` field in the record. `[RESOLVED §12]`
 12. **AC-56 model-call count on failed or cancelled runs.** `reviewPullRequest` returns `chunks` only on success. **Assumption:** the executor counts the per-chunk `tool` events that the engine emits before each call (`run.ts:218-222`) through its existing `onEvent` hook. That is the number of calls dispatched with the set: 0 when the run fails before dispatch.
 13. **AC-59 needs the per-document budget in the trace.** Decision 11's record has only `budget_tokens`. An additive `document_budget_tokens` field is added. The client derives the over-total numbers from the included documents before the skipped row.
 14. **AC-53 provenance for unread documents.** For `missing`, `too_large` or `unavailable` documents, `content_sha256` and `tokens` are `null`: they were never read or counted.
-15. **AC-9 / NFR "N files" versus the cold-listing latency.** Decision 6 fixes `readFileAt` = one `git show` per path. 500 spawns may break the 3 s cold p95. See Risks R2. `[TO CONFIRM]` If the measurement fails, may a batch read (`git cat-file --batch`) be added as a third port method?
+15. **AC-9 / NFR "N files" versus the cold-listing latency.** Decision 6 fixes `readFileAt` = one `git show` per path. 500 spawns may break the 3 s cold p95. See Risks R2. `[RESOLVED §12]` If the measurement fails, may a batch read (`git cat-file --batch`) be added as a third port method?
 
 ---
 
@@ -485,8 +485,9 @@ The validation commands assume `npm ci` has run in `reviewer-core/` in the workt
 
 - **AC:** all 62.
 - **Files owned:** `docs/plans/L05-project-context-verification.md`, saved by the orchestrator.
-- **Depends on:** C2 merged to `main`.
+- **Depends on:** 6c merged to `main`.
 - **Expected output:** `verified_sha` equal to the merged `main`, and every AC `met`.
+- **Where it lands:** the report is committed with the Step 7 evidence PR, because a report on merged `main` cannot be part of 6c itself (§12, answer 12). Each PR's own verifier pass inside `/run-plan` still runs before that PR opens.
 
 ---
 
@@ -704,21 +705,24 @@ Every AC has at least one task and one test.
 
 ---
 
-## 12. Open questions
+## 12. Resolved questions
 
-These are the assumptions from §1 that the human needs to settle.
+The human accepted the recommended answer to each question on 2026-12-24. These answers override the assumptions in §1.
 
-1. `[TO CONFIRM]` AC-21: hide the sidebar entry through the app-supplied `Link` wrapper, or authorise a vendored `Sidebar.tsx` change, or amend the AC?
-2. `[TO CONFIRM]` AC-13/AC-14: a feature-local react-markdown renderer instead of the vendored `Markdown` primitive, which decision 13 names?
-3. `[TO CONFIRM]` AC-50: accept that there is no reduce model call, so "same set for every map call" plus `model_calls` satisfies it?
-4. `[TO CONFIRM]` AC-43: keep `contextLength = null` on the review path (no new model-metadata lookup) for L05?
-5. `[TO CONFIRM]` AC-49: is the exact-`</untrusted>` escape sufficient, with reviewer-core out of scope?
-6. `[TO CONFIRM]` AC-32/AC-33: validate only newly added paths against `HEAD`? And (AC-7) reject saves that add not-attachable paths?
-7. `[TO CONFIRM]` AC-9: "N files" means attachable documents, and "last sync" means the newest `done` clone, refresh or resync job?
-8. `[TO CONFIRM]` AC-57: resolve the skill name on the client (with a "deleted skill" fallback), or add `source_name` to the trace record?
-9. `[TO CONFIRM]` Contract additions beyond decision 11: `document_budget_tokens` and `model_calls` in the record, and nullable `content_sha256`/`tokens` for unread documents. Accept them?
-10. `[TO CONFIRM]` If the cold-listing measurement breaks the 3 s p95, may a batch blob read be added as a third `GitClient` method (a deviation from decision 6)?
-11. `[TO CONFIRM]` Product boundary between 6a and 6c: keep "Scaffolded" until 6c, as fixed, even though the API and injection work after 6a?
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | AC-21: hiding the sidebar entry | Hide it through the app-supplied `Link` wrapper in `useShellContext.ts`. No `vendor/ui` change. |
+| 2 | AC-13/14: the preview renderer | A feature-local `react-markdown` + `remark-gfm` renderer with **no `rehype-raw`**, custom `a` and `img`. It keeps the no-raw-HTML property decision 13 asks for. |
+| 3 | AC-50: "the reduce call" | Met when every map call gets the identical set; the reduce step makes no model call. SPEC-06 AC-50 is clarified. |
+| 4 | AC-43: model context length | The review path passes `contextLength = null` in L05, so the configured total applies. The formula is unit-tested; the gap is a known limitation (SPEC-06 Edge cases, R10). |
+| 5 | AC-49: fence variants | The exact `</untrusted>` escape is accepted for L05, with reviewer-core unchanged. Case and whitespace variants are a known limitation (SPEC-06 Edge cases, R1); hardening `wrapUntrusted` is separate later work, because it changes every prompt, experiment fingerprints included. |
+| 6 | AC-32/33 and AC-7 on save | Only paths **newly added** to an owner's list are checked against `HEAD`, so a stale entry can still be kept and reordered. A newly added path that is not attachable is rejected too. SPEC-06 AC-32 is clarified. |
+| 7 | AC-9: footer terms | "N files" is the number of attachable documents; "last sync" is when the newest successful clone or resync job finished, or none. SPEC-06 AC-9 is clarified. |
+| 8 | AC-57: the skill's name | Resolved on the client from the workspace skills, with a "deleted skill" fallback. No `source_name` field. |
+| 9 | Contract fields beyond decision 11 | Accepted: `document_budget_tokens`, `model_calls`, and nullable `content_sha256` / `tokens` for documents that were never read. All additive. |
+| 10 | Cold-listing latency | If the measured cold p95 breaks 3 s, a batched blob read at the same pinned commit (`git cat-file --batch`) may be added as a third `GitClient` method. That is a recorded deviation from decision 6, allowed only after a failed measurement. |
+| 11 | Product-boundary row | Stays "Scaffolded" until 6c sets it to Operational. |
+| 12 | Where C3's report lands | Committed with the Step 7 evidence PR (see C3). |
 
 ---
 
