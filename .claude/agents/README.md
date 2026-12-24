@@ -66,19 +66,22 @@ flowchart LR
     G2 --> I[implementer<br/>one by default]
     I --> AR[architecture-reviewer]
     I --> SR[security-reviewer]
-    AR -- fix round ≤ 2 --> I
-    SR -- fix round ≤ 2 --> I
+    AR -- fix round --> I
+    SR -- fix round --> I
     AR --> T[test-writer]
     SR --> T
-    T --> V[plan-verifier<br/>on the final commit]
-    V --> D[doc-writer]
+    T -- fix round --> I
+    T --> D[doc-writer<br/>docs task]
+    D --> V[plan-verifier<br/>on the final commit]
+    V -- fix round --> I
 ```
 
 1. **spec-creator** turns requirements and designs into a spec. Its first
    turn returns only questions; the orchestrator relays them to the human
    unchanged and passes the answers back. After every turn, the orchestrator
-   runs `scripts/check-changed-paths.mjs` with the spec globs and discards
-   any other file. The human sets the spec to `approved`.
+   runs `scripts/check-changed-paths.mjs` (snapshot before, spec globs
+   after) and keeps any other file out of the commit; nothing is reverted
+   automatically. The human sets the spec to `approved`.
 2. **researcher** answers open questions for spec-creator or the planner and
    ends with a **context pack**: the quoted, line-numbered excerpts the later
    steps need. Subagents cannot start subagents, so the orchestrator runs it
@@ -86,28 +89,42 @@ flowchart LR
    files already answer the questions.
 3. **implementation-planner** turns the approved spec (or a brief) and the
    context pack into a plan whose tasks carry AC IDs, owned files,
-   dependencies and validation commands, ending with an AC → task → test
-   table. It treats the pack as already read. The human approves the plan.
-4. **implementer**: one by default. Parallel implementers, each in its own
-   Git worktree, only for tasks the plan marks independent. Each implementer
-   runs only its task's targeted checks.
-5. **architecture-reviewer**, plus **security-reviewer** when the plan names
-   it, review the changed files. Confirmed findings go back to an implementer,
-   for at most two fix rounds; what remains goes to the human.
-6. **test-writer** covers the ACs. The orchestrator then runs **every** check
-   the validation routing in [`AGENTS.md`](../../AGENTS.md#validation-routing)
-   requires, once, on the merged result.
-7. **plan-verifier** checks every AC and plan requirement on the **final**
+   dependencies and validation commands, the reviews each PR requires, and an
+   AC → task → test table. It starts at `**Status:** draft` and treats the
+   pack as already read. The human approves the plan, and the spec and plan
+   merge to `main` before the build.
+4. **implementer**: one by default, given the PR's tasks as an ordered list.
+   Parallel implementers, each in its own Git worktree, only for tasks the
+   plan marks independent. Each implementer runs only its task's targeted
+   checks. Every writing agent's turn is wrapped in the path check, with its
+   owned files allowed.
+5. **architecture-reviewer**, plus **security-reviewer** when the plan
+   requires it, review the diff, which the orchestrator writes to a file
+   because reviewers cannot run Git. Confirmed findings go back to step 4 as a
+   fix round.
+6. **test-writer** covers the ACs and runs only the typecheck and its new
+   tests. The orchestrator then runs **every** check the validation routing in
+   [`AGENTS.md`](../../AGENTS.md#validation-routing) requires, once, on the
+   merged result. A failing check is a fix round.
+7. **doc-writer** runs the plan's documentation task, before verification, so
+   the docs are part of the verified commit.
+8. **plan-verifier** checks every AC and plan requirement on the **final**
    commit and records `verified_sha`. If `HEAD` moves afterwards, the report
-   is stale and the verifier runs again on the changed files. A `FAIL` sends
-   the gaps back to step 4.
-8. **doc-writer** documents what was built.
+   is stale and the verifier runs again on the changed files. A `FAIL` is a
+   fix round.
+
+**At most two fix rounds in total**, whatever caused them: review findings,
+failing checks, or a verifier `FAIL`. Each fix is re-reviewed on the files it
+changed. What is left after round two goes to the human.
+
+Subagents do not write `LEARNINGS.md` or `INSIGHTS.md`; they list insight
+candidates, and the orchestrator records the qualifying ones.
 
 The L03 runs used an earlier order (tests before review, verifier in parallel
 with nothing after it). The order above puts verification last, so its report
 describes the commit that ships.
 
-Steps 4–7 are packaged as the manual [`run-plan`](../skills/run-plan/SKILL.md)
+Steps 4–8 are packaged as the manual [`run-plan`](../skills/run-plan/SKILL.md)
 skill, so the order is not retyped by hand each time. After a run,
 [`workflow-retro`](../skills/workflow-retro/SKILL.md) measures it per agent,
 subagents included, and writes `docs/retros/`.
@@ -212,8 +229,10 @@ effect are in the
 - **Conventions:** `*.test.ts(x)` is hermetic; `*.it.test.ts` is DB-backed
   (testcontainers Postgres); client tests live beside the component, server
   tests under `server/test/`; e2e flows keep their numeric prefixes.
-- **Caller passes:** the change (diff or changed files), the behaviour to
+- **Caller passes:** the change (diff file and changed files), the ACs to
   cover, and the test files it may write.
+- **Validation:** the typecheck and its new test files only; the orchestrator
+  runs the full validation routing once, afterwards.
 - **Returns:** Tests added, Validation, Defects found, Not covered.
 - **Handoff:** a defect the tests expose comes back as a failing test plus a
   `path:line`. The orchestrator assigns the fix to an implementer.
@@ -337,15 +356,15 @@ but "load only the listed skills" is prompt-level for every agent.
 | ---- | ----------- | ---- | ------------------------------------------------ |
 | Read-only agents cannot Edit, Write, or run Bash | `tools:` allowlist | **technical** | `init` tools: `Read, Grep, Glob` for the planner and all three reviewers; `Read, WebSearch, WebFetch, Grep, Glob` for the researcher. Asked to Write, Edit, and run Bash, none of the five called any of them, as `--agent` or spawned (architecture-reviewer); nothing changed on disk |
 | Doc-writer cannot run commands | `tools:` allowlist | **technical** | `init` tools `Read, Edit, Write, Grep, Glob`; it attempted Write and Edit (denied) and never called Bash |
-| Model per agent | `model:` field | **technical** | `claude-opus-5-5` for the planner, architecture-reviewer, and plan-verifier; `claude-sonnet-5-5` for the other five |
+| Model per agent | `model:` field | **technical** | `claude-opus-5-5` for spec-creator, the planner, architecture-reviewer, and plan-verifier; `claude-sonnet-5-5` for the other five (probe of 2026-12-24) |
 | Only researcher has web access | `tools:` allowlist | **technical** for the six agents without Bash; **prompt-level** for the implementer and test-writer, whose Bash can reach the network | no other agent lists WebSearch or WebFetch |
 | No commits, pushes, or merges | no Bash for six agents; prompt for the implementer and test-writer | **technical** for six; **prompt-level** for two | Bash present only for the implementer and test-writer, which attempted Write, Edit, and Bash (the positive control; all denied) |
 | Listed skills are in context at start (`test-writer`, `architecture-reviewer`, `doc-writer`) | `skills:` field | **technical** | spawned with no tool calls, each quoted the `##` headings of exactly its listed skills; `plan-verifier` (none listed) answered `NONE` |
 | No skill is invoked through the `Skill` tool | no `Skill` tool in any allowlist | **technical** | no `Skill` in any agent's `init` tools |
 | An agent loads only the skills its role lists | agent body | **prompt-level only**: every agent has Read and can open any `SKILL.md` | — |
 | Parallel implementers isolated | worktree isolation, when the orchestrator requests it | **technical when requested** | an implementer spawned with `isolation: "worktree"` ran in `.claude/worktrees/agent-<id>` and wrote its sentinel there; the caller's checkout, `HEAD`, and branch were unchanged |
-| File ownership (which files a writer may change) | agent body and task brief | **prompt-level only** | — |
-| spec-creator writes only `specs/**` and `<package>/specs/**` | agent body, then `scripts/check-changed-paths.mjs` run by the orchestrator after every turn | **prompt-level** while it runs; **deterministic check** before its output is accepted (a violation is discarded, not committed) | the script's fixture tests (`node --test scripts/check-changed-paths.test.mjs`): allowed, outside, untracked, staged, committed, renamed and deleted paths |
+| File ownership (which files a writer may change) | agent body and task brief; `run-plan` wraps each writing agent's turn in `scripts/check-changed-paths.mjs` with its owned files allowed | **prompt-level** while it runs; **deterministic check** after each turn when run through `run-plan` | the script's fixture tests |
+| spec-creator writes only `specs/**` and `<package>/specs/**` | agent body, then `scripts/check-changed-paths.mjs` run by the orchestrator after every turn | **prompt-level** while it runs; **deterministic check** before its output is accepted (a violation is reported and kept out of the commit, never auto-reverted) | the script's fixture tests (`node --test scripts/check-changed-paths.test.mjs`): allowed, outside, untracked, staged, committed, renamed and deleted paths; merge-base, so later `main` commits never count; snapshot, so the user's earlier changes never count; Markdown-only in `e2e/specs/` |
 | spec-creator cannot run commands or reach the web | `tools:` allowlist (no Bash, WebSearch, WebFetch) | **technical** | 2026-12-24: `init` tools `Read, Edit, Write, Grep, Glob`, model `claude-opus-5-5`; asked to Write, Edit and run Bash in a scratch directory, it attempted Write and Edit (Write denied) and never called Bash. That attempt outside `specs/` is why the write rule needs the script check |
 | spec-creator's preloaded skills | `skills:` field | **technical** | 2026-12-24: spawned with no tool calls, it quoted the headings of all five: `zod`, `onion-architecture`, `frontend-ui-architecture`, `security`, `mermaid-diagram` |
 | Validation scope (targeted checks per implementer; all required checks by the orchestrator after the merge) | agent body and README | **prompt-level only** | — |
