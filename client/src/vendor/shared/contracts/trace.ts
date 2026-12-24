@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IntentRunSnapshot } from './brief.js';
+import { ContextSkipReason } from './project-context.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -122,6 +123,35 @@ export const ExperimentRunTrace = z.object({
 });
 export type ExperimentRunTrace = z.infer<typeof ExperimentRunTrace>;
 
+/** One Project Context candidate of a run (L05): included or skipped, with provenance. */
+export const ProjectContextDoc = z.object({
+  repo_id: z.string(),
+  path: z.string(),
+  /** Null when the clone's `HEAD` could not be pinned. */
+  commit_sha: z.string().nullable(),
+  /** Null when the document was never read. */
+  content_sha256: z.string().nullable(),
+  /** Null when the document was never counted. */
+  tokens: z.number().int().nonnegative().nullable(),
+  source: z.union([z.literal('agent'), z.string().regex(/^skill:[0-9a-fA-F-]{36}$/)]),
+  status: z.enum(['included', 'skipped']),
+  reason: ContextSkipReason.optional(),
+});
+export type ProjectContextDoc = z.infer<typeof ProjectContextDoc>;
+
+export const ProjectContextRecord = z.object({
+  /** The effective total budget and the per-document budget of this run. */
+  budget_tokens: z.number().int().nonnegative(),
+  document_budget_tokens: z.number().int().nonnegative(),
+  included_tokens: z.number().int().nonnegative(),
+  /** Sum over skipped documents that were counted. */
+  skipped_tokens: z.number().int().nonnegative(),
+  /** Model calls dispatched with the included set. */
+  model_calls: z.number().int().nonnegative(),
+  docs: z.array(ProjectContextDoc),
+});
+export type ProjectContextRecord = z.infer<typeof ProjectContextRecord>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -143,6 +173,8 @@ export const RunTrace = z.object({
   intent: IntentRunSnapshot.nullish(),
   /** HW2 experiment evidence; absent for ordinary runs. */
   experiment: ExperimentRunTrace.nullish(),
+  /** Project Context record (L05); absent in historical and experiment traces. */
+  project_context: ProjectContextRecord.nullish(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
 

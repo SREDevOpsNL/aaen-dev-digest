@@ -78,12 +78,34 @@ flowchart TB
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
     blast["blast<br/>/pulls/:id/blast-radius (index only)"]
   end
+  subgraph Context["Project Context"]
+    projectContext["project-context<br/>/repos/:id/context · /repos/:id/context/file<br/>/agents/:id/context · /skills/:id/context"]
+  end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+Project Context serves a repository's Markdown documents at the clone's `HEAD`
+(no fetch) and stores ordered attachment lists. A repo, agent or skill outside
+the workspace is a `404`.
+
+| Route | What |
+|-------|------|
+| `GET /repos/:id/context` | listing: documents with token counts and "used by", not-attachable files, totals |
+| `GET /repos/:id/context/file?path=` | read-only preview of one listed document |
+| `GET` / `PUT /agents/:id/context` | the agent's attachments; `PUT` replaces the whole ordered list (at most 20) |
+| `GET` / `PUT /skills/:id/context` | the same for a skill |
+
+Besides input validation, these answer `422` with a specific code:
+
+| Code | When |
+|------|------|
+| `not_attachable` | preview of a listed file, or a save adding one, that is over 256 KiB or not UTF-8 text |
+| `path_not_found` | a save adds a path that is not a discoverable `.md` document at `HEAD` (the 500-document listing cap does not apply) |
+| `clone_unavailable` | a save adds a path while the repository's clone cannot be read |
 
 ## Environment
 
@@ -98,6 +120,8 @@ flowchart TB
 | `EMBEDDINGS_ENABLED` | `false` | memory/RAG embeddings (OpenAI); off → **zero** OpenAI calls |
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
+| `DEVDIGEST_CONTEXT_TOTAL_TOKENS` | `8000` | token budget for all attached documents in one review prompt |
+| `DEVDIGEST_CONTEXT_DOC_TOKENS` | `4000` | budget per document; an invalid value, or one above the total, resets both to the defaults with a startup warning |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 
