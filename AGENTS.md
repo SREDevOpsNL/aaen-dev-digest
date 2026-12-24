@@ -270,6 +270,7 @@ what the task needs.
 | Untrusted input, secrets | `security`                                                                  |
 | Diagrams in markdown     | `mermaid-diagram`                                                           |
 | Reading/writing insights | `engineering-insights`                                                      |
+| Building an approved plan | `run-plan` (manual), then `workflow-retro` (manual)                        |
 | Before opening a PR      | `pr-self-review` (manual only: a person runs it)                            |
 
 ## Subagents

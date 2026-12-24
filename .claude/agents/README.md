@@ -107,6 +107,11 @@ The L03 runs used an earlier order (tests before review, verifier in parallel
 with nothing after it). The order above puts verification last, so its report
 describes the commit that ships.
 
+Steps 4–7 are packaged as the manual [`run-plan`](../skills/run-plan/SKILL.md)
+skill, so the order is not retyped by hand each time. After a run,
+[`workflow-retro`](../skills/workflow-retro/SKILL.md) measures it per agent,
+subagents included, and writes `docs/retros/`.
+
 **Handoffs by path.** The orchestrator writes each large handoff (the
 research, the plan, the merged diff) to a file once, and passes the path, not
 the text. An agent reads only the part it needs, and a delegating session does

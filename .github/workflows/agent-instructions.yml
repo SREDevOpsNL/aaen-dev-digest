@@ -3,8 +3,8 @@
 # resolvable links and an explicit hierarchy; each has a CLAUDE.md symlink to
 # it, and no other CLAUDE-style file shadows them. Skill-local files such as
 # .claude/skills/*/AGENTS.md are out of scope. Also runs the pr-self-review
-# router's fixture tests and the SDD write-boundary check's tests
-# (scripts/check-changed-paths.mjs). No dependencies: plain Node.
+# router's fixture tests and the tests of the SDD scripts
+# (scripts/check-changed-paths.mjs, scripts/retro-usage.mjs). No dependencies: plain Node.
 #
 # Deliberately not path-filtered: a shadowing file or a renamed link target can
 # arrive in any change, and the check takes seconds.
@@ -38,3 +38,5 @@ jobs:
       - run: node --test .claude/skills/pr-self-review/scripts/route-diff.test.mjs
 
       - run: node --test scripts/check-changed-paths.test.mjs
+
+      - run: node --test scripts/retro-usage.test.mjs

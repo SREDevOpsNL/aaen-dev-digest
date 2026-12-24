@@ -125,7 +125,8 @@ tests inject to find untested behaviour. The last review is
   explicit hierarchy, resolvable links, a `CLAUDE.md` symlink beside each that
   points to it, and no other shadowing `CLAUDE`-style file.
   It is a repository check, not a test suite. The same job runs the fixture
-  tests of the pr-self-review router and of `scripts/check-changed-paths.mjs`,
-  the SDD write-boundary check.
+  tests of the pr-self-review router and of the SDD scripts
+  `scripts/check-changed-paths.mjs` (write boundary) and
+  `scripts/retro-usage.mjs` (retro metrics).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.
