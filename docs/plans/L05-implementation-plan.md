@@ -1,6 +1,6 @@
 # L05 lab plan (v2): the SDD agent chain, then Project Context built with it
 
-**Status:** approved 2026-12-24. Steps 1–2 merged (#102, #103); Step 3 audit in [L05-workflow-audit.md](L05-workflow-audit.md). This is v2; it applies all 12 corrections from the external review ("approve with changes").
+**Status:** approved 2026-12-24. Steps 1–3 merged (#102, #103, #104; audit in [L05-workflow-audit.md](L05-workflow-audit.md)); Step 4 SPEC-06 approved (#105). This is v2; it applies all 12 corrections from the external review ("approve with changes").
 **Checked against:** `origin/main` at `f8bc500`, read only. No API route was called live.
 **Input:** `docs/course-data/L05-spec-driven-development.md` (merged in PR #101): Part 3 (lab), Part 4 (design N6), Part 5 (spec requirements).
 **Decided with you:**
