@@ -34,13 +34,16 @@ flowchart LR
 | Stage | Owner | Input | Output | Gate |
 | --- | --- | --- | --- | --- |
 | Spec | spec-creator | requirements, designs, constraints | `specs/NN-feature.md` or `<package>/specs/NN-feature.md` | **Human approves** (Status `approved`) |
-| Plan | implementation-planner | the approved spec | `docs/plans/<name>-plan.md`, every task tagged with AC IDs | **Human approves** |
+| Plan | implementation-planner | the approved spec | `docs/plans/<name>-plan.md` (`Status: draft`), every task tagged with AC IDs | **Human approves** (`Status: approved`) |
 | Build | run-plan (orchestrator) | the approved plan | commits on a feature branch, a verifier report | the final verifier `PASS` on the final commit |
 | Merge | human | the PR | `main` | CI green, reviews recorded |
 | Retro | workflow-retro | the session transcript | `docs/retros/` | none; proposals only |
 
 spec-creator and implementation-planner run by hand, one at a time, so a
-human reads each output before the next stage spends tokens on it.
+human reads each output before the next stage spends tokens on it. **The
+approved spec and plan are merged to `main` before the build**, because
+`run-plan` cuts its worktree from `origin/main` and checks both status lines
+there.
 
 ## Stage 1: the spec
 
@@ -70,24 +73,44 @@ The template, status vocabulary and naming rule are in
    every AC is atomic and testable, nothing contradicts, and every non-goal is
    explicit.
 
+### Running the spec stage (checklist)
+
+1. Work in a worktree on a docs branch from a fresh `origin/main`.
+2. Save a snapshot of what is already changed (see below).
+3. Start spec-creator with the requirements, the designs and `Round: 1`. It
+   writes no file and returns questions with recommended answers.
+4. If it lists **Research needed**, run `researcher` and keep its findings.
+5. Relay the questions to the human **unchanged**; collect the answers.
+6. Resume the same spec-creator when the client can (`SendMessage`), or start
+   it again with `Round: 2`, the answers and the research.
+7. Run the boundary check. Show the spec and its self-check to the human.
+8. The human sets `Status: approved`; the spec merges to `main` in its own PR.
+
 ### The write boundary is a script, not a prompt
 
-The spec author is told to write only `specs/**` and `<package>/specs/**`. A
-prompt rule is not a permission. After every spec-author turn, the orchestrator
-runs:
+The spec author is told to write only spec files. A prompt rule is not a
+permission: in the 2026-12-24 probe, spec-creator tried to write outside
+`specs/` when asked. The orchestrator wraps every spec-author turn:
 
 ```bash
-node scripts/check-changed-paths.mjs --base origin/main --allow 'specs/**' --allow '*/specs/**'
+node scripts/check-changed-paths.mjs --save-snapshot <scratch>/spec.snap.json   # before the turn
+node scripts/check-changed-paths.mjs --snapshot <scratch>/spec.snap.json \
+  --allow 'specs/**' --allow 'client/specs/**' --allow 'server/specs/**' \
+  --allow 'reviewer-core/specs/**' --allow 'mcp/specs/**' --allow 'e2e/specs/**/*.md'
 ```
 
-It lists every changed, staged and untracked file against the base and exits
-non-zero if any path is outside the allowed globs. A non-zero exit rejects the
-output: the orchestrator reverts the stray files and does not commit.
+Paths are compared with the merge-base of `origin/main` and `HEAD`, so later
+commits on `main` never count, and with the snapshot, so changes that were in
+the checkout before the turn are not the turn's. `e2e/specs/*.flow.json` files
+are **executable tests**, so only Markdown is allowed there. The script only
+reports. On a non-zero exit the orchestrator **does not revert anything**: it
+shows the paths to the human and keeps them out of the commit.
 
 ## Stage 2: the plan
 
 - Verify the requirements first: restate each AC, and ask about anything
   unclear or contradictory before planning.
+- The plan starts with `Status: draft`; only the human sets `approved`.
 - Ask the human whether to run single-agent or multi-agent. **Single agent is
   the default.**
 - Every task names its **AC IDs**, the **files it owns**, its **dependencies**,
@@ -97,18 +120,24 @@ output: the orchestrator reverts the stray files and does not commit.
 - Parallel tasks are allowed only when the plan shows they own disjoint files
   and do not depend on each other. Give their merge order.
 - State the PR boundaries. Each PR carries the tests for the ACs it implements.
+- State the **reviews required**: security-reviewer is required when the spec's
+  Untrusted inputs section is not empty, or when the change touches routes,
+  data access, prompt assembly or secrets.
+- Documentation is a plan task in the PR it describes, so it is written
+  **before** the final verification, never after it.
 - Without a spec, the planner works from a brief and says so.
 
 ## Stage 3: the build (`run-plan`)
 
 ```mermaid
 flowchart LR
-    I[implement] --> R[architecture review<br/>+ security review when named]
+    I[implement] --> R[architecture review<br/>+ security review when required]
     R --> F{findings?}
-    F -- yes, round ≤ 2 --> I
+    F -- yes, fix round ≤ 2 in total --> I
     F -- no --> T[test-writer + validation routing]
+    T -- failure, fix round ≤ 2 in total --> I
     T --> V[final plan-verifier]
-    V -- FAIL --> I
+    V -- FAIL, fix round ≤ 2 in total --> I
     V -- PASS on HEAD --> PR[open PR]
 ```
 
@@ -116,25 +145,42 @@ flowchart LR
    tasks the plan marks independent, each in its own Git worktree with its
    owned files. Worktrees do not isolate the database, ports or Docker volumes,
    so parallel implementers run hermetic checks only.
+   Each writing agent's turn is wrapped in the same snapshot check as the
+   spec author's, with `--allow` for the files its task owns.
 2. **Review.** architecture-reviewer, plus security-reviewer when the plan
-   names it, on the changed files only.
-3. **Fix loop**, at most two rounds. A finding left after round two goes to the
+   requires it. They cannot run Git, so they get the diff as a file
+   (`git diff <merge-base>..HEAD`) and the list of changed files.
+3. **Fix rounds: at most two in total**, whatever caused them: a review
+   finding, a failing check, or a verifier `FAIL`. Each fix is followed by a
+   re-review of the files it changed. What is left after round two goes to the
    human, not into a third round.
-4. **Tests and validation.** test-writer covers the ACs; then the orchestrator
-   runs every check the [validation routing](../../AGENTS.md#validation-routing)
-   requires, once, on the merged result. DB-backed and e2e suites run here.
+4. **Tests and validation.** test-writer covers the ACs and runs only the
+   typecheck and its new test files. Then the orchestrator runs every check the
+   [validation routing](../../AGENTS.md#validation-routing) requires, **once**,
+   on the merged result. DB-backed and e2e suites run here.
 5. **Final verification.** plan-verifier checks every AC against the final
    commit and writes `verified_sha` at the top of its report. **A report whose
    `verified_sha` is not the current `HEAD` is stale.** A later change requires
    another verifier pass, limited to the changed files and the ACs they touch.
 6. **PR.** The PR body links the spec, the plan and the verifier report.
 
+In the PR that completes the spec, the documentation task also sets the spec's
+`Status: implemented` and adds a changelog line, before the final
+verification. That is the only spec edit the build makes.
+
+Subagents do not write `LEARNINGS.md` or `INSIGHTS.md`: they list insight
+candidates in their report, and the orchestrator records the ones that
+qualify.
+
 A gap found during the build goes back into the spec first, with a changelog
 line, then into code.
 
 ## Stage 4: the retro (`workflow-retro`)
 
-Run by hand after a multi-agent run. It reports, per agent and in total:
+Run by hand after a multi-agent run. `run-plan` records the run's start time
+and its transcript path in its hand-over; the retro passes both explicitly
+(`--since`, `--session`), because a later session's transcript is the newest
+one on disk, not the run's. It reports, per agent and in total:
 
 | Metric | Source |
 | --- | --- |

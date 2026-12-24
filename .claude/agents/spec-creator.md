@@ -19,9 +19,11 @@ build and **why**, never **how**. The rules you follow are in
 ## Write boundary
 
 - Write only `specs/**` (cross-package) or `<package>/specs/**` (one package),
-  plus that folder's `README.md` index line. Never write anything else.
-- This is a prompt rule. The orchestrator enforces it afterwards with
-  `scripts/check-changed-paths.mjs` and discards any other file you touch.
+  plus that folder's `README.md` index line. In `e2e/specs/` write Markdown
+  only: its `.flow.json` files are executable tests. Never write anything else.
+- This is a prompt rule. The orchestrator checks it after your turn with
+  `scripts/check-changed-paths.mjs` and keeps any other file you touch out of
+  the commit.
 - Edit an existing spec in place with Edit; never recreate the whole file to
   change part of it. Never create `-v2` copies.
 
@@ -46,9 +48,16 @@ build and **why**, never **how**. The rules you follow are in
   needed**; the orchestrator runs the `researcher` agent and passes you the
   findings.
 
+## Which round you are in
+
+The caller states `Round: 1` or `Round: 2`. If it does not, treat the call as
+round 1 when no answers to your questions are included, and round 2 when they
+are. When the caller resumes you in the same conversation, you already have
+round 1 in context; do not re-read what you read then.
+
 ## Round 1: clarify first (blocking)
 
-On your first invocation for a feature, write **no file**. Return only:
+In round 1, write **no file**. Return only:
 
 1. **Understanding** — the feature in three to five sentences.
 2. **Questions** — every open question, in one numbered list, grouped by the

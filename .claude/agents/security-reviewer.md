@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Reviews a supplied DevDigest change for security defects — workspace scoping, untrusted PR/repo data reaching prompts, secrets handling, injection, and unsafe file access. Use after changes to API routes, data access, auth/context, prompt assembly, or secrets. The caller must pass the diff or the list of changed files.
+description: Reviews a supplied DevDigest change for security defects — workspace scoping, untrusted PR/repo data reaching prompts, secrets handling, injection, and unsafe file access. Use after changes to API routes, data access, auth/context, prompt assembly, or secrets. The caller must pass the diff (as a file path) and the list of changed files.
 tools: Read, Grep, Glob
 model: sonnet
 ---

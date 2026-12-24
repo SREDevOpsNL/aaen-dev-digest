@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildReport, routeFile } from "./route-diff.mjs";
+import { buildReport, checksFor, routeFile } from "./route-diff.mjs";
 
 /** A throwaway repo whose `main` holds one committed file per package. */
 function fixtureRepo() {
@@ -166,4 +166,16 @@ test("routing table: persistence, security and contracts", () => {
   assert.ok(routeFile("reviewer-core/src/prompt.ts").skills.includes("security"));
   assert.deepEqual(routeFile("server/src/vendor/shared/contracts/knowledge.ts").skills, ["zod", "typescript-expert"]);
   assert.deepEqual(routeFile("client/src/vendor/ui/nav.ts").skills, []);
+});
+
+test("mcp/ code routes to the mcp checks from the validation routing", () => {
+  const checks = checksFor([{ path: "mcp/src/tools/list-agents.ts" }]);
+  assert.deepEqual(checks, [{ package: "mcp", cwd: "mcp", commands: ["npm run typecheck", "npm test", "npm run build"] }]);
+});
+
+test("a change to an SDD script re-runs that script's fixture tests", () => {
+  const checks = checksFor([{ path: "scripts/retro-usage.mjs" }]);
+  assert.deepEqual(checks.map((c) => c.package), ["agent-instructions"]);
+  assert.ok(checks[0].commands.includes("node --test scripts/retro-usage.test.mjs"));
+  assert.ok(!checks[0].commands.includes("node --test scripts/check-changed-paths.test.mjs"));
 });

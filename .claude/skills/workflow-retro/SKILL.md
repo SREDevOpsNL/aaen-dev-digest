@@ -1,6 +1,6 @@
 ---
 name: workflow-retro
-description: Workflow skill for a retrospective after a multi-agent DevDigest run — token usage per agent (input, output, cache write, cache read) including nested subagents, models, tool calls, duration and parallel wall time, fix rounds, verification outcome, plus what was hard, easy, duplicated or missed, and proposals. Writes a redacted retro file and a ledger row under docs/retros/. Manual only — run it with /workflow-retro [--since <ISO start>] [--fix-rounds N] [--verification PASS|FAIL] [<short run name>].
+description: Workflow skill for a retrospective after a multi-agent DevDigest run — token usage per agent (input, output, cache write, cache read) including nested subagents, models, tool calls, duration and parallel wall time, fix rounds, verification outcome, plus what was hard, easy, duplicated or missed, and proposals. Writes a redacted retro file and a ledger row under docs/retros/. Manual only — run it with /workflow-retro [--session <transcript>] [--since <ISO start>] [--fix-rounds N] [--verification PASS|FAIL] [<short run name>].
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
@@ -16,7 +16,10 @@ No hook triggers it. It writes only under `docs/retros/` and never commits.
 
 ## 1. Measure (deterministic)
 
-Find this session's transcript. Claude Code stores it at
+Use the transcript path and start time from `/run-plan`'s hand-over when the
+user passes them (`--session`, `--since`): the run may have happened in an
+earlier session than this one. Otherwise, find this session's transcript.
+Claude Code stores it at
 `~/.claude/projects/<cwd with every non-alphanumeric character replaced by "-">/<session-id>.jsonl`;
 the current session is the newest `.jsonl` there:
 
