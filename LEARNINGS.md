@@ -207,6 +207,18 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   (`capability | spec-creator | attempted [Write, Read, Edit], denied [Write,
   Read]`); `node --test scripts/check-changed-paths.test.mjs` (8/8).
 
+- **2026-12-24** — Summing `message.usage` over a Claude Code transcript's
+  `assistant` lines overcounts tokens two to three times: one API response is
+  written as one line per content block (text, each `tool_use`), and every
+  line repeats the same `usage`. Count usage once per `message.id`.
+  Subagents are not in the main transcript: each has
+  `<session-id>/subagents/agent-<id>.jsonl` plus an `agent-<id>.meta.json`
+  (`agentType`, `model`, `spawnDepth`, `toolUseId` = the parent's Agent call,
+  `finished`). Evidence: Claude Code 2.1.318 transcripts of this repository's
+  sessions on 2026-12-24 (plan-verifier: 30 assistant lines, 15 message ids;
+  architecture-reviewer: 42 lines, 16 ids; usage identical within each id);
+  `scripts/retro-usage.mjs` and its fixture test.
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-09-20** — Do not assume that URLs, screenshots, or other source

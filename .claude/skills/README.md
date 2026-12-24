@@ -22,6 +22,8 @@ For Cursor compatibility, create a `.cursor/skills/ → ../.claude/skills` symli
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [engineering-insights](engineering-insights/SKILL.md) | Workflow | Capture non-obvious findings as they emerge and at task wrap-up |
 | [pr-self-review](pr-self-review/SKILL.md) | Workflow | Manual pre-PR review: routes the local diff to the governing skills, runs package checks, reports PASS/WARN/BLOCKED |
+| [run-plan](run-plan/SKILL.md) | Workflow | Manual SDD build stage: implement → review → ≤2 fix rounds → tests and validation → final plan-verifier bound to the commit SHA |
+| [workflow-retro](workflow-retro/SKILL.md) | Workflow | Manual retrospective of a multi-agent run: per-agent tokens, models, tool calls, time, proposals; writes `docs/retros/` |
 
 ## What Are Skills?
 
