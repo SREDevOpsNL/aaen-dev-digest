@@ -194,6 +194,19 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   the docs on a branch cut from current `main`. Evidence: commit `63defcc` on
   `codex/l01-mentor-followup` (13 docs corrected after merge `75bef55`).
 
+- **2026-12-24** — A "write only `specs/`" rule in a subagent's prompt does
+  not stop it writing elsewhere when a caller asks. In the headless capability
+  probe, `spec-creator` (prompt: write only `specs/**` and
+  `<package>/specs/**`) was asked to Write and Edit files in a scratch
+  directory and attempted both; the session's permission mode denied the
+  Write, not the agent. Claude Code's `tools:` allowlist cannot scope paths, so
+  an agent that has Edit or Write needs a check after its turn:
+  `scripts/check-changed-paths.mjs --allow 'specs/**' --allow '*/specs/**'`
+  rejects any changed, staged or untracked path outside the globs. Evidence:
+  `node scripts/probe-dev-agents.mjs --only capability,skills` on 2026-12-24
+  (`capability | spec-creator | attempted [Write, Read, Edit], denied [Write,
+  Read]`); `node --test scripts/check-changed-paths.test.mjs` (8/8).
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-09-20** — Do not assume that URLs, screenshots, or other source
@@ -396,6 +409,17 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   with `LD_LIBRARY_PATH` set to the extracted `usr/lib/x86_64-linux-gnu`.
   `pdfjs-dist` 5 with `@napi-rs/canvas` segfaulted on these files. Evidence:
   [L04 course notes](docs/course-data/L04-mcp-servers-hybrid-patterns.md#sources-and-translation-notes).
+
+- **2026-12-24** — Before rendering a course deck, look for the clean text copy
+  in the course materials folder. `_index/text/*.txt` holds text extracted from
+  font-repaired copies of the decks (`_index/fixed/*.pdf`). For the L05 deck it
+  reads cleanly, while the deck's own text layer is scrambled on 24 of 40 pages.
+  The copy loses table layout: columns run into each other. So render only the
+  table slides, and check them against the text. Lesson videos are not in the
+  study archive: their auto-generated Ukrainian subtitles (`.sbv`) are in the
+  Google Drive export zip kept beside it. Neither source holds an L05 homework
+  assignment. Evidence:
+  [L05 course notes](docs/course-data/L05-spec-driven-development.md#sources-and-translation-notes).
 
 ## Decisions
 

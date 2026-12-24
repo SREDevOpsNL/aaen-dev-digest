@@ -1,8 +1,7 @@
 # specs/ — cross-package
 
-Forward-looking specs for work that spans more than one package. One file per
-feature: `NN-feature-name.md`. Work that lives inside a single package goes in
-that package's `specs/` instead —
+Forward-looking specs for work that spans more than one package. Work that
+lives inside a single package goes in that package's `specs/` instead —
 [client](../client/specs/README.md) ·
 [server](../server/specs/README.md) ·
 [reviewer-core](../reviewer-core/specs/README.md) ·
@@ -17,27 +16,77 @@ indexer; review dispatch and its SSE completion path; finding disposition versus
 GitHub publication; offline degradation when GitHub or the LLM is unreachable;
 authentication, if it is introduced; the Export-to-CI workflow.
 
-Suggested shape:
+Specs are written in the spec stage of the
+[SDD workflow](../docs/workflow/spec-driven-development.md). spec-creator writes
+the **what and why**, implementation-planner turns an approved spec into the
+**how**, and `run-plan` builds it. The rules a spec must meet are in that
+document; the template is below.
+
+Once shipped, set `Status: implemented` and move any durable explanation into
+[`../docs/`](../docs/README.md). **Stale specs are worse than missing ones** —
+an agent reads them as current intent.
+
+## Naming and status
+
+- File: `NN-feature-name.md`, the next free number in this folder, with the
+  feature in kebab-case. A package's `specs/` keeps its own numbering.
+- Spec ID: `SPEC-NN` here, and `<PACKAGE>-SPEC-NN` in a package folder (for
+  example `CLIENT-SPEC-02`).
+- Status: `draft` → `approved` → `implemented`. Only a human sets `approved`.
+  `Supersedes:` names a spec or decision this one replaces.
+- Specs 01–05 predate this template and keep their own status words.
+
+## Template
 
 ```markdown
 # <Feature>
 
-**Status:** draft | agreed | in progress | shipped
-**Packages touched:** server, client
+**Spec ID:** SPEC-NN · **Status:** draft | approved | implemented · **Supersedes:** —
+**Packages touched:** server, client, …
+**Related:** issues, plans, designs
 
-## Problem
-## Scope — in / out
-## Contract changes        <!-- @devdigest/shared, server side first, always -->
-## Acceptance criteria     <!-- how we know it is done -->
+## Problem and user
+Who has the problem, and why it matters now.
+
+## Goals / Non-goals
+Explicit boundaries, including what this feature does NOT do.
+
+## User stories
+- US-1: As a <user>, I want <capability>, so that <outcome>.
+
+## Acceptance criteria (EARS)
+| ID | Requirement | Story | Verify by |
+| --- | --- | --- | --- |
+| AC-1 | When <trigger>, the <system> shall <response>. | US-1 | unit / integration / component / e2e / manual |
+
+EARS patterns: ubiquitous ("The <system> shall …"), event ("When …"),
+state ("While …"), unwanted behaviour ("If …, then the <system> shall …"),
+optional feature ("Where <feature> is enabled, …").
+
+## Edge cases
+## Non-functional requirements
+Measurable: latency, limits, budgets, accessibility, security properties.
+
+## Contracts and interactions
+Contract changes (`@devdigest/shared`, server first), routes, and calls between
+modules. Diagrams are allowed. No implementation detail.
+
+## Inputs and provenance
+Each input tagged `[reused: <module>]`, `[deterministic: <module>]` or
+`[new: N LLM calls]`.
+
+## Untrusted inputs
+Which inputs are someone else's text, and how they stay data.
+
+## Deviations from the design
+What differs from the design or course material, and why.
+
 ## Open questions
+- [NEEDS CLARIFICATION: …] — none may remain when Status is `approved`.
+
+## Changelog
+- YYYY-MM-DD — what changed and why.
 ```
-
-Once shipped, either delete the spec or set `Status: shipped` and move any
-durable explanation into [`../docs/`](../docs/README.md). **Stale specs are worse
-than missing ones** — an agent reads them as current intent.
-
-A richer template and a formal status vocabulary can come later, when the first
-real spec shows what is actually missing from this one.
 
 ## Index
 

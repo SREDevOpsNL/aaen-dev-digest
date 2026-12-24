@@ -135,6 +135,7 @@ prove that the evaluation ran or that an entry was written.
 | E2E (hermetic)  | `cd e2e && npm run e2e:hermetic`                              |
 | MCP server      | `cd mcp && npm ci && npm run typecheck \| test \| build`      |
 | Agent guidance  | `node scripts/verify-agent-instructions.mjs`                  |
+| Write boundary  | `node scripts/check-changed-paths.mjs --allow '<glob>' …`     |
 
 Flags for `dev.sh`: `--no-seed` · `--no-client` · `--db-only` · `--help`.
 
@@ -278,17 +279,20 @@ Specialised roles for our own engineering work live in
 loads as subagents. Any other agent can use the body as a role prompt. The
 [agents README](.claude/agents/README.md) gives each agent's handoff contract,
 the orchestration order, the parallel-write boundaries, and which rules are
-technically enforced.
+technically enforced. Feature work follows the client-neutral
+[SDD workflow](docs/workflow/spec-driven-development.md): spec, human
+approval, plan, human approval, build, final verification.
 
 | Subagent                 | Use for                                                       | Tools                                           |
 | ------------------------ | ------------------------------------------------------------- | ----------------------------------------------- |
+| `spec-creator`           | writing a feature spec (what and why), `specs/` files only    | `Read`, `Grep`, `Glob`, `Edit`, `Write`         |
 | `researcher`             | answering a scoped question with cited findings, web included | `Read`, `Grep`, `Glob`, `WebSearch`, `WebFetch` |
-| `implementation-planner` | turning an approved brief into a plan, without writing code   | `Read`, `Grep`, `Glob`                          |
+| `implementation-planner` | turning an approved spec or brief into a plan, without code   | `Read`, `Grep`, `Glob`                          |
 | `implementer`            | carrying out one plan task in the files it owns, validated    | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob` |
 | `test-writer`            | writing tests for an implemented change, test files only      | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob` |
 | `architecture-reviewer`  | reviewing a supplied change against architecture conventions  | `Read`, `Grep`, `Glob`                          |
 | `security-reviewer`      | reviewing a supplied change for DevDigest security defects    | `Read`, `Grep`, `Glob`                          |
-| `plan-verifier`          | checking a change against every requirement of its plan       | `Read`, `Grep`, `Glob`                          |
+| `plan-verifier`          | checking the final commit against every AC and plan item      | `Read`, `Grep`, `Glob`                          |
 | `doc-writer`             | writing docs and Mermaid diagrams for a verified change       | `Read`, `Edit`, `Write`, `Grep`, `Glob`         |
 
 The `tools` allowlist removes write and shell access from the read-only agents;
