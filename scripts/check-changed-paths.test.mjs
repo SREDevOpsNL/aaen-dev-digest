@@ -1,0 +1,131 @@
+// node --test scripts/check-changed-paths.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { check, globToRegExp, matchesAny } from "./check-changed-paths.mjs";
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "check-changed-paths.mjs");
+const SPEC_GLOBS = ["specs/**", "*/specs/**"];
+
+/** A throwaway repo whose `main` holds a spec, a doc and a source file. */
+function fixtureRepo() {
+  const dir = mkdtempSync(path.join(tmpdir(), "check-changed-paths-"));
+  const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.invalid");
+  git("config", "user.name", "check-changed-paths test");
+  write(dir, "specs/01-old.md", "# old\n");
+  write(dir, "docs/guide.md", "# guide\n");
+  write(dir, "server/src/app.ts", "export {};\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "base");
+  git("checkout", "-q", "-b", "feature");
+  return { dir, git, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+function write(dir, file, content) {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  writeFileSync(path.join(dir, file), content);
+}
+
+function withRepo(fn) {
+  const repo = fixtureRepo();
+  try {
+    fn(repo);
+  } finally {
+    repo.cleanup();
+  }
+}
+
+const run = (dir, args) => spawnSync(process.execPath, [SCRIPT, "--cwd", dir, "--base", "main", ...args], { encoding: "utf8" });
+
+test("glob semantics: ** spans directories, * stays in one segment", () => {
+  assert.ok(globToRegExp("specs/**").test("specs/06-x.md"));
+  assert.ok(globToRegExp("specs/**").test("specs/sub/dir/x.md"));
+  assert.ok(globToRegExp("*/specs/**").test("client/specs/02-x.md"));
+  assert.ok(!globToRegExp("*/specs/**").test("a/b/specs/x.md"));
+  assert.ok(!globToRegExp("specs/**").test("docs/specs/x.md"));
+  assert.ok(globToRegExp("**/README.md").test("README.md"));
+  assert.ok(globToRegExp("**/README.md").test("a/b/README.md"));
+  assert.ok(!globToRegExp("specs/*.md").test("specs/a/b.md"));
+  assert.ok(!matchesAny("specsX/a.md", ["specs/**"]));
+});
+
+test("an allowed new spec and an edited spec pass", () => {
+  withRepo(({ dir }) => {
+    write(dir, "specs/06-new.md", "# new\n");
+    write(dir, "specs/01-old.md", "# old, edited\n");
+    write(dir, "client/specs/02-x.md", "# client spec\n");
+    const r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, []);
+    assert.deepEqual(r.paths, ["client/specs/02-x.md", "specs/01-old.md", "specs/06-new.md"]);
+    const cli = run(dir, ["--allow", "specs/**", "--allow", "*/specs/**"]);
+    assert.equal(cli.status, 0, cli.stderr);
+  });
+});
+
+test("an edit outside the allowed globs fails", () => {
+  withRepo(({ dir }) => {
+    write(dir, "specs/06-new.md", "# new\n");
+    write(dir, "server/src/app.ts", "export const x = 1;\n");
+    const cli = run(dir, ["--allow", "specs/**"]);
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /server\/src\/app\.ts/);
+    assert.doesNotMatch(cli.stderr, /specs\/06-new\.md/);
+  });
+});
+
+test("an untracked file outside the allowed globs fails", () => {
+  withRepo(({ dir }) => {
+    write(dir, "notes.txt", "scratch\n");
+    const r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, ["notes.txt"]);
+  });
+});
+
+test("staged and committed changes count, not only the working tree", () => {
+  withRepo(({ dir, git }) => {
+    write(dir, "docs/guide.md", "# staged\n");
+    git("add", "docs/guide.md");
+    write(dir, "server/src/committed.ts", "export {};\n");
+    git("add", "server/src/committed.ts");
+    git("commit", "-q", "-m", "on feature");
+    write(dir, "docs/guide.md", "# staged\n"); // unchanged since staging
+    const r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, ["docs/guide.md", "server/src/committed.ts"]);
+  });
+});
+
+test("a rename out of an allowed folder fails on its new path; a delete counts too", () => {
+  withRepo(({ dir, git }) => {
+    git("mv", "specs/01-old.md", "docs/01-old.md");
+    let r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, ["docs/01-old.md"]);
+    git("mv", "docs/01-old.md", "specs/01-old.md");
+    git("rm", "-q", "docs/guide.md");
+    r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, ["docs/guide.md"]);
+  });
+});
+
+test("subagent worktrees under .claude/worktrees never count", () => {
+  withRepo(({ dir }) => {
+    write(dir, ".claude/worktrees/agent-1/server/src/x.ts", "export {};\n");
+    const r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.paths, []);
+  });
+});
+
+test("usage errors and a bad base exit 2", () => {
+  withRepo(({ dir }) => {
+    assert.equal(run(dir, []).status, 2);
+    assert.equal(run(dir, ["--allow"]).status, 2);
+    assert.equal(run(dir, ["--allow", "specs/**", "--bogus"]).status, 2);
+    const bad = spawnSync(process.execPath, [SCRIPT, "--cwd", dir, "--base", "no-such-ref", "--allow", "specs/**"], { encoding: "utf8" });
+    assert.equal(bad.status, 2);
+  });
+});
