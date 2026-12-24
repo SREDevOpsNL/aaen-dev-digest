@@ -397,6 +397,17 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   `pdfjs-dist` 5 with `@napi-rs/canvas` segfaulted on these files. Evidence:
   [L04 course notes](docs/course-data/L04-mcp-servers-hybrid-patterns.md#sources-and-translation-notes).
 
+- **2026-12-24** — Before rendering a course deck, look for the clean text copy
+  in the course materials folder. `_index/text/*.txt` holds text extracted from
+  font-repaired copies of the decks (`_index/fixed/*.pdf`). For the L05 deck it
+  reads cleanly, while the deck's own text layer is scrambled on 24 of 40 pages.
+  The copy loses table layout: columns run into each other. So render only the
+  table slides, and check them against the text. Lesson videos are not in the
+  study archive: their auto-generated Ukrainian subtitles (`.sbv`) are in the
+  Google Drive export zip kept beside it. Neither source holds an L05 homework
+  assignment. Evidence:
+  [L05 course notes](docs/course-data/L05-spec-driven-development.md#sources-and-translation-notes).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at
