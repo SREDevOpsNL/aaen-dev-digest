@@ -26,13 +26,13 @@ pnpm test         # vitest + jsdom, fetch mocked — no API needed
 - **No direct access to Postgres, git, GitHub, or any LLM provider.** Every piece
   of server data arrives over the typed API client.
 - App Router. Pages (`src/app/**/page.tsx`) stay thin; feature logic lives in
-  colocated `_components/<Name>/` folders. Coverage is partial today — 9 of 30
-  component folders have a colocated `*.test.tsx` — so treat this as the going
+  colocated `_components/<Name>/` folders. Coverage is partial today — many
+  component folders have no colocated `*.test.tsx` — so treat this as the going
   rule for new work: a new non-trivial feature component gets its own
   `*.test.tsx` next to it. Do not infer from a missing test that the folder is
   untested by design.
-- All data access goes through a hook in `src/lib/hooks/*`
-  (`agents`, `core`, `repo-intel`, `reviews`, `trace`), which calls
+- All data access goes through a hook in `src/lib/hooks/*` (one file per
+  domain, listed in [UI architecture](docs/ui-architecture.md#data-layer)), which calls
   `src/lib/api.ts`. Components never call `fetch` directly.
 - Server state is TanStack Query. Do not mirror it into `useState`.
 - User-facing strings go through `next-intl` — add them to
@@ -61,8 +61,8 @@ pnpm test         # vitest + jsdom, fetch mocked — no API needed
 
 ## Skills
 
-`next-best-practices`, `react-best-practices`, `react-testing-library`,
-`typescript-expert`, `zod`, and `security` when a screen renders untrusted PR
+`frontend-ui-architecture`, `next-best-practices`, `react-best-practices`,
+`react-testing-library`, `typescript-expert`, `zod`, and `security` when a screen renders untrusted PR
 content.
 
 ## Read when

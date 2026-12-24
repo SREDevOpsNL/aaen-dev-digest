@@ -4,7 +4,7 @@ Local-first AI pull-request review. DevDigest started as the **course starter
 template**: a minimal-but-working tool that does one thing end to end — **import
 a PR and run an agent review on it** — and every course lesson adds one feature
 back (see [_What you build in the course_](#what-you-build-in-the-course)). This
-fork has built L01, L02 and the Intent half of L03 on top of the starter. The
+fork has built L01, L02, the Intent half of L03, and L04 on top of the starter. The
 [product boundary](docs/ai-context/01_PRODUCT_BOUNDARY.md) is the authority on
 what is operational and what is only scaffolded.
 
@@ -18,6 +18,7 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
+| `mcp/`           | `@devdigest/mcp`            | `devdigest-mcp`: stdio MCP server over the HTTP API   | —    |
 | `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
@@ -54,6 +55,8 @@ flowchart LR
   ENGINE["reviewer-core/<br/>diff + repo map → prompt → LLM<br/>→ structured findings → grounding gate"]
   LLM["LLM<br/>OpenRouter (seeded agents) · OpenAI · Anthropic"]
   API -->|"run review"| ENGINE
+  AGENT["Claude Code<br/>(any MCP client)"] -->|"stdio"| MCP["mcp/<br/>devdigest-mcp"]
+  MCP -->|"REST"| API
   ENGINE --> LLM
 
   SHARED["@devdigest/shared<br/>Zod contracts"]
@@ -79,7 +82,8 @@ Each package has its own README with deeper diagrams:
 [`client`](client/README.md) (UI route map) ·
 [`server`](server/README.md) (API map) ·
 [`reviewer-core`](reviewer-core/README.md) (review pipeline) ·
-[`e2e`](e2e/README.md).
+[`e2e`](e2e/README.md) ·
+[`mcp`](mcp/README.md) (tools and configuration).
 
 ## What works today
 
@@ -116,6 +120,11 @@ Added in this fork:
   freshness on the PR Overview, passed to reviewers as untrusted data. Its
   effect on review quality is experimental — see
   [L03 intent evaluation](docs/plans/L03-intent-evaluation.md).
+- **L04** — **`devdigest-mcp`**, a stdio MCP server that lets Claude Code list
+  the agents, run a review, and read findings, conventions and the blast radius
+  ([setup](mcp/README.md)); and **Blast Radius**, a PR's direct callers and
+  affected endpoints from the repository index, with no LLM call. Blast Radius
+  has an API route and an MCP tool, but no screen in the studio.
 
 Not operational: automatic reviews (reviews are started manually) and
 publishing the AI review to GitHub as a review event. The
@@ -195,6 +204,7 @@ cd ../client && pnpm install && pnpm dev               # web on :3000
 - `client/`: `dev` · `build` · `start` · `lint` · `test` · `typecheck`
 - `reviewer-core/` (npm): `test` · `typecheck`
 - `e2e/` (npm): `test` · `e2e:hermetic` · `typecheck`
+- `mcp/` (npm): `build` · `start` · `test` · `typecheck`
 - root: `./scripts/e2e.sh` (hermetic browser run) ·
   `node scripts/verify-agent-instructions.mjs` (agent instruction files)
 
@@ -210,6 +220,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
+| mcp (unit + built server over stdio) | `mcp.yml` | no |
 | agent instruction files | `agent-instructions.yml` | no |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers

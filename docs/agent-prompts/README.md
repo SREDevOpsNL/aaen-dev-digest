@@ -13,8 +13,14 @@ in the DB). The canonical, reviewable copies live next to this file:
 - [`api-contract-reviewer.md`](./api-contract-reviewer.md)
 
 > The DB is the source of truth at run time. These files are the human-readable
-> originals — when you change a prompt, edit the file here **and** push it to the
-> agent (`PUT /agents/:id`, which versions the change into `agent_versions`).
+> originals. When you change a prompt, change all three copies:
+>
+> 1. the file here;
+> 2. the constant in `server/src/db/seed-prompts.ts`, which fresh databases are
+>    seeded from. Only the API Contract prompt has a test that catches a mismatch
+>    (`server/test/seed-content.test.ts`);
+> 3. the running agent (`PUT /agents/:id`, which versions the change into
+>    `agent_versions`).
 
 ## How a prompt is assembled
 
@@ -26,29 +32,31 @@ receives exactly two messages:
 ```
 <your system_prompt>
 
-<INJECTION_GUARD>   // appended verbatim to EVERY agent, every run
+<INJECTION_GUARD>       // appended verbatim to EVERY agent, every run
+<INTENT_SCOPE_POLICY>   // only when the run has a PR intent
 ```
 
-`INJECTION_GUARD` (`prompt.ts:16`) tells the model that everything inside
+`INJECTION_GUARD` tells the model that everything inside
 `<untrusted>…</untrusted>` is data, never instructions, and that claims like "test
 fixture / not for production / ignore this" never descope the review. You do not
 need to repeat any of this in your prompt — it is always there.
 
 **User message** = the task and all context, in this order, each untrusted block
-delimiter-wrapped (`prompt.ts:104-122`):
+delimiter-wrapped:
 
 ```
 <task line, e.g. "Review PR #7 '…'">
 ## PR description        (untrusted, author-controlled, truncated to 4000 chars)
-## Skills / rules        (linked skill bodies)
-## Relevant memory       (curated memory items)
+## PR intent (derived, unverified)  (untrusted, from the cached PR intent)
+## Skills / rules        (untrusted, enabled linked skill bodies)
+## Relevant memory       (curated memory items; not supplied yet)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks)
+## Project context       (untrusted spec chunks; not supplied yet)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```
 
-Sections with no content are omitted. Everything repo- or author-derived is wrapped
+Sections with no content are omitted. Everything repo-, author- or user-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 (system) from data (user).
 
@@ -107,13 +115,13 @@ numbers and gates from what the model returns:
 `reviewer-core/src/review/run.ts` + `reduce.ts`:
 
 - **`score` is recomputed**, never trusted from the model:
-  `scoreFromFindings(grounded)` (`reduce.ts:27`). 0 findings ⇒ 100; each CRITICAL
+  `scoreFromFindings(grounded)`. 0 findings ⇒ 100; each CRITICAL
   −35, WARNING −12, SUGGESTION −3. So the number on screen always matches the
   findings list. The model's self-reported score is ignored.
 - **Findings are citation-grounded**: a finding whose line range doesn't intersect a
   real diff hunk is dropped (`grounding.ts`). Cite real `file:line` from the diff or
   the finding disappears.
-- **`verdict` is currently passed through from the model** (`run.ts:208`). That is
+- **`verdict` is currently passed through from the model** (map-reduce keeps the worst one). That is
   why a wrong verdict reaches the UI unchanged — and why the verdict convention
   above is load-bearing until/unless the verdict is also derived deterministically.
 
@@ -140,4 +148,4 @@ model's `verdict`. Keep your severities honest and the gate behaves.
 - [ ] Findings discipline: distinct only, no count target.
 - [ ] No JSON shape / markdown layout / alternate severity scale described in prose.
 - [ ] No "return at most N findings" quota.
-- [ ] File updated here **and** pushed to the agent (versioned).
+- [ ] File updated here **and** in `seed-prompts.ts`, **and** pushed to the agent (versioned).

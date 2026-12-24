@@ -262,11 +262,14 @@ what the task needs.
 | Working on               | Skills                                                                      |
 | ------------------------ | --------------------------------------------------------------------------- |
 | `client/`                | `next-best-practices`, `react-best-practices`, `react-testing-library`      |
+| Client code placement    | `frontend-ui-architecture`                                                  |
 | `server/`                | `fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design` |
+| Server module boundaries | `onion-architecture`                                                        |
 | Any TypeScript or Zod    | `typescript-expert`, `zod`                                                  |
 | Untrusted input, secrets | `security`                                                                  |
 | Diagrams in markdown     | `mermaid-diagram`                                                           |
 | Reading/writing insights | `engineering-insights`                                                      |
+| Before opening a PR      | `pr-self-review` (manual only: a person runs it)                            |
 
 ## Subagents
 

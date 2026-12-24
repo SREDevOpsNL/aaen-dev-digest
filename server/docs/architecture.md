@@ -51,8 +51,8 @@ Migrations do **not** run on boot (see [Data](#data-migrations-and-seed)).
 statically (no filesystem autoload, so tsx, the bundler, and vitest share one
 code path). Registered today: `settings`, `repos`, `pulls`, `polling`,
 `workspace`, `agents`, `reviews`, and `repoIntel` (the starter set), plus
-`skills` and `conventions` (L02), `intent` (L03), and `experiments` (the gated
-HW2 experiment runner).
+`skills` and `conventions` (L02), `intent` (L03), `blast` (L04), and
+`experiments` (the gated HW2 experiment runner).
 
 A module is a Fastify plugin in `modules/<name>/routes.ts`. Larger modules
 split by role; `reviews` is the fullest example:
@@ -81,11 +81,10 @@ that constructs adapters:
 - **Lazy and cached:** `git`, `codeIndex`, `repoIntel`, `depgraph`,
   `tokenizer`, `priceBook`, and the shared `agentsRepo`, `reviewRepo`, and
   `reposRepo` (`container.ts:93-149`).
-- **Lazy and secret-backed:** `github()` (`container.ts:162`), `llm(id)`
-  (`container.ts:179`), and `embedder()` (`container.ts:210`). Each one throws
+- **Lazy and secret-backed:** `github()`, `llm(id)`, and `embedder()`. Each one throws
   `ConfigError` when its key is missing; `embedder()` also throws when
   `EMBEDDINGS_ENABLED` is off, before any OpenAI client exists.
-  `invalidateSecretCaches()` (`container.ts:229`) drops the cached clients after
+  `invalidateSecretCaches()` drops the cached clients after
   Settings saves a key.
 
 Tests pass `ContainerOverrides` (mock LLM, git, GitHub, repo-intel, …) through
