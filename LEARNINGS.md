@@ -194,6 +194,19 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   the docs on a branch cut from current `main`. Evidence: commit `63defcc` on
   `codex/l01-mentor-followup` (13 docs corrected after merge `75bef55`).
 
+- **2026-12-24** — A "write only `specs/`" rule in a subagent's prompt does
+  not stop it writing elsewhere when a caller asks. In the headless capability
+  probe, `spec-creator` (prompt: write only `specs/**` and
+  `<package>/specs/**`) was asked to Write and Edit files in a scratch
+  directory and attempted both; the session's permission mode denied the
+  Write, not the agent. Claude Code's `tools:` allowlist cannot scope paths, so
+  an agent that has Edit or Write needs a check after its turn:
+  `scripts/check-changed-paths.mjs --allow 'specs/**' --allow '*/specs/**'`
+  rejects any changed, staged or untracked path outside the globs. Evidence:
+  `node scripts/probe-dev-agents.mjs --only capability,skills` on 2026-12-24
+  (`capability | spec-creator | attempted [Write, Read, Edit], denied [Write,
+  Read]`); `node --test scripts/check-changed-paths.test.mjs` (8/8).
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-09-20** — Do not assume that URLs, screenshots, or other source

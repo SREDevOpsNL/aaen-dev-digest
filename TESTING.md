@@ -124,6 +124,8 @@ tests inject to find untested behaviour. The last review is
   without a path filter or dependencies: the six canonical project/package `AGENTS.md` files are regular files, an
   explicit hierarchy, resolvable links, a `CLAUDE.md` symlink beside each that
   points to it, and no other shadowing `CLAUDE`-style file.
-  It is a repository check, not a test suite.
+  It is a repository check, not a test suite. The same job runs the fixture
+  tests of the pr-self-review router and of `scripts/check-changed-paths.mjs`,
+  the SDD write-boundary check.
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.
