@@ -1,6 +1,6 @@
 # Project Context
 
-**Spec ID:** SPEC-06 · **Status:** draft · **Supersedes:** —
+**Spec ID:** SPEC-06 · **Status:** approved · **Supersedes:** —
 **Packages touched:** server, client, shared contracts (`@devdigest/shared`). No reviewer-core change.
 **Related:** [L05 implementation plan](../docs/plans/L05-implementation-plan.md) (decisions 6–13 are fixed constraints here) · [L05 notes](../docs/course-data/L05-spec-driven-development.md) Part 3 Step 2a–2b, Part 4 "N6 Project Context" · [SPEC-01 Skills](01-skills-for-review-agents.md) · [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) row "Project context / specs" (Scaffolded today)
 
@@ -251,3 +251,4 @@ sequenceDiagram
 ## Changelog
 
 - 2026-12-24: First draft from the lab's five user stories, decisions 6–13 of the L05 plan, the lab's settled answers, the 40 round-1 answers (all accepted as recommended), and the human's added constraint that loading be reusable (US-6).
+- 2026-12-24: Approved by the human, including AC-46 (later, smaller documents are still tried), AC-48 (`unavailable` when the clone cannot be read) and AC-56 (record kept on failed or cancelled runs).
