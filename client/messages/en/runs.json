@@ -60,6 +60,29 @@
       "search": "Search in this block…",
       "noMatches": "No matches for “{q}”."
     },
+    "context": {
+      "title": "Project Context",
+      "empty": "No project context attached",
+      "summary": "included {included, number} / budget {budget, number} tokens · {skipped, number} skipped",
+      "agent": "agent",
+      "skill": "skill: {name}",
+      "deletedSkill": "deleted skill",
+      "unnamedSkill": "skill",
+      "tokens": "{count, plural, one {# token} other {# tokens}}",
+      "included": "included",
+      "skipped": "skipped: {reason}",
+      "open": "Open",
+      "openLabel": "Open the text of {path}",
+      "reason": {
+        "missing": "missing at the commit",
+        "too_large": "over 256 KB",
+        "not_text": "not UTF-8 text",
+        "empty": "empty (0 tokens)",
+        "over_document_budget": "over document budget: {tokens, number} > {budget, number}",
+        "over_total_budget": "over total budget: {tokens, number} > {budget, number}",
+        "unavailable": "the clone could not be read"
+      }
+    },
     "tools": {
       "args": "args",
       "result": "result",

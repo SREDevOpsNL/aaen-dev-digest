@@ -3,6 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Icon, Tabs } from "@devdigest/ui";
+import { ContextTab } from "@/components/project-context/ContextTab/ContextTab";
 import type { Skill } from "@devdigest/shared";
 import { SKILL_TABS, SKILL_TYPE_COLORS } from "../../constants";
 import { skillStyles as s } from "../../styles";
@@ -32,6 +33,7 @@ export function SkillEditor({ skill, tab, onTab }: { skill: Skill; tab: string; 
       <div style={s.tabBody}>
         {tab === "config" && <ConfigTab skill={skill} />}
         {tab === "preview" && <PreviewTab skill={skill} />}
+        {tab === "context" && <ContextTab key={skill.id} kind="skill" ownerId={skill.id} />}
         {tab === "evals" && <ScaffoldTab kind="evals" />}
         {tab === "stats" && <ScaffoldTab kind="stats" />}
         {tab === "versions" && <VersionsTab skill={skill} />}

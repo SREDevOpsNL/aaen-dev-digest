@@ -446,6 +446,16 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   Evidence: this session's transcript
   (`~/.claude/projects/-home-dmitri-projects-aaen-dev-digest-l01-feature--claude-worktrees-l05-6a-project-context-80bd45/7d70d6de-f0e6-46c4-8399-03b517e4081c.jsonl`).
 
+- **2026-12-25** — The run trace's Project Context section finds each
+  document's sent text by parsing the `<untrusted source="spec-<i>">` fences in
+  `prompt_assembly.specs`, a format `reviewer-core` owns and `@devdigest/shared`
+  does not describe. Splitting is sound only because `wrapUntrusted` escapes
+  the exact `</untrusted>` closer. Any change to `wrapUntrusted` (the planned
+  fence hardening, plan §12 row 5) must update the client helper too: no type
+  or test outside the client fails, and the Open actions silently disappear.
+  Evidence: `reviewer-core/src/prompt.ts` (`wrapUntrusted`),
+  `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/ProjectContextSection/helpers.ts`.
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

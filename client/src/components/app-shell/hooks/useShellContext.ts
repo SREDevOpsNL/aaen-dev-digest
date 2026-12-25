@@ -4,11 +4,19 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ShellContext } from "@devdigest/ui";
+import { resolveHref, type ShellContext } from "@devdigest/ui";
 import { useTheme } from "../../../lib/theme";
 import { useActiveRepo } from "../../../lib/repo-context";
 import { usePulls, useDeleteRepo } from "../../../lib/hooks";
 import { activeKeyFor, toShellRepo } from "../helpers";
+
+/** The sidebar renders every NAV item, so the app's Link hides Project Context
+    when there is no repository to open it for (AC-21). */
+const HIDDEN_HREF = resolveHref("/repos/:repoId/context", null);
+
+function ShellLink(props: React.ComponentProps<NonNullable<ShellContext["Link"]>>) {
+  return props.href === HIDDEN_HREF ? null : React.createElement(Link, props);
+}
 
 interface ShellContextOptions {
   onOpenCommandPalette: () => void;
@@ -59,7 +67,7 @@ export function useShellContext({ onOpenCommandPalette }: ShellContextOptions): 
 
   return React.useMemo<ShellContext>(
     () => ({
-      Link,
+      Link: ShellLink,
       activeKey: activeKeyFor(pathname),
       repoId,
       repos: repos.map(toShellRepo),

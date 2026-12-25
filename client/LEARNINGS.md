@@ -43,6 +43,43 @@ correction. Genuinely cross-package findings belong in
   `client/src/app/repos/[repoId]/conventions/_components/ConventionCard/ConventionCard.test.tsx`
   ("renders evidence as a link only when evidenceHref is given").
 
+- **2026-12-25** — Rendering untrusted Markdown with `react-markdown` 9 and
+  `remark-gfm`, no `rehype-raw`: raw HTML already becomes text nodes, so no
+  extra rehype step is needed (block HTML lands as a bare text node, so assert
+  it with `toHaveTextContent`, not `getByText`). With an identity
+  `urlTransform`, safety rests on the `a` and `img` overrides alone. Three traps:
+  - an allow-listed scheme does not make a link absolute: `http:/settings` and
+    `http:agents` resolve against the studio's own origin when the page scheme
+    matches, so return `new URL(value).href`, never the raw string;
+  - footnote ids use the fixed `user-content-` prefix, so two previews on one
+    page share ids; give each its own `remarkRehypeOptions.clobberPrefix`
+    (from `useId`) and keep in-page only fragments with that prefix. The
+    `footnote-label` heading id stays unprefixed;
+  - spreading the remaining `a` props also passes the link `title`, a
+    spoofable tooltip; delete it.
+  Evidence: `client/src/components/project-context/DocPreview/DocPreview.tsx`,
+  `DocPreview/helpers.ts` (`resolveDocHref`), `DocPreview/helpers.test.ts`;
+  `node -e 'new URL("http:/settings","http://localhost:3000/x").href'` →
+  `http://localhost:3000/settings`.
+
+- **2026-12-25** — `lib/providers.tsx` registers a `MutationCache` whose
+  `onError` toasts every failed mutation, so a component that also toasts in
+  its own `onError` shows two; a test needs the real `Providers` to see it.
+  For optimistic lists, render `mutation.variables` while `isPending` instead of
+  copying server state into `useState`: the list reverts by itself on error.
+  Evidence: `client/src/lib/providers.tsx:41`,
+  `client/src/components/project-context/ContextTab/ContextTab.tsx`
+  (optimistic list) versus `SkillsTab.tsx` (`useState` copy).
+
+- **2026-12-25** — `NAV` has three consumers: the vendored `Sidebar`,
+  `useShellCommands.ts` (command palette "Go to") and `useGlobalShortcuts.ts`.
+  The app-supplied `Link` wrapper in `useShellContext.ts`, which hides Project
+  Context when no repository is in context, affects the sidebar only; the
+  palette still offers "Go to Project Context" to `/repos/_/context`, as it
+  already does for Pulls and Conventions. A hide rule must be applied per
+  consumer. Evidence: `client/src/components/app-shell/hooks/useShellContext.ts`
+  (`ShellLink`), `useShellCommands.ts:21-28`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes
