@@ -127,6 +127,7 @@ Besides input validation, these answer `422` with a specific code:
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `DEVDIGEST_CONTEXT_TOTAL_TOKENS` | `8000` | token budget for all attached documents in one review prompt |
 | `DEVDIGEST_CONTEXT_DOC_TOKENS` | `4000` | budget per document; an invalid value, or one above the total, resets both to the defaults with a startup warning |
+| `DEVDIGEST_RATE_LIMIT_MAX` | `120` | global API rate limit per client per minute; the e2e flow runs set `1000`, and routes with their own limit keep it. An invalid value falls back to `120` with a startup warning |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 

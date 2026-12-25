@@ -41,6 +41,17 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   `devdigest-hw2f-d5b65f48`; `scripts/e2e.sh` (`cleanup` trap,
   `docker rm -f`).
 
+- **2026-12-25** — `scripts/e2e.sh` isolates the database, the ports and (since
+  L05 PR 6c) the clone directory, but not credentials. The API still reads
+  `server/.env`, `~/.devdigest/secrets.json` and the shell environment, so
+  ordinary page loads call GitHub with the operator's token (the PR list
+  backfill in `server/src/modules/pulls/routes.ts`), and the agent editor's
+  Config tab lists models from the LLM providers with the operator's keys. No
+  model is called. `HttpError: Bad credentials` in the hermetic API log means a
+  stale operator token, not a flow defect. Evidence: 96 such lines in one
+  16/16 run on 2026-12-25; `server/src/adapters/secrets/local.ts:36-41` (stored
+  value, then env); `GET /providers/:id/models` (`server/src/modules/agents/routes.ts`).
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-10-17** — `agent-browser drag <src> <tgt>` cannot exercise native
@@ -94,6 +105,38 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   (`WEB_HOST_ARGS`, `assert_loopback_listeners`),
   `server/test/experiment-loopback.test.ts`; a probe of `next dev -H 127.0.0.1`
   on port 3298 (2026-10-22).
+
+- **2026-12-25** — Four facts for a flow that needs a git clone (flow 15,
+  L05 PR 6c):
+  - **CI does not run `scripts/e2e.sh`.** `.github/workflows/e2e-web.yml` boots
+    its own stack, so a precondition added only to the script passes locally
+    and fails in CI. Put it in a helper both call
+    (`scripts/e2e-fixture-clone.sh`) and add the helper to the workflow's path
+    filters. In CI, export the directory through `$GITHUB_ENV`: the `runner`
+    context (`runner.temp`) is not allowed in workflow- or job-level `env:`.
+  - **A fixture commit can be made byte-identical on every machine.** You need
+    fixed author and committer identity and dates, `GIT_CONFIG_GLOBAL=/dev/null`,
+    `GIT_CONFIG_NOSYSTEM=1`, `GIT_ATTR_NOSYSTEM=1`, `init --template=`, and
+    `-c core.hooksPath=/dev/null -c core.excludesFile=/dev/null
+    -c core.attributesFile=/dev/null`. Git still reads the XDG excludes and
+    attributes files and the init template without a global config. The flow
+    can then assert the short SHA (`422b331`) and exact token counts.
+  - **Project Context finds a clone at `<DEVDIGEST_CLONE_DIR>/<owner>/<name>`
+    and ignores `repos.clone_path`.** The seed leaves that column null, so
+    repo-intel and `/workspace` still treat the repo as not cloned, and flows
+    01–14 are unchanged. Keep the fixture free of conventions'
+    `CONFIG_SAMPLE_PATHS`, or a Run Scan on the hermetic stack would reach the
+    model.
+  - **agent-browser quirks.** `find role link click --name "Project Context"`
+    fails on 0.27.0 with "Element not found", although its own `snapshot -i`
+    lists the link and 0.45.1 finds it; `find text` works on both. A failed
+    `assert.stdoutIncludes` saves no screenshot: `run.ts` takes one only when
+    a command exits non-zero.
+
+  Evidence: `scripts/e2e-fixture-clone.sh`, `scripts/e2e.sh` (the `SERVE -eq 0`
+  block), `.github/workflows/e2e-web.yml` ("Build the fixture clone"),
+  `e2e/specs/15-project-context.flow.json`; two fresh builds gave the same SHA;
+  16/16 on agent-browser 0.45.1 and 0.27.0.
 
 ## Decisions
 

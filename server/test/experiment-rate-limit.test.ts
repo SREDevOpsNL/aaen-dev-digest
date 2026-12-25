@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { TEST_DATABASE_URL } from '../src/db/disposable.js';
-import { loadConfig } from '../src/platform/config.js';
+import { loadConfig, RATE_LIMIT_MAX_DEFAULT } from '../src/platform/config.js';
 
 /**
  * The global limit (120/min) is off under NODE_ENV=test, so only a stack run
@@ -59,5 +59,38 @@ describe('rate limit on an experiment stack', () => {
     const s = await statuses(EXPERIMENT, 12, '127.0.0.1', { method: 'POST', url: '/experiments/runs' });
     expect(s.slice(0, 10).filter((x) => x === 429)).toHaveLength(0);
     expect(s.slice(10)).toEqual([429, 429]);
+  }, 60_000);
+});
+
+/**
+ * The e2e stacks run the whole browser suite from one client address; a
+ * production build makes enough calls to pass 120 a minute (PR #109's CI run
+ * got 429 on flow 15). DEVDIGEST_RATE_LIMIT_MAX raises the global limit there
+ * only; the default and per-route limits are unchanged.
+ */
+describe('DEVDIGEST_RATE_LIMIT_MAX', () => {
+  it('defaults to 120 when unset or empty', () => {
+    expect(RATE_LIMIT_MAX_DEFAULT).toBe(120);
+    expect(loadConfig({ NODE_ENV: 'development' } as NodeJS.ProcessEnv).rateLimitMax).toBe(120);
+    expect(loadConfig({ NODE_ENV: 'development', DEVDIGEST_RATE_LIMIT_MAX: '' } as NodeJS.ProcessEnv).rateLimitMax).toBe(120);
+  });
+
+  it.each(['0', '-5', '1.5', 'abc', '99999999999999999999'])('falls back to 120 with one warning for %j', (raw) => {
+    const config = loadConfig({ NODE_ENV: 'development', DEVDIGEST_RATE_LIMIT_MAX: raw } as NodeJS.ProcessEnv);
+    expect(config.rateLimitMax).toBe(120);
+    expect(config.configWarnings.filter((w) => w.includes('DEVDIGEST_RATE_LIMIT_MAX'))).toHaveLength(1);
+  });
+
+  it('a lower value limits a client sooner', async () => {
+    expect(await statuses({ DEVDIGEST_RATE_LIMIT_MAX: '5' }, 7)).toEqual([200, 200, 200, 200, 200, 429, 429]);
+  }, 60_000);
+
+  it('a higher value lets 150 calls in a minute through', async () => {
+    expect((await statuses({ DEVDIGEST_RATE_LIMIT_MAX: '1000' }, 150)).filter((s) => s === 429)).toHaveLength(0);
+  }, 60_000);
+
+  it('a route with its own limit keeps it under a raised global limit', async () => {
+    const s = await statuses({ DEVDIGEST_RATE_LIMIT_MAX: '1000' }, 6, '127.0.0.1', { routeLimit: 3 });
+    expect(s).toEqual([200, 200, 200, 429, 429, 429]);
   }, 60_000);
 });

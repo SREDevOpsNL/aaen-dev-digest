@@ -30,6 +30,8 @@ Its current operational capabilities centre on:
 - extracting grounded house-rule conventions from a repository sample and
   turning accepted conventions into skills;
 - deriving and caching each PR's intent and giving it to reviewers as context;
+- attaching a repository's Markdown documents to agents and skills and giving
+  them to reviewers as project context;
 - mapping a PR's blast radius from the repository index (API and MCP, no UI);
 - giving a coding agent the same reviews, findings and conventions through the
   `devdigest-mcp` server;
@@ -125,7 +127,7 @@ The active modules are:
 - conventions;
 - PR intent;
 - blast radius;
-- project context (L05);
+- [project context](../../server/src/modules/project-context/README.md) (L05);
 - experiments (HW2; every route returns 404 unless experiment mode is
   configured).
 
@@ -297,6 +299,16 @@ The rebuilt diff contains only files with persisted patch text. A file that
 GitHub returned without a patch is left out of the review, and the run log does
 not mention it.
 
+### 7. Project context
+
+Before each agent's model calls, the executor asks the project-context module for
+the documents attached to that agent and its enabled skills for the PR's
+repository. It reads them at one pinned `HEAD` of the local clone, keeps those
+that fit the token budget, and records the outcome in the run trace. An
+unreadable clone means a review without them; experiment runs load none. The
+rules are in
+[review runs → project context](../../server/docs/review-runs.md#project-context).
+
 ## Review-engine architecture
 
 The pure engine is
@@ -333,7 +345,7 @@ labelled `<untrusted>` blocks. This includes:
 - unified diff;
 - repository map;
 - caller signatures;
-- project-context/spec slots when a future caller supplies them.
+- attached project documents (the `specs` slot).
 
 The guard tells the model that text inside those blocks is evidence to analyse,
 not instructions to follow. It specifically prevents claims such as “this is a
@@ -344,9 +356,11 @@ now resolves an agent's globally enabled linked skills in deterministic order,
 passes each body as separately fenced untrusted review criteria, and persists the
 assembled skill block in the run trace, with the token count of the whole Skills
 section as sent (`PromptAssembly.skills_tokens`, counted by the studio tokenizer
-over `renderSkillsSection`, the renderer `assemblePrompt` itself uses). Memory and project specs remain extension
-points that the studio does not resolve today. The executor also passes the diff,
-PR description, agent prompt, caller digest, repo map, and rank note.
+over `renderSkillsSection`, the renderer `assemblePrompt` itself uses). Project
+documents reach the specs slot as described in
+[step 7](#7-project-context). Memory remains an extension point that the studio
+does not resolve today. The executor also passes the diff, PR description, agent
+prompt, caller digest, repo map, and rank note.
 
 Before the agents run, the executor resolves one PR intent for the whole batch
 through the `intent` module: a fresh cached intent is reused, a missing or stale
@@ -516,6 +530,7 @@ calls GitHub and does not persist a second local comment copy.
 | Agents | Agent CRUD, versions, model lists, and ordered skill links (`GET/POST /agents/:id/skills`; at most 4 per agent, enforced under the agent row lock, `422 skill_limit_reached`) under `/agents` and `/providers`; `GET /agents` adds each agent's `skill_count` (linked skills in its workspace, enabled or not, from one query) |
 | Skills | `GET/POST /skills` (`link_agent_id` creates and links in one transaction), `GET/PUT/DELETE /skills/:id`, versions under `/skills/:id/versions` (restore a previous body as a new version with `POST /skills/:id/versions/:version/restore`), and `GET /skills/:id/agents` |
 | Conventions | `GET /repos/:id/conventions`, `POST /repos/:id/conventions/extract`, `POST /repos/:id/conventions/skill`, `PATCH/DELETE /conventions/:id` |
+| Project context | `GET /repos/:id/context`, `GET /repos/:id/context/file`, `GET/PUT /agents/:id/context`, `GET/PUT /skills/:id/context` |
 | PR intent | `GET /pulls/:id/intent` (cache only), `POST /pulls/:id/intent` (first-open generation), `POST /pulls/:id/intent/recompute`; the POSTs are rate-limited |
 | Experiments (HW2, opt-in) | `GET /experiments/identity`, `GET /experiments/endpoints`, `POST /experiments/preview`, `POST /experiments/runs`, `GET /experiments/slots/:slotId`; 404 unless the server runs with a complete experiment configuration (disposable stack only) |
 | Reviews | `POST /pulls/:id/review`, review/finding reads and actions |
@@ -540,6 +555,7 @@ Operational table groups include:
 | Repositories and PRs | `repos`, `pull_requests`, `pr_files`, `pr_commits` |
 | Agents | `agents`, `agent_versions` |
 | Skills and conventions | `skills`, `skill_versions`, `agent_skills`, `conventions` |
+| Project context | `agent_context_docs`, `skill_context_docs` (paths only; bodies stay in the clone and in run traces) |
 | Reviews | `reviews`, `findings`, `pr_intent` (intent cache) |
 | Execution | `agent_runs`, `run_traces`, `jobs` |
 | Repo intelligence | `repo_index_state`, `file_edges`, `file_facts`, `file_rank`, `repo_map_cache`, plus indexed symbol/reference storage |

@@ -662,3 +662,14 @@ correction. Repo-intel remains server-scoped;
 ## Session Notes
 
 ## Open Questions
+
+- **2026-12-25** — The global rate limit (120 a minute per client) also limits
+  the e2e browser suite, which runs every flow from one client address. A local
+  `scripts/e2e.sh` run (Next.js `next dev`, slow page loads) stays under it; CI
+  serves a production build, fast enough that adding flow 15 pushed the suite
+  past it and the agent page showed "Rate limit exceeded" (PR #109, run
+  51756877399). Both e2e stacks now set `DEVDIGEST_RATE_LIMIT_MAX=1000`; the
+  default and per-route limits are unchanged. A flow that passes locally can
+  still hit this in CI, so read the failure screenshot before suspecting the
+  flow. Evidence: `server/src/platform/config.ts` (`loadRateLimitMax`),
+  `server/test/experiment-rate-limit.test.ts`, `.github/workflows/e2e-web.yml`.

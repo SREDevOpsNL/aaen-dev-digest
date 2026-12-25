@@ -32,14 +32,15 @@ A spec lives in `specs/NN-name.flow.json`:
 - Locators are deterministic only (`--url`, `--text`, `find role|text|label`).
   We never use the AI `chat` command, so runs are stable and key-free.
 
-Flows target **read-only seeded data** (the demo repo `acme/payments-api`, PR
-#482, the seeded agents), so nothing triggers a model call.
+Flows target **seeded data** (the demo repo `acme/payments-api`, PR #482, the
+seeded agents), and nothing triggers a model call. They are read-only except flow
+`15`, which writes one attachment to the disposable database and removes it.
 
 > **Precondition: a freshly-seeded DB.** Flow `02` follows the home redirect to
 > the *first* repo, so it assumes the seeded demo repo is the only one. CI
 > guarantees this — `e2e-web.yml` brings up an empty Postgres and seeds it.
 > Your local dev DB usually has other imported repos, so running `npm test`
-> straight against it makes flows 02/04/05/07a/09/10 land on the wrong repo and fail.
+> straight against it makes flows 02/04/05/07a/09/10/15 land on the wrong repo and fail.
 > **Use the hermetic runner below** — it spins up its own isolated, freshly-seeded
 > stack and leaves your dev DB untouched.
 >
@@ -66,12 +67,21 @@ npm i -g agent-browser@0.45.1 && agent-browser install
 
 The isolated Postgres is ephemeral (no persistent volume), so it's empty every
 run and the seeded demo repo `acme/payments-api` is the only one — which is
-exactly what flows 02/04/05/07a/09/10 need.
+exactly what flows 02/04/05/07a/09/10/15 need. The script also builds the fixture
+clone that flow `15` reads, in a temporary `DEVDIGEST_CLONE_DIR` that it removes
+afterwards.
+
+The isolation covers the database, the ports and the clone directory, not your
+credentials: the API still reads `server/.env`, `~/.devdigest/secrets.json` and your
+shell environment, so page loads can call GitHub, and the agent editor lists LLM
+provider models, with your keys. No model is called.
 
 ### Against your own running stack
 
 Only safe if your dev DB contains *only* the seeded repo (see precondition
-above). Otherwise prefer the hermetic runner.
+above). Otherwise prefer the hermetic runner. Flow `15` also needs
+[the fixture clone](docs/seed-and-flows.md#the-fixture-clone) in your API's
+`DEVDIGEST_CLONE_DIR`, and it writes to that database.
 
 ```sh
 ./scripts/dev.sh          # Postgres + API :3001 + web :3000 (seeded)
@@ -108,3 +118,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `12-agent-skills` | Agent Skills tab: a link toggle and category label on every skill; only linked, enabled skills are draggable; arrows remain (nothing is reordered) |
 | `13-api-contract` | API Contract Reviewer with its three seeded skills in order (3 / 4), the skills on the Skills page without `deprecation-policy` (import-only), and fixture PRs #501 / #502 in the PR list (nothing is linked, imported or reviewed). Needs the opt-in experiment-fixture seed, which the hermetic runner and CI enable in their disposable `devdigest_e2e` database |
 | `14-agent-skill-count` | Agents page and the agent editor's agent list: every seeded agent card shows its linked-skill count from `GET /agents` (Test Quality Reviewer 4, API Contract Reviewer 3, others 0) |
+| `15-project-context` | sidebar → Project Context → the fixture clone's two documents, token counts and footer → attach one to General Reviewer → "Used by" popover → the agent's Context tab → remove it again |

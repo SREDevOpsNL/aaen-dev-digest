@@ -101,6 +101,22 @@ FindingsPreview.test.tsx:90, e2e/specs/07a-findings-preview-scroll.flow.json:33.
   `client/src/app/repos/[repoId]/pulls/styles.ts:6` (`row`),
   `client/src/app/repos/[repoId]/pulls/[number]/_components/RunReviewDropdown/RunReviewDropdown.module.css:8` (`menu`).
 
+- **2026-12-25** — Extends the 2026-10-02 popover entry: L05 PR 6b's "Attach
+  to…" panel passed every jsdom test but opened under the sidebar in a real
+  browser. Each Project Context row is a `flex-wrap` row; at the default
+  1280x577 viewport the row wrapped and the popover triggers moved to the left
+  of a second line, while both panels are anchored `right: 0` (280 px wide), so
+  the panel spanned x 109–389 against a sidebar ending at 264. E2e flow 15
+  found it with an `elementFromPoint` check at the panel's corners and centre
+  (3 of 5 points hit other elements). The fix keeps both triggers in one
+  non-wrapping `marginLeft: auto` group, so they stay at the row's right edge.
+  A popover anchored to its trigger's edge needs the trigger's position to be
+  guaranteed by the layout, and only a browser check proves it. Evidence:
+  `client/src/app/repos/[repoId]/context/_components/ContextPage/styles.ts`
+  (`actions`), `AttachMenu/AttachMenu.tsx` (`panel`),
+  `e2e/specs/15-project-context.flow.json` ("the whole menu panel is visible,
+  not clipped").
+
 ## Session Notes
 
 ## Open Questions

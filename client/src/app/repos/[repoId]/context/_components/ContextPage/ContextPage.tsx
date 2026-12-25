@@ -116,8 +116,10 @@ function Documents({ repoId, listing }: { repoId: string; listing: ContextListin
                       {doc.path.slice(group.folder ? group.folder.length + 1 : 0)}
                     </button>
                     <span style={s.tokens}>{t("tokens", { count: doc.tokens })}</span>
-                    <UsedByPopover path={doc.path} usedBy={doc.used_by} />
-                    <AttachMenu repoId={repoId} path={doc.path} />
+                    <div style={s.actions}>
+                      <UsedByPopover path={doc.path} usedBy={doc.used_by} />
+                      <AttachMenu repoId={repoId} path={doc.path} />
+                    </div>
                   </li>
                 ))}
               </ul>
