@@ -44,6 +44,21 @@ Timeline also uses; the evidence moved from PRRow.tsx to
 client/src/app/repos/[repoId]/pulls/_components/FindingsPreview/FindingsPreview.tsx:95
 and FindingsPreview.test.tsx:60.
 
+- **2026-12-25** — L05 PR 6b: the plan placed `DocPreview` under one route's
+  `_components` (plan §5 B2) while also naming a shared consumer (B3, the
+  agent and skill Context tabs). The build followed the file assignment and
+  produced the client's first `components/` → `app/**/_components` import,
+  which the architecture review caught and fix round 1 moved to
+  `components/project-context/DocPreview/`. A component with consumers on more
+  than one route belongs in `components/<area>/` from the plan onward. In the
+  same build, editor tests that pass `tab="context"` did not prove the page
+  accepts `?tab=context`, because the allow-list lived in `page.tsx`
+  (extends the 2026-10-19 optional-prop entry); deriving `VALID_TABS` from the
+  editor's `TABS` and adding page tests closed it. Evidence:
+  `docs/plans/L05-project-context-plan.md` (§5 B2/B3),
+  `client/src/app/agents/[id]/page.tsx` (`VALID_TABS`),
+  `client/src/app/agents/[id]/page.test.tsx`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes

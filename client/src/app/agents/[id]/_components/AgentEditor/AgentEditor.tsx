@@ -1,10 +1,11 @@
-/* AgentEditor — agent configuration plus reusable Skills attachments. Tab state
+/* AgentEditor — agent configuration plus Skills and Project Context attachments. Tab state
    lives in ?tab= so navigation and refresh preserve the active editor surface. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Tabs } from "@devdigest/ui";
+import { ContextTab } from "@/components/project-context/ContextTab/ContextTab";
 import type { Agent } from "@devdigest/shared";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
@@ -20,7 +21,13 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
         <Tabs tabs={tabs} value={tab} onChange={onTab} pad="0 24px" />
       </div>
       <div style={s.body}>
-        {tab === "skills" ? <SkillsTab agent={agent} /> : <ConfigTab agent={agent} />}
+        {tab === "skills" ? (
+          <SkillsTab agent={agent} />
+        ) : tab === "context" ? (
+          <ContextTab key={agent.id} kind="agent" ownerId={agent.id} />
+        ) : (
+          <ConfigTab agent={agent} />
+        )}
       </div>
     </div>
   );

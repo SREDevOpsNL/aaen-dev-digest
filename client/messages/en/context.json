@@ -1,24 +1,91 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
+  "subtitle": "Markdown documents at the clone's current commit. View only.",
+  "tokens": "{count, plural, one {# token} other {# tokens}}",
+  "refresh": "Refresh",
+  "filter": "Filter by path…",
+  "noMatches": "No documents match this filter.",
+  "rootFolder": "Repository root",
+  "documents": "Documents",
+  "providerNotice": "Attached documents are sent to the model provider on every run and are stored in the run trace.",
+  "loadError": "Couldn’t load the project context",
+  "cloning": "Repository is still cloning",
+  "cloningBody": "The documents appear here when the clone finishes.",
+  "unavailable": {
+    "title": "Clone unavailable",
+    "body": "The repository clone failed or its directory is missing.",
+    "reclone": "Re-clone repo"
+  },
   "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+    "title": "No spec files yet. Drop your PRDs, tech specs, and acceptance criteria here.",
+    "github": "Open the repository on GitHub"
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "notAttachable": {
+    "title": "Not attachable",
+    "too_large": "over 256 KB",
+    "not_text": "not UTF-8 text"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "footer": {
+    "summary": "{files, plural, one {# file} other {# files}} · {tokens, plural, one {# token} other {# tokens}} · at {sha}",
+    "lastSync": "Last sync: {time}",
+    "neverSynced": "Last sync: none",
+    "notListed": "{count, number} more not listed"
+  },
+  "usedBy": {
+    "button": "{count, plural, one {Used by # agent} other {Used by # agents}}",
+    "label": "Who uses {path}",
+    "agents": "Agents",
+    "skills": "Skills",
+    "noAgents": "No agents",
+    "noSkills": "No skills"
+  },
+  "attach": {
+    "button": "Attach to…",
+    "buttonLabel": "Attach {path} to…",
+    "agents": "Agents",
+    "skills": "Skills",
+    "disabledName": "{name} (disabled)",
+    "none": "Nothing to attach to yet.",
+    "loadError": "Could not load agents and skills.",
+    "attached": "Attached {path} to {name}",
+    "already": "{path} is already attached to {name}"
+  },
+  "preview": {
+    "label": "Preview of {path}",
+    "openInGithub": "Open in GitHub",
+    "notFound": "not found at {sha}",
+    "notFoundNoSha": "Document not found",
+    "loadError": "Couldn’t load this document"
+  },
+  "tab": {
+    "title": "Project context",
+    "repo": "Repository",
+    "attached": "Attached documents",
+    "none": "No documents attached yet.",
+    "groupTotal": "Total: {count, plural, one {# token} other {# tokens}}",
+    "fromSkill": "from skill {name} (read only)",
+    "moveUp": "Move {path} up",
+    "moveDown": "Move {path} down",
+    "remove": "Remove {path}",
+    "removeShort": "Remove",
+    "add": "Add {path}",
+    "addShort": "Add",
+    "preview": "Preview {path}",
+    "previewShort": "Preview",
+    "closePreview": "Close preview",
+    "missing": "missing at {sha}",
+    "overDocument": "Will be skipped: over the per-document budget of {budget, plural, one {# token} other {# tokens}}.",
+    "notAttachable": "Will be skipped: too large or not UTF-8 text.",
+    "overTotal": "Will be skipped: the total is over the budget of {budget, plural, one {# token} other {# tokens}}, so documents past it are left out of a run.",
+    "repoCloning": "Repository is still cloning",
+    "repoUnavailable": "Clone unavailable",
+    "browse": "Add documents",
+    "filter": "Filter by path…",
+    "nothingToAdd": "No other attachable documents.",
+    "limit": "The limit of {max} attached documents is reached.",
+    "noRepos": "Add a repository to attach its documents.",
+    "loadError": "Couldn’t load the attached documents",
+    "saving": "Saving…",
+    "autoSaved": "Changes save automatically."
   }
 }
