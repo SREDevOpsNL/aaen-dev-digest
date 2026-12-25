@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 #
-# DevDigest hermetic e2e — run the browser flows against a fully isolated,
-# freshly-seeded stack on ALTERNATE ports, so it never touches your dev DB and
-# can run alongside a dev stack that's already up.
+# DevDigest hermetic e2e — run the browser flows against a freshly-seeded stack
+# with its own database, ALTERNATE ports and (for the flows) its own clone
+# directory, so it never touches your dev DB and can run alongside a dev stack
+# that's already up. Credentials are NOT isolated: the API still reads
+# server/.env, ~/.devdigest/secrets.json and your shell environment, so page
+# loads may call GitHub, and the agent editor lists LLM provider models, with
+# your keys. No model is called.
 #
 #   ./scripts/e2e.sh
 #   E2E_PG_PORT=5440 E2E_API_PORT=3201 E2E_WEB_PORT=3200 ./scripts/e2e.sh
@@ -111,6 +115,7 @@ assert_loopback_listeners() {
 # --- teardown trap (installed before we start anything) ----------------------
 SERVER_PID=""
 WEB_PID=""
+CLONE_TMP=""
 # Recursively kill a process and all its descendants. `pnpm exec tsx` / `next dev`
 # spawn the real listener as a GRANDCHILD, so a plain `kill $PID` + `pkill -P`
 # leaves it orphaned (port stays bound). Walk the tree leaves-first instead.
@@ -134,9 +139,22 @@ cleanup() {
     [ -n "$pids" ] && kill $pids 2>/dev/null || true
   done
   docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+  # Only the directory this run created; --serve keeps its own.
+  [ -n "$CLONE_TMP" ] && rm -rf "$CLONE_TMP"
   exit "$code"
 }
 trap cleanup EXIT INT TERM
+
+# --- fixture clone for the flows ---------------------------------------------
+# A fresh clone directory holding the seeded repo's Markdown documents (flow 15).
+# Without it the API would use server/.env or ~/.devdigest/workspace, which is
+# not hermetic. --serve exports its own empty directory above.
+if [ "$SERVE" -eq 0 ]; then
+  CLONE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/devdigest-e2e-clones.XXXXXX")"
+  export DEVDIGEST_CLONE_DIR="$CLONE_TMP"
+  log "building the fixture clone in $DEVDIGEST_CLONE_DIR"
+  "$ROOT/scripts/e2e-fixture-clone.sh" "$DEVDIGEST_CLONE_DIR"
+fi
 
 # --- fresh isolated Postgres (ephemeral: --rm, no named volume) --------------
 log "starting isolated Postgres '$PG_CONTAINER' on :$PG_PORT (ephemeral)"
@@ -193,8 +211,12 @@ SYNTHETIC=0
 # --- API on :$API_PORT -------------------------------------------------------
 # tsx directly (not `pnpm start`, which needs a build; not `tsx watch`, to avoid
 # a mid-suite watcher restart).
+# The flow run shares one client address for the whole suite, so it raises the
+# global rate limit (default 120 a minute). --serve keeps the default.
+RATE_LIMIT_ENV=()
+[ "$SERVE" -eq 0 ] && RATE_LIMIT_ENV=(DEVDIGEST_RATE_LIMIT_MAX=1000)
 log "starting API on :$API_PORT"
-(cd server && pnpm exec tsx src/server.ts) &
+(cd server && env ${RATE_LIMIT_ENV[@]+"${RATE_LIMIT_ENV[@]}"} pnpm exec tsx src/server.ts) &
 SERVER_PID=$!
 log "waiting for API /health"
 api_up=0

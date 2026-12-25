@@ -29,10 +29,12 @@ is how the suite works **today**.
 | `12-agent-skills.flow.json`      | Agent Skills tab: link toggles, category labels and drag handles |
 | `13-api-contract.flow.json`      | API Contract Reviewer, its seeded skills and the experiment fixture PRs render |
 | `14-agent-skill-count.flow.json` | Agent cards show each agent's linked-skill count from the API  |
+| `15-project-context.flow.json`   | Project Context lists the clone's documents and attaches one to an agent |
 
-Flows `01`, `02`, `04`, `05`, `07a`, `09` and `10` enter at `{BASE}/` and follow
-the home redirect to the **first** repo, so they assume the seeded demo repo is the
-only one. [Seed and flows](../docs/seed-and-flows.md) lists what each flow needs.
+Flows `01`, `02`, `04`, `05`, `07a`, `09`, `10` and `15` enter at `{BASE}/` and
+follow the home redirect to the **first** repo, so they assume the seeded demo repo
+is the only one. [Seed and flows](../docs/seed-and-flows.md) lists what each flow
+needs.
 
 The seed has no completed agent run, so flow `07a` stubs, in its own page only, the
 two read-only GETs behind the Timeline (`/pulls/:id/runs`, `/pulls/:id/reviews`);
@@ -42,6 +44,8 @@ its `description` says why and how.
 
 - [`written/01-pr-findings-ui.md`](written/01-pr-findings-ui.md) — shipped:
   the PR findings journey proved by `04-pr-findings.flow.json`.
+- [`written/15-project-context.md`](written/15-project-context.md) — shipped:
+  the Project Context journey proved by `15-project-context.flow.json`.
 
 ## Adding a written spec
 
@@ -70,6 +74,8 @@ reads them as current intent.
   the AI `chat` command.
 - `wait --text` / `wait --url` **are** the assertions — they exit non-zero on
   timeout.
-- Read-only against seeded data (`acme/payments-api`, PR #482, the seeded agents).
-  Nothing that writes, and nothing that triggers a model call.
+- Target seeded data (`acme/payments-api`, PR #482, the seeded agents), and
+  nothing that triggers a model call.
+- Prefer read-only. A flow that must write does so only to the disposable
+  database and restores what it wrote, as `15` does.
 - Verify with `npm run e2e:hermetic`, not against your dev DB.

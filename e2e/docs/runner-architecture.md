@@ -48,13 +48,21 @@ can run beside a dev stack:
 | Step | Detail |
 | --- | --- |
 | Ports | Postgres `:5433`, API `:3101`, web `:3100`; override with `E2E_PG_PORT`, `E2E_API_PORT`, `E2E_WEB_PORT`. |
-| Postgres | `docker run --rm` of `pgvector/pgvector:pg16` with **no volume**, so it is empty on every run (`e2e.sh:124`); waits up to 60s for health. The database is `devdigest_e2e`, and the container is `devdigest-e2e-postgres` (override with `E2E_PG_CONTAINER`). Because that default name is fixed, never run two default suites at once. |
+| Clone directory | A fresh `mktemp -d` directory exported as `DEVDIGEST_CLONE_DIR`, holding [the fixture clone](seed-and-flows.md#the-fixture-clone) (`e2e.sh:152-157`). |
+| Postgres | `docker run --rm` of `pgvector/pgvector:pg16` with **no volume**, so it is empty on every run (`e2e.sh:162`); waits up to 60s for health. The database is `devdigest_e2e`, and the container is `devdigest-e2e-postgres` (override with `E2E_PG_CONTAINER`). Because that default name is fixed, never run two default suites at once. |
 | Dependencies | `pnpm install` in `server/` and `client/` only if `node_modules` is missing; `npm ci` in `reviewer-core/`, whose source the API imports. |
-| Data | `db:migrate` and `db:seed` with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, guarded to refuse any `DATABASE_URL` not on the isolated port (`e2e.sh:160`). See [seed and flows](seed-and-flows.md). |
+| Data | `db:migrate` and `db:seed` with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, guarded to refuse any `DATABASE_URL` not on the isolated port (`e2e.sh:196`). See [seed and flows](seed-and-flows.md). |
 | API | `pnpm exec tsx src/server.ts`: no watcher, so nothing restarts mid-suite. |
 | Web | `pnpm exec next dev -p 3100`, with `NEXT_PUBLIC_API_BASE` pointing at `:3101`. |
 | Run | `cd e2e && npm test` against `http://localhost:3100`. |
-| Teardown | On exit, error, or Ctrl-C, `kill_tree` walks each server's process tree leaves-first (the real listener is a grandchild of `pnpm`), then reaps anything still listening on the alternate ports and removes the container. |
+| Teardown | On exit, error, or Ctrl-C, `kill_tree` walks each server's process tree leaves-first (the real listener is a grandchild of `pnpm`), then reaps anything still listening on the alternate ports, removes the container and removes the clone directory this run created. |
+
+**What is isolated:** the database, the ports and the clone directory. Operator
+credentials are not: the API still reads `server/.env`,
+`~/.devdigest/secrets.json` and the shell environment
+(`server/src/adapters/secrets/local.ts`), so page loads can call GitHub, and the
+agent editor's Config tab lists LLM provider models, with the operator's keys.
+No model is called.
 
 **`--serve` mode.** `scripts/e2e.sh --serve` starts a stack for the HW2
 experiment runner instead of running the flows:
@@ -75,12 +83,15 @@ hermetic suite from a separate worktree.
 ## CI (`.github/workflows/e2e-web.yml`)
 
 It runs on pushes to `main` and on PRs that touch `client/`, `server/`, `e2e/`,
-or the workflow itself. Compared with the hermetic stack:
+`mcp/`, `scripts/e2e-fixture-clone.sh`, or the workflow itself. Compared with the
+hermetic stack:
 
 - **Database:** `docker compose up -d` on the default ports (5432, 3001,
   3000), then a separate `devdigest_e2e` database created inside it and seeded
   with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`. The runner is fresh, so it
   starts empty.
+- **Clone directory:** [the fixture clone](seed-and-flows.md#the-fixture-clone)
+  is built in `$RUNNER_TEMP/clones` before the API starts.
 - **Web:** a **production build** (`pnpm build`, then `pnpm start`), not
   `next dev`. A flow that passes locally can still fail on a production-only
   difference, and the reverse.
@@ -92,8 +103,10 @@ or the workflow itself. Compared with the hermetic stack:
 
 - **Locators:** `--url`, `--text`, `find role|text|label`, CSS selectors, and
   `eval` read-backs. Never the AI `chat` command.
-- **Read-only:** flows never write to the database and never trigger a review,
-  so no model key is needed.
+- **No model calls:** flows never trigger a review, so no model key is needed.
+- **Writes:** flows are read-only, except `15`, which attaches one document in the
+  disposable database and removes it again. If it fails in between, the
+  attachment stays until the database is recreated.
 - **Waits:** fixed `wait <ms>` steps appear only where the browser dispatches an
   event asynchronously, as in `07a`. Assert with a `wait --*` condition
   wherever one exists.

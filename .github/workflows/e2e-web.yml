@@ -5,7 +5,9 @@
 # against that API. Then runs the e2e/ specs through the agent-browser CLI.
 #
 # No API keys: loadConfig() marks every secret optional, so the API boots and
-# serves the seeded read-only data the specs exercise — no LLM is called.
+# serves the seeded data the specs exercise, plus a fixture clone of the seeded
+# repo. Flows only read, except flow 15, which writes one Project Context
+# attachment and removes it. No LLM is called.
 name: e2e web
 
 on:
@@ -16,6 +18,7 @@ on:
       - 'server/**'
       - 'e2e/**'
       - 'mcp/**'
+      - 'scripts/e2e-fixture-clone.sh'
       - '.github/workflows/e2e-web.yml'
   pull_request:
     paths:
@@ -23,6 +26,7 @@ on:
       - 'server/**'
       - 'e2e/**'
       - 'mcp/**'
+      - 'scripts/e2e-fixture-clone.sh'
       - '.github/workflows/e2e-web.yml'
 
 permissions:
@@ -85,8 +89,19 @@ jobs:
           pnpm db:migrate
           DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1 pnpm db:seed
 
+      # A clone of the seeded repo for the Project Context flow (15). Exported so
+      # the API step below inherits it.
+      - name: Build the fixture clone
+        run: |
+          scripts/e2e-fixture-clone.sh "$RUNNER_TEMP/clones"
+          echo "DEVDIGEST_CLONE_DIR=$RUNNER_TEMP/clones" >> "$GITHUB_ENV"
+
       - name: Start API (:3001)
         working-directory: server
+        env:
+          # The whole browser suite shares one client address, and against the
+          # production web build it passes the default 120 calls a minute.
+          DEVDIGEST_RATE_LIMIT_MAX: '1000'
         run: |
           # tsx directly (not `pnpm start`): the committed package.json's start
           # is `node dist/server.js`, which would need a build first. tsx runs

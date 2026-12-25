@@ -15,6 +15,9 @@ export const s = {
   row: (active: boolean): CSSProperties => ({ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "6px 8px", borderRadius: 7, border: `1px solid ${active ? "var(--border-strong)" : "transparent"}`, background: active ? "var(--bg-hover)" : "transparent" }),
   select: { flex: "1 1 160px", minWidth: 0, textAlign: "left", background: "transparent", border: 0, color: "var(--text-primary)", fontSize: 13, cursor: "pointer", overflowWrap: "anywhere" } satisfies CSSProperties,
   tokens: { color: "var(--text-muted)", fontSize: 12, whiteSpace: "nowrap" } satisfies CSSProperties,
+  // The row popovers anchor `right: 0`, so their triggers must stay at the row's
+  // right edge, also when the row wraps; otherwise a panel opens off the page.
+  actions: { display: "flex", gap: 8, marginLeft: "auto", flexShrink: 0 } satisfies CSSProperties,
   footer: { display: "flex", flexWrap: "wrap", gap: 16, marginTop: 20, paddingTop: 12, borderTop: "1px solid var(--border)", color: "var(--text-muted)", fontSize: 12 } satisfies CSSProperties,
   link: { color: "var(--accent-text)", textDecoration: "underline" } satisfies CSSProperties,
 } as const;

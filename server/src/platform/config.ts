@@ -30,6 +30,10 @@ const EnvSchema = z.object({
   // fall back to the defaults with a warning, never stop the server.
   DEVDIGEST_CONTEXT_TOTAL_TOKENS: z.string().optional(),
   DEVDIGEST_CONTEXT_DOC_TOKENS: z.string().optional(),
+  // Global API rate limit per client per minute. Read as a string: an invalid
+  // value falls back to the default with a warning. Raised only by the e2e
+  // stacks, whose whole browser suite shares one client address.
+  DEVDIGEST_RATE_LIMIT_MAX: z.string().optional(),
   API_PORT: z.coerce.number().int().default(3001),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
@@ -77,6 +81,8 @@ export type AppConfig = {
   experiment: ExperimentConfig | null;
   /** Project Context token budgets of a review run (L05). */
   projectContext: ProjectContextBudget;
+  /** Global API rate limit, requests per client per minute (default 120). */
+  rateLimitMax: number;
   /** Ignored settings, logged once at startup. */
   configWarnings: string[];
 };
@@ -89,6 +95,20 @@ export interface ProjectContextBudget {
 /** Project Context budgets when no valid override is set (SPEC-06 AC-44). */
 export const PROJECT_CONTEXT_DEFAULTS: Readonly<ProjectContextBudget> = { totalTokens: 8000, perDocumentTokens: 4000 };
 /** Room kept for the model's answer when a context length bounds the budget (AC-43). */
+/** Default global API rate limit, requests per client per minute. */
+export const RATE_LIMIT_MAX_DEFAULT = 120;
+
+/** An unset or empty value means the default; anything but a positive integer adds one warning. */
+function loadRateLimitMax(raw: string | undefined): { max: number; warning: string | null } {
+  if (raw === undefined || raw === '') return { max: RATE_LIMIT_MAX_DEFAULT, warning: null };
+  const value = /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
+  if (Number.isSafeInteger(value)) return { max: value, warning: null };
+  return {
+    max: RATE_LIMIT_MAX_DEFAULT,
+    warning: `DEVDIGEST_RATE_LIMIT_MAX must be a positive integer; using the default ${RATE_LIMIT_MAX_DEFAULT}`,
+  };
+}
+
 export const PROJECT_CONTEXT_OUTPUT_CAP_TOKENS = 8000;
 /** Safety margin for the same calculation (AC-43). */
 export const PROJECT_CONTEXT_MARGIN_TOKENS = 1000;
@@ -237,6 +257,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     parsed.DEVDIGEST_CONTEXT_TOTAL_TOKENS,
     parsed.DEVDIGEST_CONTEXT_DOC_TOKENS,
   );
+  const rateLimit = loadRateLimitMax(parsed.DEVDIGEST_RATE_LIMIT_MAX);
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -260,6 +281,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     experiment,
     projectContext: context.budget,
-    configWarnings: context.warning ? [context.warning] : [],
+    rateLimitMax: rateLimit.max,
+    configWarnings: [context.warning, rateLimit.warning].filter((w): w is string => w !== null),
   };
 }
