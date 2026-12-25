@@ -294,11 +294,136 @@ export const SmartDiff = z.object({
 });
 export type SmartDiff = z.infer<typeof SmartDiff>;
 
-// ---- Composed PR Brief (pr_brief.json) ----
+// ---- Composed PR Brief (pr_brief.json), SPEC-07 ----
+
+/** What the model returns (structured output); checked before it is stored. */
+export const PrBriefAnswer = z.object({
+  summary: z.string(),
+  risks: z.array(Risk),
+  review_focus: z.array(z.object({ file: z.string(), line: z.number().int(), reason: z.string() })),
+});
+export type PrBriefAnswer = z.infer<typeof PrBriefAnswer>;
+
+/** A stored Review focus item: a PR file, a line of its patch and why to read it. */
+export const BriefFocusItem = z.object({
+  file: z.string().min(1),
+  line: z.number().int().positive(),
+  reason: z.string().min(1),
+});
+export type BriefFocusItem = z.infer<typeof BriefFocusItem>;
+
+/** `partial`: used, but not complete. `none`: there was nothing to use. */
+export const BriefInputStatus = z.enum(['used', 'partial', 'missing', 'none']);
+export type BriefInputStatus = z.infer<typeof BriefInputStatus>;
+
+export const BriefInput = z.object({
+  status: BriefInputStatus,
+  /** A code saying why the input is partial or missing; never free text. */
+  reason: z.string().nullable(),
+});
+export type BriefInput = z.infer<typeof BriefInput>;
+
+export const BriefInputs = z.object({
+  /** Files DevDigest holds for the PR, out of the number the PR has. */
+  files: z.object({ loaded: z.number().int().nonnegative(), total: z.number().int().nonnegative() }),
+  intent: BriefInput,
+  blast: BriefInput,
+  issue: BriefInput,
+  /** `sent`: repository paths of the documents that went into the request. */
+  documents: BriefInput.extend({ sent: z.array(z.string()) }),
+});
+export type BriefInputs = z.infer<typeof BriefInputs>;
+
+/** One input, or part of one, that did not go into the request whole. */
+export const BriefCut = z.object({
+  part: z.enum(['title', 'description', 'issue', 'intent', 'blast', 'files', 'documents']),
+  action: z.enum(['shortened', 'omitted', 'skipped']),
+  /** What was cut, when a part holds several kinds of items (e.g. `callers`). */
+  item: z.string().nullable(),
+  /** How many items were left out; null for shortened text. */
+  count: z.number().int().positive().nullable(),
+});
+export type BriefCut = z.infer<typeof BriefCut>;
+
+export const BriefOmissionReason = z.enum([
+  'blank_title',
+  'blank_reason',
+  'no_files',
+  'unknown_file',
+  'duplicate',
+  'ambiguous_line',
+  'no_usable_line',
+  'over_limit',
+]);
+export type BriefOmissionReason = z.infer<typeof BriefOmissionReason>;
+
+/** How many items of the model's answer were removed, by reason. */
+export const BriefOmission = z.object({
+  target: z.enum(['risk', 'risk_file', 'focus']),
+  reason: BriefOmissionReason,
+  count: z.number().int().positive(),
+});
+export type BriefOmission = z.infer<typeof BriefOmission>;
+
+export const PrBriefMeta = z.object({
+  snapshot_sha: z.string(),
+  prompt_version: z.number().int(),
+  fingerprint: z.string(),
+  started_at: z.string(),
+  finished_at: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  tokens_in: z.number().int().nonnegative(),
+  tokens_out: z.number().int().nonnegative(),
+  /** Provider-reported USD cost; null when the provider reported none. */
+  cost_usd: z.number().nonnegative().nullable(),
+  inputs: BriefInputs,
+  cuts: z.array(BriefCut),
+  omitted: z.array(BriefOmission),
+  /** Seeded demo data, not the answer of a model. */
+  demo: z.boolean(),
+});
+export type PrBriefMeta = z.infer<typeof PrBriefMeta>;
+
 export const PrBrief = z.object({
-  intent: Intent,
-  blast: BlastRadius,
-  risks: Risks,
-  history: PrHistory,
+  summary: z.string().min(1),
+  risks: z.array(Risk),
+  review_focus: z.array(BriefFocusItem),
+  /** Not stored: Intent and Blast Radius are live cards, PR history is not built. */
+  intent: Intent.optional(),
+  blast: BlastRadius.optional(),
+  history: PrHistory.optional(),
+  meta: PrBriefMeta,
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+export const BriefStaleReason = z.enum(['snapshot_changed', 'head_changed', 'prompt_changed', 'context_changed']);
+export type BriefStaleReason = z.infer<typeof BriefStaleReason>;
+
+/** `GET` and `POST /pulls/:id/brief`. */
+export const PrBriefView = z.object({
+  state: z.enum(['missing', 'ready']),
+  brief: PrBrief.nullable(),
+  stale: z.boolean(),
+  stale_reasons: z.array(BriefStaleReason),
+  /** The brief was generated without a fresh intent and one is fresh now. */
+  intent_available: z.boolean(),
+  snapshot_sha: z.string().nullable(),
+  /** The stored PR snapshot was replaced while answering this request. */
+  snapshot_refreshed: z.boolean(),
+});
+export type PrBriefView = z.infer<typeof PrBriefView>;
+
+/** `error.code` of a failed generation; `error.details.snapshot_refreshed` comes with it. */
+export const BriefErrorCode = z.enum([
+  'files_not_loaded',
+  'snapshot_not_agreeing',
+  'freshness_not_confirmed',
+  'no_api_key',
+  'request_too_large',
+  'rate_limited',
+  'provider_error',
+  'invalid_answer',
+  'timeout',
+]);
+export type BriefErrorCode = z.infer<typeof BriefErrorCode>;

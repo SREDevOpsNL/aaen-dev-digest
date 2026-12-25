@@ -31,6 +31,14 @@ export function CodeLine({
     );
   }
 
+  if (ln.kind === "meta") {
+    return (
+      <div className="mono" style={s.note}>
+        {ln.text}
+      </div>
+    );
+  }
+
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;

@@ -49,6 +49,14 @@ export const s = {
     background: "var(--accent-bg)",
     padding: "0 14px",
   } satisfies CSSProperties,
+  /** A row without a number, e.g. "\ No newline at end of file". */
+  note: {
+    fontSize: 12,
+    lineHeight: "20px",
+    color: "var(--text-muted)",
+    fontStyle: "italic",
+    padding: "0 14px 0 58px",
+  } satisfies CSSProperties,
   lineNo: {
     width: 44,
     textAlign: "right",
