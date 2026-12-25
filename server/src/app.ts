@@ -119,7 +119,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   // from the global limit. Routes with their own limit keep it.
   if (config.nodeEnv !== 'test') {
     await app.register(rateLimit, {
-      max: 120,
+      max: config.rateLimitMax,
       timeWindow: '1 minute',
       ...(config.experiment ? { allowList: loopbackOnGlobalLimit } : {}),
     });

@@ -98,6 +98,10 @@ jobs:
 
       - name: Start API (:3001)
         working-directory: server
+        env:
+          # The whole browser suite shares one client address, and against the
+          # production web build it passes the default 120 calls a minute.
+          DEVDIGEST_RATE_LIMIT_MAX: '1000'
         run: |
           # tsx directly (not `pnpm start`): the committed package.json's start
           # is `node dist/server.js`, which would need a build first. tsx runs

@@ -211,8 +211,12 @@ SYNTHETIC=0
 # --- API on :$API_PORT -------------------------------------------------------
 # tsx directly (not `pnpm start`, which needs a build; not `tsx watch`, to avoid
 # a mid-suite watcher restart).
+# The flow run shares one client address for the whole suite, so it raises the
+# global rate limit (default 120 a minute). --serve keeps the default.
+RATE_LIMIT_ENV=()
+[ "$SERVE" -eq 0 ] && RATE_LIMIT_ENV=(DEVDIGEST_RATE_LIMIT_MAX=1000)
 log "starting API on :$API_PORT"
-(cd server && pnpm exec tsx src/server.ts) &
+(cd server && env ${RATE_LIMIT_ENV[@]+"${RATE_LIMIT_ENV[@]}"} pnpm exec tsx src/server.ts) &
 SERVER_PID=$!
 log "waiting for API /health"
 api_up=0
