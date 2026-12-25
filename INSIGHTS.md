@@ -350,3 +350,20 @@ says which file a finding goes in.
   (`urlTransform`), `DocPreview.test.tsx` (the `java&#9;script:` case fails
   with an identity transform), `docs/plans/L05-project-context-plan.md` §5 B2.
 
+- **2026-12-25 — L05 PR 6c: the e2e flow was the only check that found a 6b
+  bug, and the plan missed that CI does not use the hermetic script.** One
+  implementer built C1, the doc-writer built C2 in parallel on disjoint files,
+  and the run took two fix rounds. Round 1: flow 15's visibility check failed
+  on a real clipping bug in the 6b popovers (jsdom tests and two 6b reviews
+  had passed), plus four review findings, the main one that the flow left its
+  attachment behind. Round 2: the security re-review found that the new docs
+  understated what the hermetic stack does not isolate (shell env, LLM model
+  listing). The plan assigned the fixture only to `scripts/e2e.sh`, but CI runs
+  its own stack, so flow 15 would have failed CI. The fix was a shared helper
+  plus a workflow step, declared as a deviation and accepted by the verifier.
+  The first verifier pass returned FAIL only because the review reports were
+  not in its inputs. Pass the reviews' outputs to `plan-verifier` with the diff
+  and the validation log. Evidence: [`e2e/LEARNINGS.md`](e2e/LEARNINGS.md)
+  and [`client/INSIGHTS.md`](client/INSIGHTS.md) (2026-12-25),
+  `e2e/specs/15-project-context.flow.json`,
+  `.github/workflows/e2e-web.yml`.
