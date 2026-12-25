@@ -90,8 +90,8 @@ injects `startPg()`'s database.
 
 ## Skills
 
-`fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design`,
-`typescript-expert`, `zod`, `security`.
+`onion-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`,
+`postgresql-table-design`, `typescript-expert`, `zod`, `security`.
 
 ## Read when
 

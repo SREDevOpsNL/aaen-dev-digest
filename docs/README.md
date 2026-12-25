@@ -22,6 +22,10 @@ source itself. Link to them; never copy them.
 | [`agent-prompts/`](agent-prompts/README.md)   | System prompts for the built-in reviewers + model-choice notes    |
 | [`ai-context/02_AGENT_ENVIRONMENT.md`](ai-context/02_AGENT_ENVIRONMENT.md) | Where coding agents execute, workspace identity, editing fallbacks |
 | [`workflow/spec-driven-development.md`](workflow/spec-driven-development.md) | The SDD workflow: spec → plan → build → verify → retro, its human gates, and the rules for each stage (client-neutral) |
+| [`plans/`](plans/) | Implementation plans, evaluations and homework evidence, per lesson. Dated records, not a description of today's system |
+| [`testing/2026-12-23-coverage-review.md`](testing/2026-12-23-coverage-review.md) | Last review of untested behaviour; the strategy itself is [`../TESTING.md`](../TESTING.md) |
+| [`skills/api-contract/`](skills/api-contract/README.md) | Text of the API Contract Reviewer's product skills; three are seeded |
+| [`homework/L02/evidence/`](homework/L02/evidence/) | L02 submission evidence |
 | [`course-data/course-notes.md`](course-data/course-notes.md) | Course framing; reference material, not a source of truth         |
 | [`course-data/L04-mcp-servers-hybrid-patterns.md`](course-data/L04-mcp-servers-hybrid-patterns.md) | L04 lesson material (MCP servers, hybrid patterns, `devdigest-mcp` lab) in English; reference, not a source of truth |
 | [`course-data/L05-spec-driven-development.md`](course-data/L05-spec-driven-development.md) | L05 lesson material (spec-driven development, the SDD agents, Project Context lab, homework sources) in English; reference, not a source of truth |
@@ -34,6 +38,7 @@ Package-local reference material goes in `<package>/docs/`:
 - [server](../server/docs/README.md)
 - [reviewer-core](../reviewer-core/docs/README.md)
 - [e2e](../e2e/docs/README.md)
+- [mcp](../mcp/README.md) — no `docs/` folder; its README covers it
 
 ## Specifications
 
@@ -44,6 +49,7 @@ Intent lives in `specs/`, not here:
   [server](../server/specs/README.md) ·
   [reviewer-core](../reviewer-core/specs/README.md) ·
   [e2e](../e2e/specs/README.md)
+- mcp: [spec 04](../specs/04-devdigest-mcp.md), kept with the cross-package specs
 
 ## Rules
 

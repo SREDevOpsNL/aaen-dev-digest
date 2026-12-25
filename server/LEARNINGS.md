@@ -620,6 +620,17 @@ correction. Repo-intel remains server-scoped;
   called). Both now 404 a repo outside the workspace
   (`test/routes-smoke.it.test.ts`). `blast` checks via `getPull`.
 
+- **2026-12-24** — Even with a healthy clone, `loadDiff` cannot use the local
+  Git diff for an open PR, so reviews run on the stored `pr_files` patches. The
+  clone is depth 1 of the default branch, `sync()` fetches only that branch, and
+  `fetchPullHead` has no caller, so the head SHA is missing and `git diff
+  base...head` fails with `Invalid symmetric difference expression`. `loadDiff`
+  swallows the error, and `diffFromPrFiles` skips a file without a patch; neither
+  is logged. This is a different cause from the missing-clone entry above.
+  **Not fixed yet.** Evidence: `SimpleGitClient` against a throwaway repository
+  failed after `clone({ depth: 1 })` and after `sync()`, and succeeded after
+  `fetchPullHead`. Not observed in a running app.
+
 - **2026-12-24** — A wall-clock latency assertion inside a DB-backed test
   fails under the full parallel suite. `project-context-routes.it.test.ts`
   asserts that a cold listing of 500 documents takes under 3 s. Run alone, it

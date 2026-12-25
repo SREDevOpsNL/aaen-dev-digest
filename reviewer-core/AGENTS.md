@@ -51,9 +51,10 @@ filesystem. The only side effect is an LLM call through an **injected**
 
 ## Gotchas
 
-- `assemblePrompt` accepts optional slots (`skills`, `memory`, `specs`,
-  `callers`) that the starter's caller does not fill. An omitted slot renders as
-  no section; an *empty* section means a caller passed an empty value.
+- `assemblePrompt` has optional slots. The studio fills `prDescription`,
+  `intent`, `skills`, `repoMap`, `specs` (attached project documents) and
+  `callers` when it has a value; nothing fills `memory` yet. An omitted or empty
+  slot renders as no section.
 - `output/to-review.ts` formats a payload for a CI runner that is **not in this
   tree**. A helper written for CI does not make CI an operational feature —
   check the [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md).

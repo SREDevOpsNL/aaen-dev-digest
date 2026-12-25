@@ -1,7 +1,7 @@
 # Testing & CI strategy
 
 DevDigest is five independent packages (no workspace), so testing is organised
-as **one suite per package**, each with its own CI workflow, runner, and path
+as **one suite per package** (two for `server/`), each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
 
@@ -110,10 +110,10 @@ tests inject to find untested behaviour. The last review is
   (`vitest run --exclude '**/*.it.test.ts'`); the integration lane selects only
   it (`vitest run .it.test`). A DB-backed test that imports `test/helpers/pg.ts`
   must use the `.it.test.ts` suffix.
-- **`server/package.json` is `skip-worktree`** (a local variant diverges from the
-  committed file). CI therefore invokes the split with
-  `pnpm exec vitest run …` rather than relying on committed `test:unit` /
-  `test:integration` scripts.
+- **The split has no package script.** The committed `server/package.json`
+  defines only `test`, so CI and local runs both call
+  `pnpm exec vitest run …` as shown above; there is no `test:unit` or
+  `test:integration`.
 - **Hermetic by default.** Reach for `src/adapters/mocks.ts` (MockLLMProvider,
   MockGitClient) rather than real network/keys.
 - **E2E specs are deterministic batch JSON** (`e2e/specs/*.flow.json`) using
