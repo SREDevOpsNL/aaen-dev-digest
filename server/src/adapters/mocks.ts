@@ -33,6 +33,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import { InvalidStructuredOutputError } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { GitPathNotFoundError } from './git/errors.js';
 import { createHash } from 'node:crypto';
@@ -94,9 +95,18 @@ export class MockLLMProvider implements LLMProvider {
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     this.calls.push({ method: 'completeStructured', req });
+    // Like a real adapter in single-request mode: one request, then the checks.
+    req.singleRequest?.onHttpRequest?.();
     const fixture = this.opts.structuredBySchema?.[req.schemaName] ?? this.opts.structured ?? {};
     const parsed = (req.schema as z.ZodType<T>).safeParse(fixture);
     if (!parsed.success) {
+      if (req.singleRequest) {
+        throw new InvalidStructuredOutputError({
+          tokensIn: 100,
+          tokensOut: 50,
+          providerCostUsd: this.opts.providerCostUsd ?? null,
+        });
+      }
       throw new Error(`MockLLMProvider fixture failed schema: ${parsed.error.message}`);
     }
     return {

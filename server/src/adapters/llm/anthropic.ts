@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk';
 import type {
   LLMProvider,
   ModelInfo,
@@ -8,6 +8,7 @@ import type {
   StructuredResult,
   ChatMessage,
 } from '@devdigest/shared';
+import { ProviderRequestError, sendSingleRequest, strictAnswer } from '@devdigest/reviewer-core';
 import { withAbortableTimeout, withRetry, withTimeout } from '../../platform/resilience.js';
 import { toJsonSchema, parseWithRepair } from '../../platform/structured.js';
 import { estimateCost } from './pricing.js';
@@ -41,8 +42,10 @@ function splitSystem(messages: ChatMessage[]): {
 export class AnthropicProvider implements LLMProvider {
   readonly id = 'anthropic' as const;
   private client: Anthropic;
+  private apiKey: string;
 
   constructor(apiKey: string) {
+    this.apiKey = apiKey;
     this.client = new Anthropic({ apiKey });
   }
 
@@ -87,6 +90,7 @@ export class AnthropicProvider implements LLMProvider {
   }
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    if (req.singleRequest) return this.completeSingle(req);
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const toolName = req.schemaName.replace(/[^a-zA-Z0-9_-]/g, '_');
     const maxRetries = req.maxRetries ?? 2;
@@ -153,6 +157,64 @@ export class AnthropicProvider implements LLMProvider {
     throw new ExternalServiceError('Anthropic structured output failed schema validation', {
       raw: lastRaw,
     });
+  }
+
+  /**
+   * One HTTP request for the whole call: no `withRetry`, no SDK resend, no
+   * reprompt and no price estimate. The tool input is validated as it came.
+   */
+  private async completeSingle<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    const jsonSchema = toJsonSchema(req.schema, req.schemaName);
+    const toolName = req.schemaName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const { system, rest } = splitSystem(req.messages);
+    const res = await sendSingleRequest(
+      {
+        label: 'Anthropic',
+        timeoutMs: req.timeoutMs ?? DEFAULT_TIMEOUT,
+        signal: req.signal,
+        onHttpRequest: req.singleRequest?.onHttpRequest,
+      },
+      ({ fetch, signal, sdkTimeoutMs }) =>
+        new Anthropic({
+          apiKey: this.apiKey,
+          baseURL: this.client.baseURL,
+          maxRetries: 0,
+          timeout: sdkTimeoutMs,
+          fetch: fetch as unknown as ClientOptions['fetch'],
+        }).messages.create(
+          {
+            model: req.model,
+            system: system || undefined,
+            messages: rest,
+            max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
+            temperature: req.temperature ?? 0,
+            tools: [
+              {
+                name: toolName,
+                description: `Return the result as ${req.schemaName}.`,
+                input_schema: jsonSchema.schema as Anthropic.Tool.InputSchema,
+              },
+            ],
+            tool_choice: { type: 'tool', name: toolName },
+          },
+          { signal },
+        ),
+    );
+    if (!Array.isArray(res.content)) throw new ProviderRequestError('Anthropic', 200);
+    const toolUse = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+    const tokensIn = res.usage?.input_tokens ?? 0;
+    const tokensOut = res.usage?.output_tokens ?? 0;
+    const data = strictAnswer(req.schema, toolUse?.input, { tokensIn, tokensOut, providerCostUsd: null });
+    return {
+      data,
+      model: req.model,
+      tokensIn,
+      tokensOut,
+      providerCostUsd: null,
+      costUsd: null,
+      raw: JSON.stringify(toolUse!.input),
+      attempts: 1,
+    };
   }
 
   async embed(): Promise<number[][]> {

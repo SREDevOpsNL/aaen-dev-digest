@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import OpenAI, { type ClientOptions } from 'openai';
 import type {
   LLMProvider,
   ModelInfo,
@@ -7,6 +7,8 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
+import { InvalidStructuredOutputError } from '@devdigest/shared';
+import { ProviderRequestError, sendSingleRequest, strictAnswer } from '@devdigest/reviewer-core';
 import { withAbortableTimeout, withRetry, withTimeout } from '../../platform/resilience.js';
 import { toJsonSchema, parseWithRepair } from '../../platform/structured.js';
 import { estimateCost } from './pricing.js';
@@ -47,8 +49,10 @@ function tuningParams(
 export class OpenAIProvider implements LLMProvider {
   readonly id = 'openai' as const;
   private client: OpenAI;
+  private apiKey: string;
 
   constructor(apiKey: string) {
+    this.apiKey = apiKey;
     this.client = new OpenAI({ apiKey });
   }
 
@@ -86,6 +90,7 @@ export class OpenAIProvider implements LLMProvider {
   }
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    if (req.singleRequest) return this.completeSingle(req);
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const maxRetries = req.maxRetries ?? 2;
     const messages = [...req.messages];
@@ -138,6 +143,63 @@ export class OpenAIProvider implements LLMProvider {
     throw new ExternalServiceError('OpenAI structured output failed schema validation', {
       raw: lastRaw,
     });
+  }
+
+  /**
+   * One HTTP request for the whole call: no `withRetry`, no SDK resend, no
+   * reprompt, no price estimate and no JSON repair.
+   */
+  private async completeSingle<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    const jsonSchema = toJsonSchema(req.schema, req.schemaName);
+    const res = await sendSingleRequest(
+      {
+        label: 'OpenAI',
+        timeoutMs: req.timeoutMs ?? DEFAULT_TIMEOUT,
+        signal: req.signal,
+        onHttpRequest: req.singleRequest?.onHttpRequest,
+      },
+      ({ fetch, signal, sdkTimeoutMs }) =>
+        new OpenAI({
+          apiKey: this.apiKey,
+          baseURL: this.client.baseURL,
+          maxRetries: 0,
+          timeout: sdkTimeoutMs,
+          fetch: fetch as unknown as ClientOptions['fetch'],
+        }).chat.completions.create(
+          {
+            model: req.model,
+            messages: req.messages,
+            ...tuningParams(req.model, req.temperature, req.maxTokens),
+            response_format: {
+              type: 'json_schema',
+              json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+            },
+          },
+          { signal },
+        ),
+    );
+    const choice = res.choices?.[0];
+    if (!choice) throw new ProviderRequestError('OpenAI', 200);
+    const raw = choice.message?.content ?? '';
+    const tokensIn = res.usage?.prompt_tokens ?? 0;
+    const tokensOut = res.usage?.completion_tokens ?? 0;
+    const usage = { tokensIn, tokensOut, providerCostUsd: null };
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      throw new InvalidStructuredOutputError(usage);
+    }
+    return {
+      data: strictAnswer(req.schema, json, usage),
+      model: req.model,
+      tokensIn,
+      tokensOut,
+      providerCostUsd: null,
+      costUsd: null,
+      raw,
+      attempts: 1,
+    };
   }
 
   async embed(texts: string[]): Promise<number[][]> {
