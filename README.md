@@ -137,7 +137,7 @@ status column shows this fork's progress.
 | L02 | Skills in the product · Conventions extractor | Done |
 | L03 | Intent layer · Smart Diff | Intent done · Smart Diff not built |
 | L04 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) | Done (Blast Radius via API and MCP, no UI) |
-| L05 | Project Context Folder · Onboarding generator · PR Brief card | Not started |
+| L05 | Project Context Folder · Onboarding generator · PR Brief card | Lab done: Project Context ([evidence](docs/plans/L05-lab-evidence.md)) · Onboarding and PR Brief not built |
 | L06 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI | Not started |
 | L07 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats | Not started |
 | L08 | Plugin export/import · Agent performance dashboard · weekly digest | Not started |

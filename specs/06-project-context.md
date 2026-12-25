@@ -255,4 +255,4 @@ sequenceDiagram
 - 2026-12-24: Approved by the human, including AC-46 (later, smaller documents are still tried), AC-48 (`unavailable` when the clone cannot be read) and AC-56 (record kept on failed or cancelled runs).
 - 2026-12-24: Clarified during planning, with the human's approval ([plan](../docs/plans/L05-project-context-plan.md) §12): AC-9 defines N and the last sync time; AC-32 checks only newly added paths, and rejects not-attachable ones; AC-50 notes the reduce step makes no model call; known limitations for AC-43 and AC-49 added under Edge cases. Status stays approved.
 - 2026-12-25: AC-5 corrected, with the human's approval: the retry is "Re-clone repo" and calls the repository refresh, not the resync. Resync returns `no_clone` when no clone exists, so it could never recover a failed clone. Status stays approved.
-- 2026-12-25: Implemented by PRs 6a (#107), 6b (#108) and 6c; the plan's final verification of all criteria on merged `main` follows 6c.
+- 2026-12-25: Implemented by PRs 6a (#107), 6b (#108) and 6c (#109). Final verification on merged `main` at `3315b5f`: 62 of 62 criteria met ([report](../docs/plans/L05-project-context-verification.md)).
