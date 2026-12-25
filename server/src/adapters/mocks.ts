@@ -192,6 +192,11 @@ export class MockGitHubClient implements GitHubClient {
     return { ...base, ...this.opts.detail };
   }
 
+  /** The same head `getPullRequest` reports, so a refresh sees no push. */
+  async getPullHeadSha(repo: RepoRef, n: number): Promise<string> {
+    return (await this.getPullRequest(repo, n)).head_sha;
+  }
+
   async postReview(_repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }> {
     this.posted.push({ n, review });
     return { id: `mock-review-${n}` };

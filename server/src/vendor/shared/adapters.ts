@@ -308,9 +308,17 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** Options of a read that a caller may cancel. */
+export interface GitHubReadOptions {
+  /** When it fires, the open request is cancelled and no retry starts. */
+  signal?: AbortSignal;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
-  getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
+  getPullRequest(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<PrDetail>;
+  /** The PR's head commit SHA as GitHub reports it now. */
+  getPullHeadSha(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<string>;
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;
   /** List inline review comments on a PR (for the "Files changed" tab). */
   listReviewComments(repo: RepoRef, n: number): Promise<PrReviewComment[]>;
@@ -329,7 +337,7 @@ export interface GitHubClient {
   commitFiles(repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }>;
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
-  getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  getIssue(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

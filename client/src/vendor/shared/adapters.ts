@@ -287,9 +287,17 @@ export interface OpenPrPayload {
   body: string;
 }
 
+/** Options of a read that a caller may cancel. */
+export interface GitHubReadOptions {
+  /** When it fires, the open request is cancelled and no retry starts. */
+  signal?: AbortSignal;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
-  getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
+  getPullRequest(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<PrDetail>;
+  /** The PR's head commit SHA as GitHub reports it now. */
+  getPullHeadSha(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<string>;
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;
   /** List inline review comments on a PR (for the "Files changed" tab). */
   listReviewComments(repo: RepoRef, n: number): Promise<PrReviewComment[]>;
@@ -300,7 +308,7 @@ export interface GitHubClient {
     input: CreateReviewCommentInput,
   ): Promise<PrReviewComment>;
   openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }>;
-  getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  getIssue(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

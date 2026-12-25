@@ -14,7 +14,14 @@ import {
   sortFindingPreviews,
   type CompletedReview,
 } from './status.js';
-import { findPullByNumber, repoInWorkspace } from './repository.js';
+import {
+  backfillStats,
+  findPullByNumber,
+  readSnapshot,
+  repoInWorkspace,
+  saveSyncedPull,
+} from './repository.js';
+import { refreshSnapshot } from './snapshot.js';
 const FINDING_PREVIEW_MAX_LENGTH = 180;
 
 /** `/repos/:id/pulls/:number` — repo uuid and a positive GitHub PR number. */
@@ -38,7 +45,8 @@ function toFindingPreview(rationale: string): string {
  *                          merge state (open/merged/closed).
  *   GET /repos/:id/pulls/:number → resolve a PR number to the imported PR
  *                          (database only, never calls GitHub; used by devdigest-mcp)
- *   GET /pulls/:id       → full PR detail (diff/files, commits, body, linked issue)
+ *   GET /pulls/:id       → full PR detail (diff/files, commits, body): refreshes
+ *                          the stored snapshot, then answers from storage
  *
  * Import is idempotent (unique repo_id+number). Review trigger is MANUAL
  * and owned by A2 — this module only imports/reads.
@@ -68,33 +76,22 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       try {
         const pulls = await gh.listPullRequests({ owner: repo.owner, name: repo.name });
         for (const pr of pulls) {
-          await container.db
-            .insert(t.pullRequests)
-            .values({
-              workspaceId,
-              repoId: repo.id,
-              number: pr.number,
-              title: pr.title,
-              author: pr.author,
-              branch: pr.branch,
-              base: pr.base,
-              headSha: pr.head_sha,
-              additions: pr.additions,
-              deletions: pr.deletions,
-              filesCount: pr.files_count,
-              status: pr.status,
-              openedAt: pr.opened_at ? new Date(pr.opened_at) : null,
-              updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
-            })
-            .onConflictDoUpdate({
-              target: [t.pullRequests.repoId, t.pullRequests.number],
-              set: {
-                title: pr.title,
-                headSha: pr.head_sha,
-                status: pr.status,
-                updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
-              },
-            });
+          await saveSyncedPull(container.db, {
+            workspaceId,
+            repoId: repo.id,
+            number: pr.number,
+            title: pr.title,
+            author: pr.author,
+            branch: pr.branch,
+            base: pr.base,
+            headSha: pr.head_sha,
+            additions: pr.additions,
+            deletions: pr.deletions,
+            filesCount: pr.files_count,
+            status: pr.status,
+            openedAt: pr.opened_at ? new Date(pr.opened_at) : null,
+            updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
+          });
         }
       } catch (err) {
         app.log.warn({ err }, 'GitHub PR sync skipped (no token / offline); serving persisted PRs');
@@ -110,25 +107,24 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     // land with zeroed size/diff. Backfill them once from the detail endpoint
     // so the list shows real S/M/L + ± counts. Capped per request (each backfill
     // is a detail fetch) — the periodic refetch chips away at any remainder.
+    // A PR with a stored snapshot keeps that snapshot's statistics.
     const BACKFILL_LIMIT = 10;
     if (gh) {
       const needStats = rows
-        .filter((r) => r.additions === 0 && r.deletions === 0 && r.filesCount === 0)
+        .filter(
+          (r) =>
+            r.snapshotSha === null && r.additions === 0 && r.deletions === 0 && r.filesCount === 0,
+        )
         .slice(0, BACKFILL_LIMIT);
       for (const r of needStats) {
         try {
           const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, r.number);
-          await container.db
-            .update(t.pullRequests)
-            .set({
-              additions: detail.additions,
-              deletions: detail.deletions,
-              filesCount: detail.files_count,
-            })
-            .where(eq(t.pullRequests.id, r.id));
-          r.additions = detail.additions;
-          r.deletions = detail.deletions;
-          r.filesCount = detail.files_count;
+          const stats = {
+            additions: detail.additions,
+            deletions: detail.deletions,
+            filesCount: detail.files_count,
+          };
+          if (await backfillStats(container.db, r.id, stats)) Object.assign(r, stats);
         } catch (err) {
           app.log.warn({ err, number: r.number }, 'PR diff-stat backfill skipped');
         }
@@ -326,83 +322,56 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       .where(eq(t.repos.id, pr.repoId));
     if (!repo) throw new NotFoundError('Repo not found');
 
-    // Local-first: refresh detail from GitHub when a token is configured;
-    // otherwise serve the persisted files/commits/body (seeded or previously
-    // imported) so PR detail works offline.
-    try {
-      const gh = await container.github();
-      const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, pr.number);
+    // Local-first: refresh the stored snapshot from GitHub when a token is
+    // configured, then answer from storage, so the files, description and head
+    // SHA are always those of one commit and the PR opens offline.
+    const { live } = await refreshSnapshot({
+      db: container.db,
+      github: () => container.github(),
+      repo: { owner: repo.owner, name: repo.name },
+      prId: pr.id,
+      number: pr.number,
+      onError: (err) =>
+        app.log.warn(
+          { err },
+          'GitHub PR detail refresh skipped (no token / offline); serving persisted detail',
+        ),
+    });
 
-      await container.db.delete(t.prFiles).where(eq(t.prFiles.prId, pr.id));
-      if (detail.files.length > 0) {
-        await container.db.insert(t.prFiles).values(
-          detail.files.map((f) => ({
-            prId: pr.id,
-            path: f.path,
-            additions: f.additions,
-            deletions: f.deletions,
-            patch: f.patch ?? null,
-          })),
-        );
-      }
-      await container.db.delete(t.prCommits).where(eq(t.prCommits.prId, pr.id));
-      if (detail.commits.length > 0) {
-        await container.db.insert(t.prCommits).values(
-          detail.commits.map((c) => ({
-            prId: pr.id,
-            sha: c.sha,
-            message: c.message,
-            author: c.author,
-            committedAt: c.committed_at ? new Date(c.committed_at) : null,
-          })),
-        );
-      }
-      await container.db
-        .update(t.pullRequests)
-        .set({
-          body: detail.body ?? null,
-          // Diff stats aren't on GitHub's PR-list payload — backfill them from
-          // the detail fetch so the Pull Requests list shows real size/files.
-          additions: detail.additions,
-          deletions: detail.deletions,
-          filesCount: detail.files_count,
-        })
-        .where(eq(t.pullRequests.id, pr.id));
-
-      return { ...detail, id: pr.id };
-    } catch (err) {
-      app.log.warn({ err }, 'GitHub PR detail refresh skipped (no token / offline); serving persisted detail');
-      const files = await container.db.select().from(t.prFiles).where(eq(t.prFiles.prId, pr.id));
-      const commits = await container.db.select().from(t.prCommits).where(eq(t.prCommits.prId, pr.id));
-      return {
-        id: pr.id,
-        number: pr.number,
-        title: pr.title,
-        author: pr.author,
-        branch: pr.branch,
-        base: pr.base,
-        head_sha: pr.headSha,
-        additions: pr.additions,
-        deletions: pr.deletions,
-        files_count: pr.filesCount,
-        status: pr.status as PrDetail['status'],
-        opened_at: pr.openedAt?.toISOString() ?? null,
-        updated_at: pr.updatedAt?.toISOString() ?? null,
-        body: pr.body ?? null,
-        files: files.map((f) => ({
-          path: f.path,
-          additions: f.additions,
-          deletions: f.deletions,
-          patch: f.patch ?? null,
-        })),
-        commits: commits.map((c) => ({
-          sha: c.sha,
-          message: c.message,
-          author: c.author,
-          committed_at: c.committedAt?.toISOString() ?? null,
-        })),
-      };
-    }
+    const stored = await readSnapshot(container.db, pr.id);
+    if (!stored) throw new NotFoundError('Pull request not found');
+    const { files, commits } = stored;
+    const row = stored.pr;
+    return {
+      id: row.id,
+      number: row.number,
+      // Not part of a snapshot: from GitHub's reply when there is one.
+      title: live ? live.title : row.title,
+      author: live ? live.author : row.author,
+      branch: live ? live.branch : row.branch,
+      base: live ? live.base : row.base,
+      status: live ? live.status : (row.status as PrDetail['status']),
+      opened_at: live ? live.opened_at : (row.openedAt?.toISOString() ?? null),
+      updated_at: live ? live.updated_at : (row.updatedAt?.toISOString() ?? null),
+      // The snapshot: the known head stands in while its origin is unknown.
+      head_sha: row.snapshotSha ?? row.headSha,
+      additions: row.additions,
+      deletions: row.deletions,
+      files_count: row.filesCount,
+      body: row.body ?? null,
+      files: files.map((f) => ({
+        path: f.path,
+        additions: f.additions,
+        deletions: f.deletions,
+        patch: f.patch ?? null,
+      })),
+      commits: commits.map((c) => ({
+        sha: c.sha,
+        message: c.message,
+        author: c.author,
+        committed_at: c.committedAt?.toISOString() ?? null,
+      })),
+    };
   });
 
   // ---- Inline review comments (Files changed tab) -------------------------

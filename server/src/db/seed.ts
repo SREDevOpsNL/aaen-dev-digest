@@ -149,6 +149,8 @@ export async function seed(
         branch: 'feat/rate-limit-public',
         base: 'main',
         headSha: 'a1b2c3d4e5f6',
+        // The files seeded below belong to this head.
+        snapshotSha: 'a1b2c3d4e5f6',
         additions: 247,
         deletions: 38,
         filesCount: 9,

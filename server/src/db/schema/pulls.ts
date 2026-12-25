@@ -26,6 +26,12 @@ export const pullRequests = pgTable(
     body: text('body'),
     openedAt: timestamp('opened_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
+    /** Head SHA the stored files and commits belong to; null = unknown. */
+    snapshotSha: text('snapshot_sha'),
+    /** Start of the detail refresh that stored the snapshot. */
+    snapshotStartedAt: timestamp('snapshot_started_at', { withTimezone: true }),
+    /** When the list sync or polling last stored a different head SHA. */
+    headSyncedAt: timestamp('head_synced_at', { withTimezone: true }),
   },
   (t) => ({
     uq: uniqueIndex('pr_repo_number_uq').on(t.repoId, t.number), // idempotent import
