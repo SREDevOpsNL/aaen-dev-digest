@@ -368,6 +368,59 @@ d('HW2 experiment mode (disposable devdigest_test database, fake provider)', () 
     await app.inject({ method: 'POST', url: `/agents/${apiAgent}/skills`, payload: { skill_ids: links.map((l) => l.skill_id) } });
   });
 
+  it('gives an experiment no project context: preview, prompt and fingerprints ignore attachments (SPEC-06 AC-51)', async () => {
+    const preview = async () =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/experiments/preview',
+          payload: { pr_id: pr502, agent_id: apiAgent, experiment: '18', condition: 'with', phase: 'exploration', reservation_usd: 0.05, expected_diff_sha256: await fixtureDiffSha(502) },
+        })
+      ).json();
+    const slot = async () => {
+      const response = await start();
+      const { trace } = await settledTrace(response.json().run_id);
+      return { trace, messages: llm.requests.at(-1)!.messages };
+    };
+    const without = { preview: await preview(), ...(await slot()) };
+
+    // A readable document attached to this agent for the PR's repository.
+    const body = 'PROJECT-CONTEXT-SENTINEL';
+    const [pr] = await pg.handle.db.select().from(t.pullRequests).where(eq(t.pullRequests.id, pr502));
+    const git = app.container.git;
+    const list = vi
+      .spyOn(git, 'listFilesAt')
+      .mockResolvedValue([{ path: 'docs/spec.md', mode: '100644', type: 'blob', oid: 'o1', size: body.length }]);
+    const read = vi.spyOn(git, 'readFileAt').mockResolvedValue(Buffer.from(body));
+    await pg.handle.db
+      .insert(t.agentContextDocs)
+      .values({ workspaceId, agentId: apiAgent, repoId: pr!.repoId, path: 'docs/spec.md', position: 0 });
+    try {
+      // The attachment is real and readable, so an ordinary run would include it.
+      const attached = (await app.inject({ url: `/agents/${apiAgent}/context` })).json();
+      expect(attached.entries).toMatchObject([{ path: 'docs/spec.md', present: true }]);
+      list.mockClear();
+      read.mockClear();
+
+      const withDocs = { preview: await preview(), ...(await slot()) };
+
+      expect(list).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
+      expect(withDocs.messages).toEqual(without.messages);
+      expect(JSON.stringify(withDocs.messages)).not.toContain(body);
+      for (const key of ['non_skill_fingerprint', 'skill_fingerprint'] as const) {
+        expect(withDocs.preview.block[key]).toBe(without.preview.block[key]);
+        expect(withDocs.trace.experiment[key]).toBe(without.trace.experiment[key]);
+      }
+      expect(withDocs.trace).not.toHaveProperty('project_context');
+      expect(withDocs.trace.specs_read).toEqual([]);
+    } finally {
+      list.mockRestore();
+      read.mockRestore();
+      await pg.handle.db.delete(t.agentContextDocs).where(eq(t.agentContextDocs.agentId, apiAgent));
+    }
+  });
+
   it.each([
     ['the runtime diff differs from the frozen hash', () => ({ expected_diff_sha256: 'b'.repeat(64) }), /does not equal the frozen fixture hash/],
     ['the reservation is below the worst case', () => ({ reservation_usd: 0.000001 }), /exceeds the slot reservation/],

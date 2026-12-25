@@ -370,6 +370,17 @@ export interface GitCommit {
   date: string;
 }
 
+/** One entry of a commit's tree (`git ls-tree -r --long`). */
+export interface GitTreeEntry {
+  path: string;
+  /** e.g. `100644`, `100755`, `120000` (symlink), `160000` (submodule). */
+  mode: string;
+  type: 'blob' | 'tree' | 'commit';
+  oid: string;
+  /** Blob size in bytes; null for a submodule. */
+  size: number | null;
+}
+
 export interface GitClient {
   clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }>;
   fetchPullHead(repo: RepoRef, n: number): Promise<void>;
@@ -392,6 +403,17 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Every entry of the tree at commit `sha` (a full 40- or 64-hex id). Paths are
+   * decoded as UTF-8: a name that is not valid UTF-8 contains U+FFFD and cannot
+   * be read back, so callers drop such entries.
+   */
+  listFilesAt(repo: RepoRef, sha: string): Promise<GitTreeEntry[]>;
+  /**
+   * Bytes of the regular file `path` at commit `sha`. Rejects any path that is
+   * not a regular-file entry of that tree; never reads the working tree.
+   */
+  readFileAt(repo: RepoRef, sha: string, path: string): Promise<Uint8Array>;
   clonePathFor(repo: RepoRef): string;
 }
 

@@ -19,7 +19,7 @@
 | AC-2 | Discovery excludes symlinks, submodules, `node_modules/`, `vendor/`, `dist/`, `.next/` and `.claude/worktrees/`, and never reads the working tree. |
 | AC-3 | The page groups documents by folder, sorts them by path within a group, and has a path-substring filter. |
 | AC-4 | While the repo is queued or cloning, the page shows "Repository is still cloning" and no list. |
-| AC-5 | When the clone failed or its directory is missing, the page shows "Clone unavailable" with a retry that goes to the existing resync. |
+| AC-5 | When the clone failed or its directory is missing, the page shows "Clone unavailable" with a "Re-clone repo" action that calls the existing repository refresh (re-clone), not the resync. |
 | AC-6 | A clone with no `.md` files gets the empty-state text, a GitHub link, and no create or upload actions. |
 | AC-7 | A file over 256 KB, or not valid UTF-8, goes in a "Not attachable" group with its reason and cannot be attached. |
 | AC-8 | Above 500 documents, the first 500 in path order are listed and the footer says "N more not listed". |
@@ -153,7 +153,7 @@ Experiment runs stay untouched.
 | Zod params | `server/src/modules/_shared/schemas.ts` (`IdParams`) |
 | Token counting | `server/src/platform/container.ts:137` (`container.tokenizer`, `Tokenizer.count`) |
 | SHA-256 helper | `server/src/modules/_shared/experiment.ts` (`sha256`, imported at `run-executor.ts:12`) |
-| Resync for AC-5's retry | `POST /repos/:id/resync` (`repo-intel/routes.ts:53-75`) and its client hook in `client/src/lib/hooks/repo-intel.ts` |
+| Re-clone for AC-5's action | `POST /repos/:id/refresh` (`repos/routes.ts:38`, re-queues the clone job) and its client hook `useRefreshRepo` in `client/src/lib/hooks/core.ts` |
 | Save model to copy (optimistic, revert on error, up/down buttons with `aria-label`) | `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab.tsx:41-69,150-151` |
 | Tab wiring | `AgentEditor.tsx:14-23` (`?tab=`); `SkillEditor.tsx:15-37` |
 | Trace rendering | `TraceBody.tsx:39-51` (specs read), `:90-92` (specs block); `PromptBlock`, `PromptModalBody` |
@@ -388,7 +388,7 @@ The validation commands assume `npm ci` has run in `reviewer-core/` in the workt
   - `client/src/components/app-shell/hooks/useShellContext.test.tsx` (new, or the nearest existing test)
 - **Depends on:** B1.
 - **Behaviour:**
-  - **States:** cloning (AC-4); unavailable, with a retry that calls the existing resync hook (AC-5); empty, with the spec's text, a GitHub link and no create or upload (AC-6); error with Retry (AC-17).
+  - **States:** cloning (AC-4); unavailable, with a "Re-clone repo" action that calls `useRefreshRepo` (AC-5); empty, with the spec's text, a GitHub link and no create or upload (AC-6); error with Retry (AC-17).
   - **List:** grouped by folder, sorted, with a filter (AC-3). A "Not attachable" group shows reasons (AC-7). The footer shows files, tokens, short sha, last sync and "N more not listed" (AC-8, AC-9).
   - **Selection:** `?path=`, defaulting to the first document (AC-11).
   - **Preview:** read-only (AC-12), built with `react-markdown` plus `remark-gfm` and no `rehype-raw` (assumption 2):
@@ -580,7 +580,7 @@ It only creates tables, so it touches no existing user data.
 | File | What it proves | ACs |
 | --- | --- | --- |
 | `project-context.test.tsx` (hooks) | URLs, `PUT` body, invalidation, refetch on Refresh. | 10, 30 |
-| `ContextPage.test.tsx` | Grouping and filter; cloning, unavailable plus retry (resync hook called), empty (exact text, GitHub link, no create or upload buttons), error plus Retry; "Not attachable" with reason and no attach control; footer text and "N more not listed"; `?path=` selection and the default first document; Refresh refetches; "Used by" popover agents and skills by keyboard; "Attach to…" appends and shows the notice; token formatting "1,240 tokens". | 3–11, 16, 17, 22, 26 |
+| `ContextPage.test.tsx` | Grouping and filter; cloning, unavailable plus "Re-clone repo" (`useRefreshRepo` called, resync hook not called), empty (exact text, GitHub link, no create or upload buttons), error plus Retry; "Not attachable" with reason and no attach control; footer text and "N more not listed"; `?path=` selection and the default first document; Refresh refetches; "Used by" popover agents and skills by keyboard; "Attach to…" appends and shows the notice; token formatting "1,240 tokens". | 3–11, 16, 17, 22, 26 |
 | `DocPreview.test.tsx` | Read-only (no textbox or edit control); **inert HTML**: `<script>` not in the DOM as an element, `<img onerror>` with no `img` element, a `javascript:` link with no `href` attribute, asserted on the element and not only through `queryByRole` (client `LEARNINGS.md`, 2026-12-21); relative link resolves to the blob URL; external link has `target` and `rel`; image renders alt text with no `src`; Open in GitHub href; "not found at `<sha>`". | 12, 13, 14, 15, 18 |
 | `helpers.test.ts` (page) | Folder grouping, sort, relative-URL resolution with `..`, encoding. | 3, 14, 15 |
 | `nav-sections.test.ts` and `useShellContext.test.tsx` | The NAV entry exists; the `Link` wrapper renders nothing for `/repos/_/context` and renders the link with a repo. | 21 |
@@ -723,6 +723,7 @@ The human accepted the recommended answer to each question on 2026-12-24. These 
 | 10 | Cold-listing latency | If the measured cold p95 breaks 3 s, a batched blob read at the same pinned commit (`git cat-file --batch`) may be added as a third `GitClient` method. That is a recorded deviation from decision 6, allowed only after a failed measurement. |
 | 11 | Product-boundary row | Stays "Scaffolded" until 6c sets it to Operational. |
 | 12 | Where C3's report lands | Committed with the Step 7 evidence PR (see C3). |
+| 13 | AC-5: the retry (added 2026-12-25) | "Re-clone repo" calls `POST /repos/:id/refresh` through `useRefreshRepo`, which queues the clone job again. The resync returns `no_clone` without a clone, so it cannot recover a failed one. SPEC-06 AC-5 is corrected. |
 
 ---
 

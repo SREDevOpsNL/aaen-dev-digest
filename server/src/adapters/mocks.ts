@@ -22,6 +22,7 @@ import type {
   UnifiedDiff,
   BlameLine,
   GitCommit,
+  GitTreeEntry,
   CodeIndex,
   CodeMatch,
   CodeSymbol,
@@ -33,6 +34,8 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { GitPathNotFoundError } from './git/errors.js';
+import { createHash } from 'node:crypto';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -253,6 +256,8 @@ export interface MockGitOptions {
   head?: string;
   /** Head `currentHead()` returns AFTER `sync()` runs — simulates fetch+reset advancing HEAD. */
   syncedHead?: string;
+  /** Regular files of every commit, by path (`listFilesAt` / `readFileAt`). */
+  tree?: Record<string, string | Buffer>;
 }
 
 export class MockGitClient implements GitClient {
@@ -296,6 +301,23 @@ export class MockGitClient implements GitClient {
   }
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';
+  }
+  async listFilesAt(_repo: RepoRef, _sha: string): Promise<GitTreeEntry[]> {
+    return Object.entries(this.opts.tree ?? {}).map(([path, body]) => {
+      const bytes = Buffer.from(body);
+      return {
+        path,
+        mode: '100644',
+        type: 'blob' as const,
+        oid: createHash('sha1').update(bytes).digest('hex'),
+        size: bytes.length,
+      };
+    });
+  }
+  async readFileAt(_repo: RepoRef, sha: string, path: string): Promise<Buffer> {
+    const body = this.opts.tree?.[path];
+    if (body === undefined) throw new GitPathNotFoundError(path, sha);
+    return Buffer.from(body);
   }
 }
 
