@@ -331,3 +331,22 @@ says which file a finding goes in.
   with 0 billed calls. Evidence:
   `docs/plans/L03-agent-workflow/run-3/README.md`,
   `logs/mutations-ui-without-new-test.txt`.
+
+- **2026-12-25 — L05 PR 6b: the first `/run-plan` build of a client PR needed
+  three fix rounds.** One implementer built B1–B4. Round 1 applied nine review
+  findings, the main one a shared component placed under a route's private
+  `_components` because the plan put it there. Round 2 fixed a regression that
+  round 1 introduced (fragment links went dead) plus a clash it exposed
+  (footnote ids shared between previews). Round 3, approved by the human,
+  closed the verifier's only partial: the plan named react-markdown's
+  `urlTransform` as the safety mechanism, while the build had replaced it with
+  an identity transform and a custom link check. The behaviour was tested, so
+  only the verifier caught the swap, and the orchestrator's deviation list had
+  named file moves but not that mechanism change. Two lessons for the handoff
+  to `plan-verifier`: list every replaced mechanism, not only moved files, and
+  pass per-file test output rather than suite totals, which the verifier cannot
+  map to the plan's test rows. Evidence:
+  `client/src/components/project-context/DocPreview/DocPreview.tsx`
+  (`urlTransform`), `DocPreview.test.tsx` (the `java&#9;script:` case fails
+  with an identity transform), `docs/plans/L05-project-context-plan.md` §5 B2.
+

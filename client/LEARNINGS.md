@@ -46,8 +46,10 @@ correction. Genuinely cross-package findings belong in
 - **2026-12-25** — Rendering untrusted Markdown with `react-markdown` 9 and
   `remark-gfm`, no `rehype-raw`: raw HTML already becomes text nodes, so no
   extra rehype step is needed (block HTML lands as a bare text node, so assert
-  it with `toHaveTextContent`, not `getByText`). With an identity
-  `urlTransform`, safety rests on the `a` and `img` overrides alone. Three traps:
+  it with `toHaveTextContent`, not `getByText`). Keep `defaultUrlTransform`
+  even with a custom `a` allow-list: with an identity `urlTransform`,
+  `java&#9;script:` reaches the `a` with the tab percent-encoded and passes as a
+  relative path, which `defaultUrlTransform` makes inert. Three more traps:
   - an allow-listed scheme does not make a link absolute: `http:/settings` and
     `http:agents` resolve against the studio's own origin when the page scheme
     matches, so return `new URL(value).href`, never the raw string;

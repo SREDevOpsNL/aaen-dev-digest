@@ -80,6 +80,12 @@ describe("DocPreview", () => {
     expect(screen.getByRole("checkbox")).toBeDisabled();
   });
 
+  it("strips a disguised scheme before the link rules see it", async () => {
+    // The tab is percent-encoded, so `resolveDocHref` alone would read a relative path.
+    renderPreview(200, { ...file, body: "[sneaky](java&#9;script:alert(1))" });
+    expect((await screen.findByText("sneaky")).closest("a")).toBeNull();
+  });
+
   it("sends a heading fragment to the blob at the pinned commit, without the link title", async () => {
     renderPreview(200, { ...file, body: `[top](#top "Sign in here")` });
     const link = await screen.findByRole("link", { name: "top" });

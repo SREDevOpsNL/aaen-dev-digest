@@ -4,7 +4,7 @@
 "use client";
 
 import React from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslations } from "next-intl";
 import { ErrorState, Skeleton } from "@devdigest/ui";
@@ -93,8 +93,9 @@ export function DocPreview({
       <div className="dd-md" style={s.body}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
-          // Schemes are judged in the custom `a`; `img` never uses its URL.
-          urlTransform={(url) => url}
+          // Two layers: this strips unsafe schemes, then the custom `a` allows
+          // fewer still and makes each URL absolute. `img` never uses its URL.
+          urlTransform={defaultUrlTransform}
           remarkRehypeOptions={{ clobberPrefix: idPrefix }}
           components={components(doc.github_url, idPrefix)}
         >
