@@ -29,9 +29,6 @@ diff code. The brief is cached and can be regenerated. It is built through
 **To submit:** an open PR in the fork with a description, and a 1–3 minute video.
 All P1 items must be met and visible in the video. P2 and P3 do not block.
 
-The LMS page shows a deadline of **4 October, 23:45**, which has passed, and the
-status "waiting to be done". Check with the course whether late work is accepted.
-
 ## Start gate
 
 Checked on 2026-12-25 at `208c5bb`:
@@ -140,7 +137,7 @@ production build (`SERVE=0`) before pushing.
 | 5. Commit | The spec and plan are committed and pushed **before any code**. Open the PR as a draft. | |
 | 6. Build | You type `/run-plan docs/plans/L05-pr-brief-plan.md --spec specs/07-pr-brief.md`; Claude cannot start that skill. The plan must name `security-reviewer`. | **Start it** |
 | 7. Verify | `plan-verifier` on the final commit, with no open requirement. The report is saved as `docs/plans/L05-pr-brief-verification.md`. | |
-| 8. Demo data | Set the models, import the demo PR, attach a document, generate once. | **Approve paid calls** |
+| 8. Demo data | **First remind Dmitri to choose the two models in Settings** (see [Demo setup](#demo-setup)). Then set the clone path, import the demo PR, attach a document, generate once. | **Choose the models, approve paid calls** |
 | 9. Evidence | `/workflow-retro` with the cost report, PR description, video, then mark the PR ready. | **Record and submit** |
 
 If the demo in Step 8 leads to a code change, the verifier report is out of date and must
@@ -222,7 +219,9 @@ gathers facts cheaply and checkably, and the model only explains them.*
 
 ## Needed from you
 
-1. Is late submission accepted?
-2. Log in to Codex in WSL before Step 4 (`codex login`); it is installed but logged
-   out. The review sends the spec and plan to OpenAI.
+1. **Reminder, before the demo (Step 8):** in Settings, choose an OpenRouter model
+   for **Risk Brief** and **PR Review · Intent**. Both default to OpenAI, and there
+   is no OpenAI key. The session running Step 8 must raise this before any paid call.
+2. When the plan review (Step 4) is due, the session asks you to run `codex login`
+   in WSL. The review sends the spec and plan to OpenAI.
 3. Approve the paid calls when Step 8 is ready.
