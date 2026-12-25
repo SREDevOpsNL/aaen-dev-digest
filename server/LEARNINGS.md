@@ -639,6 +639,15 @@ correction. Repo-intel remains server-scoped;
 
   Evidence: `server/test/project-context-acs.it.test.ts` (AC-38, AC-55).
 
+- **2026-12-25** — Follow-up to the 2026-12-24 latency entry above: the bound now
+  lives in its own test, `it.runIf(process.env.DEVDIGEST_LATENCY_BENCH === '1')`,
+  in `server/test/project-context-routes.it.test.ts`. The functional checks stay
+  in the parallel suite. Under the parallel suite the cold listing took 4,612 ms,
+  so the bound would still fail there. Serially it took 2,185 and 2,168 ms, both
+  passes. The env var passes through `test/setup/isolate-database.ts`, which
+  removes only secret keys. Run it with
+  `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
+
 ## Session Notes
 
 ## Open Questions
