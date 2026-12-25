@@ -35,6 +35,13 @@ function deferred() {
   return { promise, resolve };
 }
 
+const fileOf = (sha: string) => ({
+  path: `${sha}.ts`,
+  additions: sha.length,
+  deletions: sha.length + 1,
+  patch: `@@ -1 +1 @@\n-old\n+${sha}`,
+});
+
 /** What GitHub reports for one commit: everything is named after its SHA. */
 function detailOf(sha: string): PrDetail {
   return {
@@ -45,11 +52,11 @@ function detailOf(sha: string): PrDetail {
     base: 'main',
     head_sha: sha,
     additions: sha.length,
-    deletions: 1,
-    files_count: 1,
+    deletions: sha.length * 2,
+    files_count: sha.length * 10,
     status: 'open',
     body: `body ${sha}`,
-    files: [{ path: `${sha}.ts`, additions: 1, deletions: 0, patch: `@@ -0,0 +1 @@\n+${sha}` }],
+    files: [fileOf(sha)],
     commits: [
       { sha, message: `commit ${sha}`, author: 'dev', committed_at: '2026-06-01T00:00:00.000Z' },
     ],
@@ -118,12 +125,21 @@ d('PR snapshot (Testcontainers pg)', () => {
 
   const releases: (() => Promise<void>)[] = [];
   let triggerCreated = false;
+
+  async function onFileInsert(body: string) {
+    await side.unsafe(`
+      create or replace function test_insert() returns trigger language plpgsql as $$
+      begin ${body} return new; end $$;
+      create trigger test_insert before insert on pr_files
+        for each row execute function test_insert();`);
+    triggerCreated = true;
+  }
   const apps: { close: () => Promise<unknown> }[] = [];
   // A failed test must not leave a lock held for the next one.
   afterEach(async () => {
     for (const release of releases.splice(0)) await release();
     for (const app of apps.splice(0)) await app.close();
-    if (triggerCreated) await side.unsafe('drop trigger hold_insert on pr_files');
+    if (triggerCreated) await side.unsafe('drop trigger test_insert on pr_files');
     triggerCreated = false;
   });
 
@@ -162,12 +178,7 @@ d('PR snapshot (Testcontainers pg)', () => {
 
   /** Make the next snapshot write block inside its file insert. */
   async function holdFileInsert() {
-    await side.unsafe(`
-      create or replace function hold_insert() returns trigger language plpgsql as $$
-      begin perform pg_advisory_xact_lock(${INSERT_GATE}); return new; end $$;
-      create trigger hold_insert before insert on pr_files
-        for each row execute function hold_insert();`);
-    triggerCreated = true;
+    await onFileInsert(`perform pg_advisory_xact_lock(${INSERT_GATE});`);
     const held = await holdTransaction();
     await held.conn`select pg_advisory_xact_lock(${INSERT_GATE})`;
     return held;
@@ -224,7 +235,14 @@ d('PR snapshot (Testcontainers pg)', () => {
       snapshot: snapshot.pr.snapshotSha,
       body: snapshot.pr.body,
       additions: snapshot.pr.additions,
-      files: snapshot.files.map((f) => f.path),
+      deletions: snapshot.pr.deletions,
+      filesCount: snapshot.pr.filesCount,
+      files: snapshot.files.map(({ path, additions, deletions, patch }) => ({
+        path,
+        additions,
+        deletions,
+        patch,
+      })),
       commits: snapshot.commits.map((c) => c.sha),
       headSyncedAt: snapshot.pr.headSyncedAt,
       snapshotStartedAt: snapshot.pr.snapshotStartedAt,
@@ -236,7 +254,9 @@ d('PR snapshot (Testcontainers pg)', () => {
     snapshot: sha,
     body: `body ${sha}`,
     additions: sha.length,
-    files: [`${sha}.ts`],
+    deletions: sha.length * 2,
+    filesCount: sha.length * 10,
+    files: [fileOf(sha)],
     commits: [sha],
   });
 
@@ -245,7 +265,9 @@ d('PR snapshot (Testcontainers pg)', () => {
     head_sha: sha,
     body: `body ${sha}`,
     additions: sha.length,
-    files: [{ path: `${sha}.ts` }],
+    deletions: sha.length * 2,
+    files_count: sha.length * 10,
+    files: [fileOf(sha)],
     commits: [{ sha }],
   });
 
@@ -332,15 +354,41 @@ d('PR snapshot (Testcontainers pg)', () => {
     const { pr } = await makePr();
     const github = new ScriptedGitHub('sha-bb');
     const broken = detailOf('sha-bb');
-    broken.files.push({ path: 'nul\u0000.ts', additions: 1, deletions: 0 });
+    broken.files.push({ path: 'boom.ts', additions: 1, deletions: 0 });
     github.getPullRequest = async () => broken;
     const app = await makeApp(github);
+    // The old rows are deleted and one new file is in when this raises.
+    await onFileInsert(`if new.path = 'boom.ts' then raise exception 'boom'; end if;`);
 
     const res = await detailRequest(app, pr.id);
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject(answerOf('sha-a'));
     expect(await stored(pr.id)).toMatchObject(snapshotOf('sha-a'));
+  });
+
+  it('stores a detail with NUL characters, its patch lines in the same places', async () => {
+    const target = await makePr();
+    const github = new ScriptedGitHub('sha-bb');
+    const detail = detailOf('sha-bb');
+    detail.body = 'bo\u0000dy';
+    detail.files = [
+      { path: 'a\u0000.ts', additions: 2, deletions: 0, patch: '@@ -0,0 +1,2 @@\n+x\u0000\u0000y\n+z' },
+    ];
+    detail.commits = [{ sha: 'sha-bb', message: 'mes\u0000sage', author: 'de\u0000v' }];
+    github.getPullRequest = async () => detail;
+
+    await expect(refresh(target, github)).resolves.toMatchObject({ status: 'stored' });
+
+    const snapshot = (await readSnapshot(pg.handle.db, target.pr.id))!;
+    expect(snapshot.pr).toMatchObject({ snapshotSha: 'sha-bb', body: 'bo\uFFFDdy' });
+    expect(snapshot.files[0]!.path).toBe('a\uFFFD.ts');
+    expect(snapshot.files[0]!.patch!.split('\n')).toEqual([
+      '@@ -0,0 +1,2 @@',
+      '+x\uFFFD\uFFFDy',
+      '+z',
+    ]);
+    expect(snapshot.commits[0]).toMatchObject({ message: 'mes\uFFFDsage', author: 'de\uFFFDv' });
   });
 
   // ---- the head must not move during the reads (AC-81, AC-82) -----------
@@ -440,6 +488,81 @@ d('PR snapshot (Testcontainers pg)', () => {
       expect(await stored(target.pr.id)).toMatchObject(snapshotOf('sha-bb', 'sha-ccc'));
     });
   });
+
+  it.each(['list sync', 'polling'] as const)(
+    'stores a title with a NUL and goes on with the rest of the %s',
+    async (writer) => {
+      const { pr, repo } = await makePr();
+      const github = new ScriptedGitHub('sha-bb').lists('sha-bb');
+      const bad = 'x\u0000';
+      github.list = [
+        { ...github.list[0]!, number: 8, title: bad, author: bad, branch: bad, base: bad },
+        github.list[0]!,
+      ];
+      const app = await makeApp(github);
+
+      expect((await syncBy[writer](app, repo.id)).statusCode).toBe(200);
+
+      const rows = await pg.handle.db
+        .select()
+        .from(t.pullRequests)
+        .where(eq(t.pullRequests.repoId, repo.id));
+      const good = 'x\uFFFD';
+      expect(rows.find((r) => r.number === 8)).toMatchObject({
+        title: good,
+        author: good,
+        branch: good,
+        base: good,
+      });
+      expect((await stored(pr.id)).head).toBe('sha-bb'); // the PR listed after it
+    },
+  );
+
+  // ---- stored stamps ahead of the clock (AC-84, AC-85) -----------------
+
+  // Each later than any stamp a test before it left in the process.
+  let futures = 0;
+  const future = () => new Date(Date.now() + ++futures * 86_400_000);
+
+  const storeStamps = (prId: string, stamps: { snapshotStartedAt?: Date; headSyncedAt?: Date }) =>
+    pg.handle.db.update(t.pullRequests).set(stamps).where(eq(t.pullRequests.id, prId));
+
+  it('is not superseded by a stored refresh stamp ahead of the clock', async () => {
+    const target = await makePr();
+    const stamp = future();
+    await storeStamps(target.pr.id, { snapshotStartedAt: stamp });
+
+    await expect(refresh(target, new ScriptedGitHub('sha-bb'))).resolves.toMatchObject({
+      status: 'stored',
+    });
+    const after = await stored(target.pr.id);
+    expect(after).toMatchObject(snapshotOf('sha-bb'));
+    expect(after.snapshotStartedAt!.getTime()).toBeGreaterThan(stamp.getTime());
+  });
+
+  it('sets the head despite a stored sync stamp ahead of the clock', async () => {
+    const target = await makePr();
+    await storeStamps(target.pr.id, { headSyncedAt: future() });
+
+    await refresh(target, new ScriptedGitHub('sha-bb'));
+
+    expect(await stored(target.pr.id)).toMatchObject(snapshotOf('sha-bb'));
+  });
+
+  it.each(['snapshotStartedAt', 'headSyncedAt'] as const)(
+    'stamps a synced head later than a stored %s ahead of the clock',
+    async (column) => {
+      const target = await makePr();
+      const stamp = future();
+      await storeStamps(target.pr.id, { [column]: stamp });
+
+      await saveSyncedPull(pg.handle.db, { ...target.pr, headSha: 'sha-bb' });
+
+      const after = await stored(target.pr.id);
+      expect(after.head).toBe('sha-bb');
+      expect(after.headSyncedAt!.getTime()).toBeGreaterThan(stamp.getTime());
+    },
+  );
 
   it('inserts a new PR without a sync stamp; only the list sync sets opened_at', async () => {
     for (const writer of ['list sync', 'polling'] as const) {
@@ -575,6 +698,26 @@ d('PR snapshot (Testcontainers pg)', () => {
     expect(await stored(target.pr.id)).toMatchObject(snapshotOf('sha-a'));
   });
 
+  it('stops awaiting the start stamp lock when the signal fires', async () => {
+    const target = await makePr();
+    await holdRowLock(target.pr.id);
+    const github = new ScriptedGitHub('sha-bb');
+    const onError = vi.fn();
+    // Far off: without the abort, the wait would end in a lock timeout instead.
+    const controller = new AbortController();
+    const deadline = { signal: controller.signal, at: performance.now() + 20_000 };
+
+    const refreshing = refresh(target, github, { deadline, onError });
+    await waitForBlocked(1);
+    const reason = new Error('cancelled');
+    controller.abort(reason);
+
+    // Resolves while the lock is still held (it is released after the test).
+    await expect(refreshing).resolves.toEqual({ status: 'unavailable', live: null });
+    expect(onError.mock.calls[0]![0]).toBe(reason);
+    expect(github.detailCalls).toBe(0);
+  });
+
   /** A refresh whose commit is waiting for the row lock. */
   async function refreshWaitingToCommit(deadline: RefreshDeadline, onError?: (err: unknown) => void) {
     const target = await makePr();
@@ -660,7 +803,11 @@ d('PR snapshot (Testcontainers pg)', () => {
     const github = new ScriptedGitHub('sha-bb').lists('sha-a');
     const app = await makeApp(github);
     const res = await syncBy['list sync'](app, unknown.repo.id);
-    expect(res.json()[0]).toMatchObject({ additions: 'sha-bb'.length, files_count: 1 });
+    expect(res.json()[0]).toMatchObject({
+      additions: 'sha-bb'.length,
+      deletions: 'sha-bb'.length * 2,
+      files_count: 'sha-bb'.length * 10,
+    });
 
     // The write itself checks too: a snapshot stored meanwhile wins.
     const known = await makePr({ stats: false });

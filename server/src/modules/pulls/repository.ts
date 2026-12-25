@@ -9,6 +9,9 @@ import { nextStartStamp } from '../_shared/start-stamp.js';
  * must stay cheap, and the writes of what a caller has already read.
  */
 
+/** Postgres text cannot hold NUL. Replaced one for one, so line numbers stay. */
+const storableText = (text: string) => text.replaceAll('\u0000', '\uFFFD');
+
 /** Whether `repoId` is a repository of `workspaceId`. */
 export async function repoInWorkspace(db: Db, workspaceId: string, repoId: string): Promise<boolean> {
   const [row] = await db
@@ -72,8 +75,17 @@ export interface RefreshDeadline {
   at: number;
 }
 
-/** Lock the PR row, waiting no longer than the deadline allows. */
-async function lockPull(tx: Tx, prId: string, deadline: RefreshDeadline | undefined) {
+/**
+ * Lock the PR row for the rest of the transaction and return it, waiting no
+ * longer than the deadline allows; throws if the deadline's signal has fired by
+ * the time the lock is held. Exported so that other writers ordered on this row
+ * (the brief's save) wait the same bounded way.
+ */
+export async function lockPullWithDeadline(
+  tx: Tx,
+  prId: string,
+  deadline: RefreshDeadline | undefined,
+) {
   if (deadline) {
     // At least 1 ms: 0 would mean no limit.
     const ms = Math.max(1, Math.ceil(deadline.at - performance.now()));
@@ -98,8 +110,8 @@ export function takeRefreshStart(
   deadline?: RefreshDeadline,
 ): Promise<Date | null> {
   return db.transaction(async (tx) => {
-    const row = await lockPull(tx, prId, deadline);
-    return row ? nextStartStamp() : null;
+    const row = await lockPullWithDeadline(tx, prId, deadline);
+    return row ? nextStartStamp(row.snapshotStartedAt, row.headSyncedAt) : null;
   });
 }
 
@@ -116,7 +128,7 @@ export function saveSnapshot(
   deadline?: RefreshDeadline,
 ): Promise<'stored' | 'superseded' | 'gone'> {
   return db.transaction(async (tx) => {
-    const row = await lockPull(tx, prId, deadline);
+    const row = await lockPullWithDeadline(tx, prId, deadline);
     if (!row) return 'gone';
     if (row.snapshotStartedAt && row.snapshotStartedAt > startedAt) return 'superseded';
 
@@ -125,10 +137,10 @@ export function saveSnapshot(
       await tx.insert(t.prFiles).values(
         detail.files.map((f) => ({
           prId,
-          path: f.path,
+          path: storableText(f.path),
           additions: f.additions,
           deletions: f.deletions,
-          patch: f.patch ?? null,
+          patch: f.patch == null ? null : storableText(f.patch),
         })),
       );
     }
@@ -137,27 +149,28 @@ export function saveSnapshot(
       await tx.insert(t.prCommits).values(
         detail.commits.map((c) => ({
           prId,
-          sha: c.sha,
-          message: c.message,
-          author: c.author,
+          sha: storableText(c.sha),
+          message: storableText(c.message),
+          author: storableText(c.author),
           committedAt: c.committed_at ? new Date(c.committed_at) : null,
         })),
       );
     }
 
+    const headSha = storableText(detail.head_sha);
     const syncedSince =
-      row.headSyncedAt !== null && row.headSyncedAt > startedAt && row.headSha !== detail.head_sha;
+      row.headSyncedAt !== null && row.headSyncedAt > startedAt && row.headSha !== headSha;
     await tx
       .update(t.pullRequests)
       .set({
-        body: detail.body ?? null,
+        body: detail.body == null ? null : storableText(detail.body),
         // Diff stats aren't on GitHub's PR-list payload — they come from the detail.
         additions: detail.additions,
         deletions: detail.deletions,
         filesCount: detail.files_count,
-        snapshotSha: detail.head_sha,
+        snapshotSha: headSha,
         snapshotStartedAt: startedAt,
-        ...(syncedSince ? {} : { headSha: detail.head_sha }),
+        ...(syncedSince ? {} : { headSha }),
       })
       .where(eq(t.pullRequests.id, prId));
     return 'stored';
@@ -172,12 +185,26 @@ export type SyncedPull = typeof t.pullRequests.$inferInsert;
  * title, head, state and date of a known one. `headSyncedAt` is stamped under
  * the row lock, and only when the head really changes. The snapshot is untouched.
  */
-export async function saveSyncedPull(db: Db, pull: SyncedPull): Promise<void> {
+export async function saveSyncedPull(db: Db, synced: SyncedPull): Promise<void> {
+  // One bad character must not stop the sync of the whole list.
+  const pull: SyncedPull = {
+    ...synced,
+    title: storableText(synced.title),
+    author: storableText(synced.author),
+    branch: storableText(synced.branch),
+    base: storableText(synced.base),
+    headSha: storableText(synced.headSha),
+  };
   // Loops only when another writer inserted the row first: then lock and update it.
   for (;;) {
     const written = await db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ id: t.pullRequests.id, headSha: t.pullRequests.headSha })
+        .select({
+          id: t.pullRequests.id,
+          headSha: t.pullRequests.headSha,
+          snapshotStartedAt: t.pullRequests.snapshotStartedAt,
+          headSyncedAt: t.pullRequests.headSyncedAt,
+        })
         .from(t.pullRequests)
         .where(
           and(eq(t.pullRequests.repoId, pull.repoId), eq(t.pullRequests.number, pull.number)),
@@ -191,7 +218,9 @@ export async function saveSyncedPull(db: Db, pull: SyncedPull): Promise<void> {
             headSha: pull.headSha,
             status: pull.status,
             updatedAt: pull.updatedAt,
-            ...(row.headSha !== pull.headSha ? { headSyncedAt: nextStartStamp() } : {}),
+            ...(row.headSha !== pull.headSha
+              ? { headSyncedAt: nextStartStamp(row.snapshotStartedAt, row.headSyncedAt) }
+              : {}),
           })
           .where(eq(t.pullRequests.id, row.id));
         return true;

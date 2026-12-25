@@ -2,7 +2,7 @@
  * The real GitHub adapter with `fetch` replaced: nothing leaves the process.
  * The PR read asks for no issue, and after an abort no read starts again.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OctokitGitHubClient } from '../src/adapters/github/octokit.js';
 import { withRetry } from '../src/platform/resilience.js';
 
@@ -54,6 +54,16 @@ const READS = [
   ['getIssue', (gh: OctokitGitHubClient, signal: AbortSignal) => gh.getIssue(REPO, 12, { signal })],
 ] as const;
 
+// Octokit's throttling plugin keeps one limiter for the whole process, which
+// schedules requests by `Date.now()`. A clock that steps back (WSL2 does, every
+// few seconds) makes it hold the next request, so each test gets a clock later
+// than every test before it.
+let clock = Date.now();
+beforeEach(() => {
+  clock += 3_600_000;
+  vi.useFakeTimers({ now: clock, shouldAdvanceTime: true });
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -96,7 +106,6 @@ describe.each(READS)('%s after an abort', (_name, read) => {
     ['the default AbortError', undefined],
     ['an error as reason', new Error('deadline')],
   ])('cancels the open request and starts no other one (%s)', async (_label, reason) => {
-    vi.useFakeTimers();
     let cancelled = false;
     const urls = fakeFetch(
       (_url, init) =>
@@ -122,7 +131,6 @@ describe.each(READS)('%s after an abort', (_name, read) => {
   });
 
   it('ends the backoff wait after a 500 and starts no other attempt', async () => {
-    vi.useFakeTimers();
     const urls = fakeFetch(() => json({ message: 'boom' }, 500));
     const controller = new AbortController();
     const outcome = read(new OctokitGitHubClient('test-token'), controller.signal).catch(
@@ -134,6 +142,28 @@ describe.each(READS)('%s after an abort', (_name, read) => {
     await expect(outcome).resolves.toBe('deadline');
     await vi.advanceTimersByTimeAsync(120_000);
     expect(urls).toHaveLength(1);
+  });
+});
+
+describe('getPullRequest read order', () => {
+  // The head SHA it reports must be the one from before files and commits.
+  it('requests files and commits only after the PR metadata has arrived', async () => {
+    let reply!: () => void;
+    const metadata = new Promise<void>((r) => (reply = r));
+    const urls = fakeFetch(async (url) => {
+      if (url.endsWith('/pulls/7')) await metadata;
+      return githubReply('')(url);
+    });
+    const paths = () => urls.map((u) => new URL(u).pathname.replace('/repos/acme/payments-api', ''));
+
+    const reading = new OctokitGitHubClient('test-token').getPullRequest(REPO, 7);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(paths()).toEqual(['/pulls/7']);
+
+    reply();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await reading;
+    expect(paths()).toEqual(['/pulls/7', '/pulls/7/files', '/pulls/7/commits']);
   });
 });
 

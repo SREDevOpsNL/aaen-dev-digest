@@ -58,7 +58,8 @@ export async function refreshSnapshot(input: {
   try {
     signal?.throwIfAborted();
     const gh = await untilAborted(input.github(), signal);
-    const startedAt = await takeRefreshStart(db, prId, deadline);
+    // It writes nothing, so abandoning its lock wait is safe.
+    const startedAt = await untilAborted(takeRefreshStart(db, prId, deadline), signal);
     if (!startedAt) return { status: 'unavailable', live };
 
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
