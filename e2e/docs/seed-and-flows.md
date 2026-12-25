@@ -13,7 +13,7 @@ into a disposable `devdigest_e2e` database.
 | Row(s) | Values the flows rely on |
 | --- | --- |
 | Workspace, system user, settings | The default workspace, which every API call resolves to. |
-| Repository | `acme/payments-api`, the **only** repository in a fresh database. |
+| Repository | `acme/payments-api`, the **only** repository in a fresh database. The seed sets no `clone_path` and builds no clone; see [the fixture clone](#the-fixture-clone). |
 | Pull request #482 | "Add rate limiting to public API endpoints", status `needs_review`, so it is visible under the PR list's default filter. |
 | PR #482 files and commit | `src/middleware/ratelimit.ts`, `src/api/public/webhooks.ts`, `src/config.ts`, `src/api/users.ts`; commit `a1b2c3d…` "Add token-bucket rate limiter". |
 | PR #482 review | Verdict `request_changes`, score 61. Two findings: CRITICAL "Hardcoded Stripe secret key in commit" and WARNING "N+1 query in user list endpoint". |
@@ -35,6 +35,25 @@ no `agent_runs` rows. As a result:
 A flow that needs a run must supply one without writing to the database (see
 `07a` below).
 
+## The fixture clone
+
+Flow `15` reads documents from a Git clone, which the database cannot seed.
+[`scripts/e2e-fixture-clone.sh`](../../scripts/e2e-fixture-clone.sh) builds it at
+`<clone-dir>/acme/payments-api` from
+[`fixtures/project-context/`](../fixtures/project-context/README.md) as one
+commit with a fixed identity and dates, so its short SHA (`422b331`) and token
+counts can be asserted. Changing a fixture file changes both.
+
+The API must run with `DEVDIGEST_CLONE_DIR` set to that directory:
+
+- `scripts/e2e.sh` (not `--serve`) uses a fresh `mktemp -d` directory and removes
+  it on teardown;
+- CI uses `$RUNNER_TEMP/clones` and passes it on through `$GITHUB_ENV`.
+
+The script refuses to run if the target already exists. The fixture must contain
+no file the Conventions Extractor samples as configuration; the script's header
+says why.
+
 ## Flow dependencies
 
 | Flow | Enters at | Depends on |
@@ -54,17 +73,18 @@ A flow that needs a run must supply one without writing to the database (see
 | `12-agent-skills` | `{BASE}/agents` | Test Quality Reviewer's four linked skills ("4 / 4 attached"). |
 | `13-api-contract` | `{BASE}/agents` | API Contract Reviewer's three skills ("3 / 4 attached"), plus fixture PRs #501 and #502. |
 | `14-agent-skill-count` | `{BASE}/agents` | The linked-skill counts ("3 skills", "4 skills"). |
+| `15-project-context` | `{BASE}/` | [The fixture clone](#the-fixture-clone), and General Reviewer with no document attached. It attaches one and removes it again. |
 
-**First-repository assumption.** Seven flows enter at `{BASE}/` and follow the
+**First-repository assumption.** Eight flows enter at `{BASE}/` and follow the
 home redirect to the **first** repository: `01`, `02`, `04`, `05`, `07a`, `09`,
-and `10`. A database with other imported repositories, such as a dev DB, sends
+`10`, and `15`. A database with other imported repositories, such as a dev DB, sends
 them to the wrong place. Use `npm run e2e:hermetic`, never
 `docker compose down -v`.
 
 ## Stubbed data in `07a`
 
 `07a` needs a finished run with more findings than the 300px preview list can
-show. The seed has no run, and flows must not write, so the flow's first `eval`
+show. The seed has no run, and a flow should not write one, so the flow's first `eval`
 replaces `window.fetch` in that page. It answers exactly two read-only GETs
 with fixed JSON:
 
@@ -88,7 +108,7 @@ intercept these calls; see [`../LEARNINGS.md`](../LEARNINGS.md).
   shows which flows assert seeded text, and counts such as "4 / 4 attached" are
   asserted too.
 - **Prefer adding** rows (a new PR) **to changing** existing ones. A second
-  repository would break the seven flows that rely on the first-repository
+  repository would break the eight flows that rely on the first-repository
   redirect.
 - **Seeding a completed run** would change the PR list, the Timeline, and
   which Review-runs accordion opens first for #482. Flow `04` asserts the

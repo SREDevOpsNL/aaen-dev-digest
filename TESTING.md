@@ -66,8 +66,10 @@ builds `dist/index.js`, starts it from `/`, and checks that stdout carries only
 protocol frames. No API, DB, or key.
 
 **e2e web** — see `e2e/README.md`. Deterministic agent-browser flows over the
-main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
-No `chat`, no model key. The same job runs `mcp/scripts/smoke-live.mjs` once the
+main journeys (boot → PR list → PR detail; agents; Project Context) against a
+real seeded stack. No `chat`, no model key. The Project Context flow reads a
+fixture clone built by `scripts/e2e-fixture-clone.sh`, and is the one flow that
+writes (to the disposable database). The same job runs `mcp/scripts/smoke-live.mjs` once the
 API is up: the built `devdigest-mcp` against the seeded API, cross-checking
 `get_findings` with the API's own answer, so contract drift that the faked-`fetch`
 unit tests cannot see fails CI. It starts no review and calls no LLM.

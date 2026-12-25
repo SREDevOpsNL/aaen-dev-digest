@@ -1,0 +1,44 @@
+{
+  "name": "Project Context lists the clone's documents and attaches one to an agent",
+  "description": "Opens Project Context from the sidebar, checks the fixture clone's documents, token counts and footer, attaches one document to the seeded General Reviewer through the 'Attach to…' menu, then checks the 'Used by' popover and the agent's Context tab. Both popovers are checked to be really visible in the browser (not clipped). This flow writes one attachment and removes it again from the Context tab; the write goes only to the disposable e2e database. A run that fails in between leaves the document attached, so it needs a freshly seeded database. No model is called. It needs the fixture clone built by scripts/e2e-fixture-clone.sh: the short SHA and the token counts below come from e2e/fixtures/project-context/.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "root redirects to the seeded repo" },
+    { "cmd": ["wait", "--text", "#482"], "label": "the repo's PR list is loaded" },
+    { "cmd": ["find", "text", "Project Context", "click"], "label": "open Project Context from the sidebar" },
+    { "cmd": ["wait", "--url", "/context"], "label": "Project Context page reached" },
+    { "cmd": ["wait", "--text", "2 files · 1,224 tokens · at 422b331"], "label": "footer shows the files, tokens and commit" },
+    { "cmd": ["wait", "--text", "Last sync: none"], "label": "the seeded repo was never synced" },
+    { "cmd": ["eval", "(() => { const row = (folder) => [...(document.querySelector('ul[aria-label=\"' + folder + '\"]')?.querySelectorAll('li') ?? [])].map((li) => [li.querySelector('button').textContent, li.querySelector('button + span').textContent].join('=')).join(); return row('Repository root') === 'README.md=120 tokens' && row('.devdigest') === 'review-guide.md=1,104 tokens'; })()"], "assert": { "stdoutIncludes": "true" }, "label": "both documents are listed under their folders with exact token counts" },
+
+    { "cmd": ["find", "role", "button", "click", "--name", "Attach .devdigest/review-guide.md to…"], "label": "open the Attach to menu" },
+    { "cmd": ["wait", "--text", "General Reviewer"], "label": "the menu lists the agents" },
+    { "cmd": ["eval", "(() => { const b = document.querySelector('[aria-label=\"Attach .devdigest/review-guide.md to…\"]'); const p = document.getElementById(b.getAttribute('aria-controls')); const main = document.querySelector('main'); main.scrollTop += Math.max(0, p.getBoundingClientRect().bottom - innerHeight + 4); const r = p.getBoundingClientRect(); const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]; return r.width > 0 && r.height > 0 && points.every(([x, y]) => p.contains(document.elementFromPoint(x, y))); })()"], "assert": { "stdoutIncludes": "true" }, "label": "the whole menu panel is visible, not clipped" },
+    { "cmd": ["wait", "--text", "Attached documents are sent to the model provider on every run and are stored in the run trace."], "label": "the menu shows the provider notice" },
+    { "cmd": ["eval", "(() => { const b = [...document.querySelectorAll('[role=group][aria-label=Agents] button')].find((x) => x.textContent === 'General Reviewer'); b.scrollIntoView({ block: 'nearest' }); return true; })()"], "label": "bring General Reviewer into view" },
+    { "cmd": ["find", "role", "button", "click", "--name", "General Reviewer"], "label": "attach to General Reviewer" },
+    { "cmd": ["wait", "--text", "Attached .devdigest/review-guide.md to General Reviewer"], "label": "the toast confirms the attachment" },
+
+    { "cmd": ["wait", "--text", "Used by 1 agent"], "label": "the listing shows one user of the document" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Used by 1 agent"], "label": "open the Used by popover" },
+    { "cmd": ["wait", "--text", "No skills"], "label": "the popover is open" },
+    { "cmd": ["eval", "(() => { const d = document.querySelector('[role=dialog][aria-label=\"Who uses .devdigest/review-guide.md\"]'); const list = (name) => [...d.querySelectorAll('ul[aria-label=' + name + '] li')].map((li) => li.textContent).join(); return list('Agents') === 'General Reviewer' && list('Skills') === 'No skills'; })()"], "assert": { "stdoutIncludes": "true" }, "label": "it lists the agent and no skills" },
+    { "cmd": ["eval", "(() => { const p = document.querySelector('[role=dialog]'); const main = document.querySelector('main'); main.scrollTop += Math.max(0, p.getBoundingClientRect().bottom - innerHeight + 4); const r = p.getBoundingClientRect(); const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]; return r.width > 0 && r.height > 0 && points.every(([x, y]) => p.contains(document.elementFromPoint(x, y))); })()"], "assert": { "stdoutIncludes": "true" }, "label": "the whole popover is visible, not clipped" },
+    { "cmd": ["press", "Escape"], "label": "press Escape" },
+    { "cmd": ["wait", "--fn", "!document.querySelector('[role=dialog]')"], "label": "the popover closed" },
+
+    { "cmd": ["open", "{BASE}/agents"], "label": "load the Agents page" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
+    { "cmd": ["find", "text", "General Reviewer", "click"], "label": "open the General Reviewer" },
+    { "cmd": ["wait", "--url", "tab=config"], "label": "agent editor reached" },
+    { "cmd": ["eval", "location.assign(location.pathname + '?tab=context')"], "label": "switch to the Context tab" },
+    { "cmd": ["wait", "--text", "Total: 1,104 tokens"], "label": "the repository group shows its token total" },
+    { "cmd": ["eval", "(() => { const items = document.querySelectorAll('section[aria-label=\"acme/payments-api\"] li'); return items.length === 1 && items[0].textContent.includes('.devdigest/review-guide.md') && items[0].textContent.includes('1,104 tokens'); })()"], "assert": { "stdoutIncludes": "true" }, "label": "the attached document and its tokens are listed" },
+
+    { "cmd": ["eval", "(() => { document.querySelector('[aria-label=\"Remove .devdigest/review-guide.md\"]').scrollIntoView({ block: 'center' }); return true; })()"], "label": "bring the Remove button into view" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Remove .devdigest/review-guide.md"], "label": "remove the attachment again" },
+    { "cmd": ["wait", "--fn", "document.body.textContent.includes('No documents attached yet.') && document.body.textContent.includes('Changes save automatically.')"], "label": "the list is empty and the save has finished" },
+    { "cmd": ["eval", "(() => { window.__beforeReload = true; setTimeout(() => location.reload(), 0); return true; })()"], "label": "reload the Context tab" },
+    { "cmd": ["wait", "--fn", "!window.__beforeReload && document.body.textContent.includes('No documents attached yet.')"], "label": "the stored list is still empty after a reload" }
+  ]
+}

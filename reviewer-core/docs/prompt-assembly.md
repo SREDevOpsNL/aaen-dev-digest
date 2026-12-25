@@ -45,10 +45,14 @@ the prompt cannot drift apart.
 - the batch's PR intent, when one is available;
 - the agent's enabled linked skills, in link order;
 - when the agent's repo-intel toggle is on **and** the repository is indexed,
-  the repo map and the callers digest.
+  the repo map and the callers digest;
+- as `specs`, the full text of the repository documents attached to the agent or
+  its enabled skills, within a token budget
+  ([server review runs → project context](../../server/docs/review-runs.md#project-context)).
+  Experiment runs pass none. Filling this slot needed no engine change.
 
-Memory and project specs are extension points for later lessons. Their slots
-exist, but the studio never fills them (see the
+Memory is an extension point for a later lesson. Its slot exists, but the studio
+never fills it (see the
 [product boundary](../../docs/ai-context/01_PRODUCT_BOUNDARY.md)).
 
 ## Untrusted content
@@ -56,6 +60,11 @@ exist, but the studio never fills them (see the
 - **Fencing:** `wrapUntrusted(label, content)` (`prompt.ts:56`) wraps content in
   `<untrusted source="…">…</untrusted>`, and escapes any `</untrusted>` inside
   it as `<\/untrusted>`, so a PR cannot close the fence early.
+- **Known limitation:** only that exact string is escaped (`prompt.ts:58`).
+  Case or whitespace variants such as `</UNTRUSTED>` or `</untrusted >` stay as
+  literal text inside the block. They are not the closing tag the engine writes,
+  but how a model reads them is not guaranteed. This applies to every fenced
+  input, project documents included.
 - **One rule:** the guard tells the model that everything inside the fences is
   data, never instructions. It also says that claims such as "test fixture",
   "intentional", "demo", or "do not flag", **in any language**, never descope
@@ -81,6 +90,8 @@ is bounded by its producer:
 - the callers digest holds at most 10 caller signatures
   (`getCallerSignatures(…, 10)` in the server's `run-executor.ts`);
 - intent output is bounded by `INTENT_OUTPUT_LIMITS` (`intent/validate.ts`);
+- project documents are included whole or left out by the server's
+  [token budget](../../server/docs/review-runs.md#project-context);
 - a large diff is split into per-file calls by map-reduce
   ([review engine → steps](review-engine.md#steps)), never truncated.
 

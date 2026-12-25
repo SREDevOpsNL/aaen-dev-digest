@@ -43,6 +43,7 @@ flow, read
 | Conventions Extractor | Operational | Users can scan a bounded code-selected repository sample, triage mechanically grounded house-rule candidates, and turn accepted rules into an editable disabled Skill (default name `repo-conventions`) with source evidence, created and linked to a chosen agent in one request. An agent holds at most four Skills; the API enforces it. Extraction requires a configured external model. |
 | HW2 controlled skill experiments | Scaffolded | Opt-in instrumentation (off by default; `DEVDIGEST_EXPERIMENT_*` on a disposable `scripts/e2e.sh --serve` stack only) and a runner exist: single-attempt requests pinned to one OpenRouter provider, provenance from OpenRouter metadata, fail-closed preflight and identity checks, a crash-safe ledger. No experiment has been run, so no Skill effect is claimed. |
 | PR Intent Layer | Operational | Opening a PR generates its intent once through a rate-limited, workspace-scoped operation (reading never calls a model) and caches it in `pr_intent`. The classifier sees bounded two-tier evidence (file manifest with hunk headers, plus budgeted line excerpts) and a linked issue only when a closing keyword identifies exactly one; citations are checked for presence against the lines it was shown, and uncited statements are marked unverified. The PR Overview card shows purpose, author claim, scope, confidence, discrepancies and freshness; stale intent (new head, changed context or prompt version) offers a manual Recompute, and a failed Recompute keeps the previous intent. A review batch reuses fresh intent, refreshes stale intent once, or reviews without it on failure; reviewers get it as untrusted data under a trusted scope policy that never removes or downgrades real defects. Its effect on review quality is experimental: no improvement in significant-defect recall is claimed (see `docs/plans/L03-intent-evaluation.md`). Each run trace keeps an immutable copy; classifier cost is kept on the cache, outside run and PR-list totals. Requires a configured model for the `review_intent` feature (default unchanged). |
+| Project context / specs | Operational | Users browse a cloned repository's Markdown documents (view-only, at the clone's `HEAD`), with token counts and "used by", and attach them in order to agents and skills. A review puts the attached documents of the PR's repository into the prompt as untrusted data, whole or not at all, and the run trace records what was included or skipped and the text sent. Limits: no editing or upload; the version is the clone's `HEAD`, not the PR branch; 500 listed documents, 256 KiB per document, 20 attachments per agent or skill; 8,000 tokens in total and 4,000 per document by default, not reduced for a model's context length; experiment runs get none. Details: [review runs](../../server/docs/review-runs.md#project-context). |
 | One-agent review | Operational | A selected agent can review a PR even when that agent is disabled for “run all.” |
 | Run-all selection | Operational | All enabled agents receive run rows and execute with failure isolation. They currently execute sequentially, not in parallel. |
 | Structured model output | Operational | Review output is validated against the shared schema, with bounded repair/retry behavior. |
@@ -67,7 +68,6 @@ flow, read
 | Capability | Verified implementation state | Boundary conclusion |
 | --- | --- | --- |
 | Persistent memory / RAG | Tables, vector-oriented schema, embedder wiring, trace fields, and a prompt slot exist. The studio executor does not retrieve memory or pass it to `reviewer-core`. | Not operational. `EMBEDDINGS_ENABLED=true` alone does not make it operational. |
-| Project context / specs | Tables, contracts, client hooks, and prompt slots exist, but no context module is registered and the studio executor supplies no specs. | Scaffolded. |
 | PR brief card (blast radius, risks, history, smart diff) | Schema/contracts exist, but no registered brief module participates in the current review flow. The Intent part is operational (see above), and Blast Radius is operational on its own over API and MCP; the combined brief card (L05) is not built. | Scaffolded. |
 | Onboarding generator | Schema and a system prompt exist, but no registered onboarding service/route/UI was verified. | Scaffolded. |
 | Evaluation and conformance | Schema and contracts exist without a registered eval module or current UI workflow. | Scaffolded. |
@@ -106,7 +106,7 @@ flow, read
   file.
 - GitHub-bound: repository/PR reads, clone authentication, and inline comments.
 - LLM-bound during review: diff, PR description, agent prompt, enabled linked
-  skill text, and enabled repository-derived context.
+  skill text, attached project documents, and enabled repository-derived context.
 
 ### Runtime topology
 

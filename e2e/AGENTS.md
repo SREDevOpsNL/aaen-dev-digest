@@ -36,16 +36,17 @@ Hermetic ports are overridable: `E2E_PG_PORT`, `E2E_API_PORT`, `E2E_WEB_PORT`.
   timeout. Optional `"assert": { "stdoutIncludes": … }` adds a stdout check.
 - **Deterministic locators only**: `--url`, `--text`, `find role|text|label`.
   Never use the AI `chat` command — runs must stay stable and key-free.
-- Flows target read-only seeded data (`acme/payments-api`, PR #482, the seeded
-  agents) so nothing triggers a model call. Do not add a flow that writes, and
-  never trigger a live review from a seeded flow.
+- Flows target seeded data (`acme/payments-api`, PR #482, the seeded agents) so
+  nothing triggers a model call. Prefer read-only flows: a flow may write only to
+  the disposable database, and must restore what it wrote. Never trigger a live
+  review from a seeded flow.
 - Keep each flow independent in intent, even though the runner shares one browser
   session.
 - Do not commit screenshots, `test-results/`, traces, or other transient output.
 
 ## Gotchas
 
-- **Flows assume a freshly-seeded DB with exactly one repo.** Seven of the fifteen
+- **Flows assume a freshly-seeded DB with exactly one repo.** Eight of the sixteen
   enter at `{BASE}/` and follow the home redirect to the *first* repo. Your dev DB
   usually has other imported repos, so plain `npm test` against it fails those
   flows. Use `npm run e2e:hermetic`.
@@ -53,6 +54,9 @@ Hermetic ports are overridable: `E2E_PG_PORT`, `E2E_API_PORT`, `E2E_WEB_PORT`.
   `devdigest_pgdata` volume and every real repo and review in it. The hermetic
   runner exists precisely so you never need to touch the dev DB. A full reset is a
   deliberate decision, not a test-debugging step.
+- **Flow 15 needs the fixture clone** built by `scripts/e2e-fixture-clone.sh` in
+  the API's `DEVDIGEST_CLONE_DIR`; see
+  [seed and flows](docs/seed-and-flows.md#the-fixture-clone).
 - This is a CLI wrapper, not a test framework: a failing step fails the flow with
   the raw agent-browser exit, so read stderr rather than expecting a matcher diff.
 
