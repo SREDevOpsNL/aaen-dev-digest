@@ -394,6 +394,26 @@ correction. Repo-intel remains server-scoped;
   `server/src/modules/repos/service.ts:113-120`, and
   `server/src/modules/project-context/service.ts` (`repoStatus`).
 
+- **2026-12-25** — `maxRetries: 0` on `completeStructured` does not mean one HTTP
+  request: it only turns off the JSON reprompt. The OpenAI and Anthropic adapters
+  also wrap each call in `withRetry` (3 retries), and every provider's SDK client
+  resends up to 2 more times by itself. `StructuredResult.attempts` counts
+  reprompts only, so it can say 1 after several requests. On OpenRouter a
+  per-request `timeoutMs` is retried by the SDK too, so only an overall `signal`
+  bounds the total time. To prove "one request", count at the HTTP layer.
+  Evidence: `server/src/adapters/llm/openai.ts`, `server/src/platform/resilience.ts`,
+  `reviewer-core/src/llm/openrouter.ts` (`completeExperiment` is the one
+  single-request path), `openai` 4.104.0 `core.js` (`makeRequest`).
+
+- **2026-12-25** — Opening a PR (`GET /pulls/:id`) replaces its stored files,
+  patches and description but not `pull_requests.head_sha`; only the list sync and
+  polling write that. The stored files can therefore be newer than the stored SHA.
+  The intent `contextHash` covers paths and +/- counts, not patch text, so a commit
+  that keeps the counts goes unnoticed until the next list sync. The refresh is
+  also a delete followed by an insert outside a transaction, so a concurrent
+  reader can see no files. Evidence: `server/src/modules/pulls/routes.ts`,
+  `server/src/modules/intent/helpers.ts`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes

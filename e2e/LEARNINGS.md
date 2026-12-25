@@ -138,6 +138,14 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   `e2e/specs/15-project-context.flow.json`; two fresh builds gave the same SHA;
   16/16 on agent-browser 0.45.1 and 0.27.0.
 
+- **2026-12-25** — No option of `scripts/e2e.sh` tests the production build.
+  `SERVE` is set inside the script (`0`, or `1` with `--serve`), so passing
+  `SERVE=0` from outside changes nothing, and both modes start `next dev`. Only CI
+  runs `pnpm build` and `pnpm start`. This corrects item 5 of
+  `docs/retros/2026-12-25-l05-project-context-build.md`, which proposes `SERVE=0`
+  for that purpose. Evidence: `scripts/e2e.sh:35,235`,
+  `.github/workflows/e2e-web.yml:132-133`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes
