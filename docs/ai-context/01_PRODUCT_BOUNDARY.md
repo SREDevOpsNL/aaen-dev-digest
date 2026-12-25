@@ -109,7 +109,8 @@ flow, read
   file.
 - GitHub-bound: repository/PR reads, clone authentication, and inline comments.
 - LLM-bound during review: diff, PR description, PR intent, agent prompt,
-  enabled linked skill text, and enabled repository-derived context.
+  enabled linked skill text, repository documents attached to the agent or those
+  skills, and enabled repository-derived context.
 - LLM-bound outside review: bounded PR evidence and at most one linked issue for
   PR intent, and the sampled source files for a Conventions scan.
 

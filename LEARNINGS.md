@@ -433,6 +433,19 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   assignment. Evidence:
   [L05 course notes](docs/course-data/L05-spec-driven-development.md#sources-and-translation-notes).
 
+- **2026-12-24** — Correction to the 2026-12-21 `run_in_background` entry
+  above: passing `run_in_background: false` explicitly does not guarantee a
+  foreground subagent either. In a Claude Code 2.1.318 desktop (Code tab)
+  session, every Agent call in the L05 PR 6a build returned the `Async agent
+  launched` placeholder: the implementer, both reviewers and the
+  test-writer, each with the flag set to `false`. Their reports arrived later
+  as hand-back messages. Each subagent still kept its context for
+  `SendMessage` follow-ups, and that is how both fix rounds and the
+  re-reviews ran. The tool calls are in
+  `<session>/subagents/agent-<id>.jsonl`, not in the main transcript.
+  Evidence: this session's transcript
+  (`~/.claude/projects/-home-dmitri-projects-aaen-dev-digest-l01-feature--claude-worktrees-l05-6a-project-context-80bd45/7d70d6de-f0e6-46c4-8399-03b517e4081c.jsonl`).
+
 ## Decisions
 
 - **2026-09-21** — Use the Ubuntu 24.04 WSL2 checkout at

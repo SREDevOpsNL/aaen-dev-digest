@@ -339,6 +339,61 @@ correction. Repo-intel remains server-scoped;
   `server/test/experiment-rate-limit.test.ts` (the two route-limit tests fail
   when the route check is removed).
 
+- **2026-12-24** — Two js-tiktoken facts make `TiktokenTokenizer.count`
+  unsafe on untrusted text, and both still apply to every caller except
+  Project Context.
+  - **Cost is quadratic in the length of one pre-tokenizer piece.** Measured on
+    this host: `'a'.repeat(8000)` takes 7.7 s, 16,000 takes 28 s, and 32,000
+    takes 107 s. A run of spaces behaves the same, while 32,000 characters of
+    prose take 6 ms. A 256 KiB document made of 32-letter runs takes 989 ms.
+    A byte cap therefore does not bound CPU time, and `encode` blocks the
+    event loop synchronously.
+  - **Special-token text throws, and the adapter then latches.** `encode`
+    defaults to `disallowedSpecial = "all"`, so one count of text containing
+    `<|endoftext|>` throws. The adapter's `catch` sets `broken = true`, and
+    every later count in the process falls back to chars/4: the same prose
+    counted 201 tokens before and 225 after. chars/4 also under-counts CJK and
+    emoji, so a budget check on that estimate can be bypassed.
+
+  Project Context guards only its own calls
+  (`server/src/modules/project-context/tokens.ts`). It counts
+  `replaceAll('<|', '< |')`, and it slices pieces over 16 UTF-8 bytes on code
+  points. That puts the measured worst case for a 256 KiB document at about
+  0.93 s, and sliced CJK counts match exact counts to 1.000. Slices smaller
+  than 16 bytes are not faster, because each `encode` call has a fixed
+  overhead. The proper fix belongs in the adapter: `encode(text, [], [])`,
+  latching only a failed `getEncoding`, with the slicing moved behind the
+  port. Evidence: `server/src/adapters/tokenizer/index.ts:31-41` and
+  `server/test/project-context-tokens.test.ts`.
+
+- **2026-12-24** — Three `SimpleGitClient` facts for commit-pinned reads.
+  - **`raw` decodes output as UTF-8.** In `ls-tree -z` output, a file name
+    that is not valid UTF-8 comes back with U+FFFD, so `git show <sha>:<path>`
+    cannot read it back. Project Context discovery drops such entries.
+  - **Git discovery climbs to the parent directory.** Without
+    `--git-dir=<clone>/.git`, a clone directory that has no `.git` is answered
+    by the enclosing repository. Under `./clones` that is the DevDigest
+    checkout. `listFilesAt` passes the flag; `currentHead`, `diff` and
+    `readFile` still do not.
+  - **Every call builds a new `simpleGit` instance,** so simple-git's process
+    limit never applies. Callers must bound their own concurrency (p-queue).
+
+  Evidence: `server/src/adapters/git/simple-git.ts` (`listFilesAt`,
+  `parseLsTree`), `server/src/modules/project-context/discovery.ts`, and
+  `server/test/git-pinned-reads.test.ts` (the 0xE9 file name).
+
+- **2026-12-24** — `POST /repos/:id/resync` cannot recover a failed or
+  missing clone. `resyncRepo` returns `degraded` with `no_clone` when
+  `repos.clone_path` is null, and a missing directory fails `git.sync`. In
+  neither case does it re-clone or create a `clone` job. Only
+  `POST /repos/:id/refresh` enqueues a new clone. This extends the
+  2026-09-17 `jobs` entry above: nothing reaps `jobs` rows at boot, so a clone
+  job that was `queued` or `running` across a restart keeps Project Context
+  `cloning` until a new clone job is created. Evidence:
+  `server/src/modules/repo-intel/service.ts:147-160`,
+  `server/src/modules/repos/service.ts:113-120`, and
+  `server/src/modules/project-context/service.ts` (`repoStatus`).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
@@ -575,6 +630,34 @@ correction. Repo-intel remains server-scoped;
   **Not fixed yet.** Evidence: `SimpleGitClient` against a throwaway repository
   failed after `clone({ depth: 1 })` and after `sync()`, and succeeded after
   `fetchPullHead`. Not observed in a running app.
+
+- **2026-12-24** — A wall-clock latency assertion inside a DB-backed test
+  fails under the full parallel suite. `project-context-routes.it.test.ts`
+  asserts that a cold listing of 500 documents takes under 3 s. Run alone, it
+  took 2,223–2,331 ms in three runs. Run with all 24 `*.it.test.ts` files, it
+  took 4,065 ms and failed. Measure NFR latency in a serial run, or keep the
+  bound in a separate benchmark, rather than in the parallel suite. Evidence:
+  run-plan logs for PR 6a (`server-it.log`, `routes-alone-{1,2,3}.log`).
+
+- **2026-12-24** — Two test designs that stop vacuous passes (PR 6a
+  test-writer, each proven by a mutation):
+  - To show that overlapping saves are serialised, use two lists with **no
+    shared path**, plus a temporary `pg_sleep` insert trigger to force the
+    overlap. With a shared path, a merged write fails on the unique index
+    instead, which hides the merge.
+  - To show that configured budgets reach a run, use **non-default values**
+    (for example 100 / 60). Hard-coded defaults pass a default-valued test.
+
+  Evidence: `server/test/project-context-acs.it.test.ts` (AC-38, AC-55).
+
+- **2026-12-25** — Follow-up to the 2026-12-24 latency entry above: the bound now
+  lives in its own test, `it.runIf(process.env.DEVDIGEST_LATENCY_BENCH === '1')`,
+  in `server/test/project-context-routes.it.test.ts`. The functional checks stay
+  in the parallel suite. Under the parallel suite the cold listing took 4,612 ms,
+  so the bound would still fail there. Serially it took 2,185 and 2,168 ms, both
+  passes. The env var passes through `test/setup/isolate-database.ts`, which
+  removes only secret keys. Run it with
+  `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
 
 ## Session Notes
 

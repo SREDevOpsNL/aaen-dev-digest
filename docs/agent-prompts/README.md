@@ -51,7 +51,7 @@ delimiter-wrapped:
 ## Skills / rules        (untrusted, enabled linked skill bodies)
 ## Relevant memory       (curated memory items; not supplied yet)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks; not supplied yet)
+## Project context       (untrusted, repo documents attached to the agent or its enabled skills)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```

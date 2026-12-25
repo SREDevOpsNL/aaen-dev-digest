@@ -56,6 +56,10 @@ during ordinary capture.
 Also capture a significant user correction, failed approach, or surprising
 discovery when it occurs rather than relying only on end-of-task invocation.
 
+A subagent started by an orchestrating session does not write these files: it
+lists insight candidates in its report, and the orchestrator records the ones
+that qualify. This keeps every writer inside the files its task owns.
+
 Skip only the writing, and only when nothing non-obvious came up — a typo or a
 routine change is not an insight, and noise costs more than silence.
 

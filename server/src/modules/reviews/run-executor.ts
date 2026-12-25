@@ -1,7 +1,20 @@
 import type { Container } from '../../platform/container.js';
-import type { ExperimentRunTrace, IntentRunSnapshot, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type {
+  ExperimentRunTrace,
+  IntentRunSnapshot,
+  ProjectContextDoc,
+  ProjectContextRecord,
+  Provider,
+  Review,
+  RunTrace,
+  UnifiedDiff,
+} from '@devdigest/shared';
+import { reviewPullRequest, countBlockers, wrapUntrusted } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
+import { PROJECT_CONTEXT_MARGIN_TOKENS, PROJECT_CONTEXT_OUTPUT_CAP_TOKENS } from '../../platform/config.js';
+import { ProjectContextService } from '../project-context/service.js';
+import { effectiveTotalBudget } from '../project-context/budget.js';
+import { ContextUnavailableError, loadProjectContext, type LoadedContext } from '../project-context/loader.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
@@ -44,6 +57,9 @@ export type RunOutcome = {
   raw: Review;
 };
 
+/** A run's project context: the trace record and the included texts, in order. */
+type RunContext = { record: ProjectContextRecord; specs: string[] };
+
 /**
  * Owns the background execution of queued agent runs (extracted from
  * ReviewService; behaviour unchanged). Loads the diff + intent once, then
@@ -52,6 +68,7 @@ export type RunOutcome = {
  */
 export class ReviewRunExecutor {
   private readonly intents: IntentService;
+  private readonly projectContext: ProjectContextService;
 
   constructor(
     private container: Container,
@@ -59,6 +76,7 @@ export class ReviewRunExecutor {
     private agents: Container['agentsRepo'],
   ) {
     this.intents = new IntentService(container);
+    this.projectContext = new ProjectContextService(container);
   }
 
   /**
@@ -211,6 +229,9 @@ export class ReviewRunExecutor {
     const start = Date.now();
     // HW2 experiment slot state; set once its checks pass (see experiment-run.ts).
     let slot: ExperimentSlot | undefined;
+    // Project context (L05), once loaded; also persisted on failure and cancel.
+    // Always undefined for an experiment run.
+    let context: RunContext | undefined;
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
     // events are already in this run's buffer, so the persisted trace below
     // (built from the buffer) includes them too.
@@ -253,15 +274,24 @@ export class ReviewRunExecutor {
       }
       const activeSlot = slot;
 
+      // Experiment runs never load project context, so their prompt stays
+      // byte-identical to what `buildPromptInput` produced (AC-51).
+      if (!experiment) context = await this.buildContextDocs(workspaceId, repo, agent, runLog);
+
       const outcome = await reviewPullRequest({
         ...promptInput,
+        ...(context && context.specs.length > 0 ? { specs: context.specs } : {}),
         model: agent.model,
         llm,
         // Per-agent review strategy (configured in the Agent editor); falls back
         // to the studio default. single-pass = whole diff in one call.
         strategy: agent.strategy ?? REVIEW_STRATEGY,
         sessionId,
-        onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
+        onEvent: (e) => {
+          // The engine emits one `tool` event just before each chunk's model call.
+          if (context && e.kind === 'tool') context.record.model_calls += 1;
+          runLog.event(e.kind, e.msg, e.data);
+        },
         checkCancelled: () => this.checkpoint(runId),
         ...(activeSlot
           ? { experiment: activeSlot.options, onAttempt: (attempt) => activeSlot.attempts.push(attempt) }
@@ -347,7 +377,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: context ? includedPaths(context.record) : [],
+        ...(context ? { project_context: context.record } : {}),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -394,7 +425,7 @@ export class ReviewRunExecutor {
         .catch(() => undefined);
       await this.repo
         .saveRunTrace(runId, {
-          ...this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, intent),
+          ...this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, intent, context),
           ...(experimentBlock ? { experiment: experimentBlock } : {}),
         })
         .catch(() => undefined);
@@ -527,6 +558,105 @@ export class ReviewRunExecutor {
     }
   }
 
+  /**
+   * The documents attached to this agent for the PR's repository, read at one
+   * pinned commit within the review budget (SPEC-06). Best-effort: an unreadable
+   * clone skips every candidate as `unavailable`, any other failure means no
+   * context. Log lines carry paths and hashes only, never a body.
+   */
+  private async buildContextDocs(
+    workspaceId: string,
+    repo: typeof schema.repos.$inferSelect,
+    agent: AgentRow,
+    runLog: RunLogger,
+  ): Promise<RunContext | undefined> {
+    try {
+      const candidates = await this.projectContext.candidatesForRun(workspaceId, agent.id, repo.id);
+      const configured = this.container.config.projectContext;
+      const budget = {
+        // The review path does not know the model's context length yet (AC-43).
+        totalTokens: effectiveTotalBudget(
+          configured.totalTokens,
+          null,
+          0,
+          PROJECT_CONTEXT_OUTPUT_CAP_TOKENS,
+          PROJECT_CONTEXT_MARGIN_TOKENS,
+        ),
+        perDocumentTokens: configured.perDocumentTokens,
+      };
+
+      let loaded: LoadedContext = { included: [], skipped: [] };
+      // Set when the clone cannot be read; the commit stays null if `HEAD` could not be pinned.
+      let unreadable: { commitSha: string | null } | undefined;
+      if (candidates.length > 0) {
+        let commitSha: string | null = null;
+        try {
+          // Pinned once: a resync during the run does not change what is read.
+          commitSha = await this.container.git.currentHead({ owner: repo.owner, name: repo.name });
+        } catch {
+          unreadable = { commitSha };
+        }
+        if (commitSha !== null) {
+          try {
+            loaded = await loadProjectContext(
+              { git: this.container.git, tokenizer: this.container.tokenizer },
+              { repo, commitSha, attachments: candidates, budget },
+            );
+          } catch (error) {
+            if (!(error instanceof ContextUnavailableError)) throw error;
+            unreadable = { commitSha };
+          }
+        }
+      }
+
+      const byPath = new Map<string, ProjectContextDoc>();
+      if (unreadable) {
+        runLog.info('project context: the clone cannot be read — reviewing without it');
+        for (const { path, source } of candidates) {
+          byPath.set(path, {
+            repo_id: repo.id,
+            path,
+            commit_sha: unreadable.commitSha,
+            source,
+            content_sha256: null,
+            tokens: null,
+            status: 'skipped',
+            reason: 'unavailable',
+          });
+        }
+      }
+      for (const { text: _text, ...doc } of loaded.included) byPath.set(doc.path, { ...doc, status: 'included' });
+      for (const doc of loaded.skipped) byPath.set(doc.path, { ...doc, status: 'skipped' });
+      const docs = candidates.map((c) => byPath.get(c.path)!);
+      const sum = (status: ProjectContextDoc['status']) =>
+        docs.reduce((n, d) => n + (d.status === status ? (d.tokens ?? 0) : 0), 0);
+      const record: ProjectContextRecord = {
+        budget_tokens: budget.totalTokens,
+        document_budget_tokens: budget.perDocumentTokens,
+        included_tokens: sum('included'),
+        skipped_tokens: sum('skipped'),
+        model_calls: 0,
+        docs,
+      };
+
+      if (candidates.length > 0) {
+        runLog.info(
+          `project context: ${loaded.included.length} document(s) included (${record.included_tokens} tokens), ` +
+            `${docs.length - loaded.included.length} skipped`,
+        );
+        for (const doc of record.docs) {
+          const hash = doc.content_sha256 ? ` sha256:${doc.content_sha256}` : '';
+          const reason = doc.reason ? ` (${doc.reason})` : '';
+          runLog.info(`project context: ${doc.status} ${doc.path}${reason}${hash}`);
+        }
+      }
+      return { record, specs: loaded.included.map((d) => d.text) };
+    } catch (error) {
+      runLog.info(`project context: skipped — ${(error as Error).name}`);
+      return undefined;
+    }
+  }
+
   /** Best-effort prompt enrichment; a lookup failure degrades to no skills. */
   private async buildSkillBlocks(agentId: string, runLog: RunLogger): Promise<string[]> {
     try {
@@ -640,7 +770,13 @@ export class ReviewRunExecutor {
     grounding: string,
     durationMs = 0,
     intent?: IntentRunSnapshot,
+    context?: RunContext,
   ): RunTrace {
+    // The section as the engine renders it, kept only once a call carried it.
+    const specs =
+      context && context.record.model_calls > 0 && context.specs.length > 0
+        ? context.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
+        : null;
     return {
       config: {
         agent: agent.name,
@@ -658,13 +794,18 @@ export class ReviewRunExecutor {
         findings: 0,
         grounding,
       },
-      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs: null, user: '' },
+      prompt_assembly: { system: agent.systemPrompt, skills: null, memory: null, specs, user: '' },
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      specs_read: context ? includedPaths(context.record) : [],
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
       ...(intent ? { intent } : {}),
+      ...(context ? { project_context: context.record } : {}),
     };
   }
+}
+
+function includedPaths(record: ProjectContextRecord): string[] {
+  return record.docs.filter((d) => d.status === 'included').map((d) => d.path);
 }

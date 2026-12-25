@@ -129,3 +129,56 @@ test("usage errors and a bad base exit 2", () => {
     assert.equal(bad.status, 2);
   });
 });
+
+test("commits that land on the base branch after branching never count", () => {
+  withRepo(({ dir, git }) => {
+    git("checkout", "-q", "main");
+    write(dir, "server/src/later.ts", "export {};\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "main moved on");
+    git("checkout", "-q", "feature");
+    write(dir, "specs/06-new.md", "# new\n");
+    const r = check({ cwd: dir, base: "main", allow: SPEC_GLOBS });
+    assert.deepEqual(r.violations, []);
+    assert.deepEqual(r.paths, ["specs/06-new.md"]);
+  });
+});
+
+test("with a snapshot, changes already in the checkout are not the turn's, unless the turn changed them again", () => {
+  withRepo(({ dir }) => {
+    write(dir, "server/src/app.ts", "export const userWork = 1;\n"); // the user's uncommitted work
+    write(dir, "notes.txt", "user scratch\n");
+    const snapFile = path.join(dir, "..", `${path.basename(dir)}.snap.json`);
+    const save = spawnSync(process.execPath, [SCRIPT, "--cwd", dir, "--base", "main", "--save-snapshot", snapFile], { encoding: "utf8" });
+    assert.equal(save.status, 0, save.stderr);
+
+    write(dir, "specs/06-new.md", "# new\n"); // the agent's turn
+    let cli = run(dir, ["--snapshot", snapFile, "--allow", "specs/**"]);
+    assert.equal(cli.status, 0, cli.stderr);
+    assert.match(cli.stdout, /2 unchanged since the snapshot, not counted/);
+
+    write(dir, "notes.txt", "agent touched this\n"); // the turn edits a pre-existing change
+    write(dir, "docs/new.md", "# stray\n"); // and adds a stray file
+    cli = run(dir, ["--snapshot", snapFile, "--allow", "specs/**"]);
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /docs\/new\.md/);
+    assert.match(cli.stderr, /notes\.txt/);
+    assert.doesNotMatch(cli.stderr, /server\/src\/app\.ts/);
+    assert.match(cli.stderr, /Nothing was reverted/);
+    rmSync(snapFile, { force: true });
+  });
+});
+
+test("--save-snapshot refuses --allow", () => {
+  withRepo(({ dir }) => {
+    assert.equal(run(dir, ["--save-snapshot", "x.json", "--allow", "specs/**"]).status, 2);
+  });
+});
+
+test("prose specs in e2e/specs match the Markdown glob; executable flows do not", () => {
+  const globs = ["specs/**", "client/specs/**", "server/specs/**", "reviewer-core/specs/**", "mcp/specs/**", "e2e/specs/**/*.md"];
+  assert.ok(matchesAny("e2e/specs/written/07-context.md", globs));
+  assert.ok(matchesAny("e2e/specs/README.md", globs));
+  assert.ok(!matchesAny("e2e/specs/07-context.flow.json", globs));
+  assert.ok(matchesAny("mcp/specs/01-x.md", globs));
+});

@@ -92,6 +92,13 @@
       "when": 1791970473005,
       "tag": "0012_blue_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798148669939,
+      "tag": "0013_tough_slyde",
+      "breakpoints": true
     }
   ]
 }

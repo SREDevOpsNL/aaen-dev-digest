@@ -26,6 +26,10 @@ const EnvSchema = z.object({
   // Note: even when on, sections only populate once the repo is indexed; an
   // unindexed repo degrades gracefully. Per-agent override: agents.repo_intel.
   REPO_INTEL_ENABLED: z.string().optional(),
+  // Project Context token budgets (L05). Read as strings: an invalid value must
+  // fall back to the defaults with a warning, never stop the server.
+  DEVDIGEST_CONTEXT_TOTAL_TOKENS: z.string().optional(),
+  DEVDIGEST_CONTEXT_DOC_TOKENS: z.string().optional(),
   API_PORT: z.coerce.number().int().default(3001),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
@@ -71,7 +75,51 @@ export type AppConfig = {
    * `docs/plans/HW2-experiment-operator-guide.md`.
    */
   experiment: ExperimentConfig | null;
+  /** Project Context token budgets of a review run (L05). */
+  projectContext: ProjectContextBudget;
+  /** Ignored settings, logged once at startup. */
+  configWarnings: string[];
 };
+
+export interface ProjectContextBudget {
+  totalTokens: number;
+  perDocumentTokens: number;
+}
+
+/** Project Context budgets when no valid override is set (SPEC-06 AC-44). */
+export const PROJECT_CONTEXT_DEFAULTS: Readonly<ProjectContextBudget> = { totalTokens: 8000, perDocumentTokens: 4000 };
+/** Room kept for the model's answer when a context length bounds the budget (AC-43). */
+export const PROJECT_CONTEXT_OUTPUT_CAP_TOKENS = 8000;
+/** Safety margin for the same calculation (AC-43). */
+export const PROJECT_CONTEXT_MARGIN_TOKENS = 1000;
+
+/**
+ * Both budgets come from the environment or both from the defaults: a value that
+ * is not a positive integer, or a per-document budget above the total, adds one
+ * warning. An unset or empty variable means its default.
+ */
+function loadProjectContextBudget(
+  totalRaw: string | undefined,
+  perDocumentRaw: string | undefined,
+): { budget: ProjectContextBudget; warning: string | null } {
+  const parse = (raw: string | undefined, fallback: number): number | null => {
+    if (raw === undefined || raw === '') return fallback;
+    const value = /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
+    return Number.isSafeInteger(value) ? value : null;
+  };
+  const totalTokens = parse(totalRaw, PROJECT_CONTEXT_DEFAULTS.totalTokens);
+  const perDocumentTokens = parse(perDocumentRaw, PROJECT_CONTEXT_DEFAULTS.perDocumentTokens);
+  if (totalTokens !== null && perDocumentTokens !== null && perDocumentTokens <= totalTokens) {
+    return { budget: { totalTokens, perDocumentTokens }, warning: null };
+  }
+  return {
+    budget: { ...PROJECT_CONTEXT_DEFAULTS },
+    warning:
+      'DEVDIGEST_CONTEXT_TOTAL_TOKENS and DEVDIGEST_CONTEXT_DOC_TOKENS must be positive integers with the ' +
+      `per-document budget at most the total; using the defaults ${PROJECT_CONTEXT_DEFAULTS.totalTokens} and ` +
+      `${PROJECT_CONTEXT_DEFAULTS.perDocumentTokens}`,
+  };
+}
 
 /** Frozen experiment settings; every field comes from DEVDIGEST_EXPERIMENT_* variables. */
 export interface ExperimentConfig {
@@ -185,6 +233,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
   const experiment = loadExperimentConfig(env);
+  const context = loadProjectContextBudget(
+    parsed.DEVDIGEST_CONTEXT_TOTAL_TOKENS,
+    parsed.DEVDIGEST_CONTEXT_DOC_TOKENS,
+  );
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -207,5 +259,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     experiment,
+    projectContext: context.budget,
+    configWarnings: context.warning ? [context.warning] : [],
   };
 }

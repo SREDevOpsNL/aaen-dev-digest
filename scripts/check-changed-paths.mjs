@@ -1,19 +1,31 @@
 #!/usr/bin/env node
-// Deterministic write boundary for an agent stage: fails when any changed,
-// staged or untracked path lies outside the allowed globs. The SDD workflow
-// runs it after every spec-creator turn, because a prompt rule is not a
-// permission (docs/workflow/spec-driven-development.md, stage 1).
+// Deterministic write boundary for an agent turn: reports every path the turn
+// changed outside the allowed globs. The SDD workflow runs it around every
+// spec-creator turn, and run-plan around every writing subagent, because a
+// prompt rule is not a permission (docs/workflow/spec-driven-development.md).
 //
-//   node scripts/check-changed-paths.mjs --allow 'specs/**' --allow '*/specs/**' [--base origin/main] [--cwd <dir>]
+//   # before the turn: record what is already changed
+//   node scripts/check-changed-paths.mjs --save-snapshot <file> [--base origin/main]
+//   # after the turn: check only what the turn changed
+//   node scripts/check-changed-paths.mjs --snapshot <file> --allow 'specs/**' [--allow …]
 //
-// Paths are compared against the base tree and the working tree together, so
-// committed, staged, unstaged and untracked changes all count. Renames count
-// as a delete plus an add: both paths must be allowed. `.claude/worktrees/**`
+// Changed paths are compared against the merge-base of `--base` and HEAD, so
+// commits that land on the base branch later never count. Committed, staged,
+// unstaged and untracked changes all count; a rename counts as a delete plus
+// an add, so both paths must be allowed. With `--snapshot`, a path counts only
+// if it is new since the snapshot or its content changed since it; changes
+// that were already in the checkout are not the turn's. `.claude/worktrees/**`
 // (subagent worktrees, ignored only through .git/info/exclude) never counts.
 //
-// Exit 0: every path allowed. Exit 1: violations, listed on stderr.
-// Exit 2: usage or Git error. Plain Node, no dependencies.
+// The script only reports. It never reverts: the orchestrator shows the
+// violations to the human and leaves the files out of any commit.
+//
+// Exit 0: every counted path allowed (or snapshot saved). Exit 1: violations,
+// listed on stderr. Exit 2: usage or Git error. Plain Node, no dependencies.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const ALWAYS_IGNORED = [".claude/worktrees/**"];
@@ -53,22 +65,47 @@ function git(cwd, args) {
 
 const splitZ = (out) => out.split("\0").filter(Boolean);
 
-/** Every path that differs from `base`, plus untracked files, deduplicated and sorted. */
+/** The merge-base of `base` and HEAD: the point this branch started from. */
+export function mergeBase({ cwd, base }) {
+  return git(cwd, ["merge-base", base, "HEAD"]).trim();
+}
+
+/** Every path that differs from the merge-base, plus untracked files, deduplicated and sorted. */
 export function changedPaths({ cwd, base }) {
-  const tracked = splitZ(git(cwd, ["diff", "--name-only", "--no-renames", "-z", base]));
+  const from = mergeBase({ cwd, base });
+  const tracked = splitZ(git(cwd, ["diff", "--name-only", "--no-renames", "-z", from]));
   const untracked = splitZ(git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]));
   return [...new Set([...tracked, ...untracked])]
     .filter((p) => !matchesAny(p, ALWAYS_IGNORED))
     .sort();
 }
 
-export function check({ cwd, base, allow }) {
-  const paths = changedPaths({ cwd, base });
-  return { paths, violations: paths.filter((p) => !matchesAny(p, allow)) };
+/** Content fingerprint of a working-tree path; null when it does not exist (deleted). */
+function fingerprint(cwd, file) {
+  const full = path.join(cwd, file);
+  if (!existsSync(full)) return null;
+  return createHash("sha256").update(readFileSync(full)).digest("hex");
+}
+
+export function takeSnapshot({ cwd, base }) {
+  const files = {};
+  for (const p of changedPaths({ cwd, base })) files[p] = fingerprint(cwd, p);
+  return { base, merge_base: mergeBase({ cwd, base }), files };
+}
+
+export function check({ cwd, base, allow, snapshot = null }) {
+  let paths = changedPaths({ cwd, base });
+  let preExisting = [];
+  if (snapshot) {
+    const before = snapshot.files ?? {};
+    preExisting = paths.filter((p) => p in before && before[p] === fingerprint(cwd, p));
+    paths = paths.filter((p) => !preExisting.includes(p));
+  }
+  return { paths, preExisting, violations: paths.filter((p) => !matchesAny(p, allow)) };
 }
 
 function parseArgs(argv) {
-  const opts = { base: "origin/main", cwd: process.cwd(), allow: [] };
+  const opts = { base: "origin/main", cwd: process.cwd(), allow: [], saveSnapshot: null, snapshot: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -79,11 +116,18 @@ function parseArgs(argv) {
     if (a === "--allow") opts.allow.push(next());
     else if (a === "--base") opts.base = next();
     else if (a === "--cwd") opts.cwd = next();
+    else if (a === "--save-snapshot") opts.saveSnapshot = next();
+    else if (a === "--snapshot") opts.snapshot = next();
     else throw new Error(`unknown argument: ${a}`);
   }
-  if (opts.allow.length === 0) throw new Error("at least one --allow <glob> is required");
+  if (opts.saveSnapshot && (opts.allow.length > 0 || opts.snapshot)) throw new Error("--save-snapshot takes no --allow or --snapshot");
+  if (!opts.saveSnapshot && opts.allow.length === 0) throw new Error("at least one --allow <glob> is required");
   return opts;
 }
+
+const USAGE =
+  "usage: node scripts/check-changed-paths.mjs --save-snapshot <file> [--base <ref>] [--cwd <dir>]\n" +
+  "       node scripts/check-changed-paths.mjs --allow <glob> [--allow <glob>…] [--snapshot <file>] [--base <ref>] [--cwd <dir>]";
 
 function main() {
   let opts;
@@ -91,22 +135,30 @@ function main() {
     opts = parseArgs(process.argv.slice(2));
   } catch (e) {
     console.error(`check-changed-paths: ${e.message}`);
-    console.error("usage: node scripts/check-changed-paths.mjs --allow <glob> [--allow <glob>…] [--base <ref>] [--cwd <dir>]");
+    console.error(USAGE);
     process.exit(2);
   }
-  let result;
   try {
-    result = check(opts);
+    if (opts.saveSnapshot) {
+      const snap = takeSnapshot(opts);
+      writeFileSync(opts.saveSnapshot, `${JSON.stringify(snap, null, 2)}\n`);
+      console.log(`check-changed-paths: snapshot of ${Object.keys(snap.files).length} already-changed path(s) saved`);
+      return;
+    }
+    const snapshot = opts.snapshot ? JSON.parse(readFileSync(opts.snapshot, "utf8")) : null;
+    const result = check({ ...opts, snapshot });
+    const note = result.preExisting.length ? ` (${result.preExisting.length} unchanged since the snapshot, not counted)` : "";
+    if (result.violations.length > 0) {
+      console.error(`check-changed-paths: ${result.violations.length} path(s) outside ${opts.allow.join(", ")}${note}:`);
+      for (const p of result.violations) console.error(`  ${p}`);
+      console.error("Nothing was reverted. Show these to the human and keep them out of the commit.");
+      process.exit(1);
+    }
+    console.log(`check-changed-paths: ${result.paths.length} changed path(s), all within ${opts.allow.join(", ")}${note}`);
   } catch (e) {
-    console.error(`check-changed-paths: git failed: ${(e.stderr || e.message).toString().trim()}`);
+    console.error(`check-changed-paths: ${(e.stderr || e.message).toString().trim()}`);
     process.exit(2);
   }
-  if (result.violations.length > 0) {
-    console.error(`check-changed-paths: ${result.violations.length} path(s) outside ${opts.allow.join(", ")}:`);
-    for (const p of result.violations) console.error(`  ${p}`);
-    process.exit(1);
-  }
-  console.log(`check-changed-paths: ${result.paths.length} changed path(s), all within ${opts.allow.join(", ")}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main();

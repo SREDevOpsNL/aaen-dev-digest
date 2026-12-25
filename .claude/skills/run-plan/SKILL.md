@@ -1,9 +1,9 @@
 ---
 name: run-plan
-description: Workflow skill that executes an approved DevDigest implementation plan with the development subagents — implement, architecture/security review, at most two fix rounds, tests and the validation routing, then a final plan-verifier pass bound to the final commit. Manual only — run it with /run-plan <plan path> [--spec <spec path>] [--pr <PR id from the plan>]. It never writes the spec or the plan, and never commits, pushes or opens a PR without the human's go-ahead.
+description: Workflow skill that executes an approved DevDigest implementation plan with the development subagents — implement, architecture/security review, at most two fix rounds in total, tests and the validation routing, then a final plan-verifier pass bound to the committed SHA. Manual only — run it with /run-plan <plan path> [--spec <spec path>] [--pr <PR id from the plan>]. It commits locally on its feature branch so the verified state has a SHA; it never writes the spec or the plan (except the spec's implemented status), and never pushes or opens a PR without the human's go-ahead.
 disable-model-invocation: true
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   type: workflow
 ---
 
@@ -17,9 +17,8 @@ its input by path, and own every Git operation. Agent roles and handoff
 contracts are in the [agents README](../../agents/README.md).
 
 **Not part of this skill:** writing the spec (spec-creator) or the plan
-(implementation-planner). Both run by hand, and each needs the human's
-approval first. Refuse to start if the plan is not approved or, when there is
-a spec, the spec's Status is not `approved`.
+(implementation-planner). Both run by hand, each needs the human's approval,
+and both are merged to `main` before a build starts.
 
 ## Inputs
 
@@ -30,25 +29,41 @@ a spec, the spec's Status is not `approved`.
 
 ## Before starting
 
-1. Establish the workspace from Git (path, branch, `HEAD`, status). Work in a
+1. Establish the workspace from Git (path, branch, `HEAD`, status). Create a
    dedicated worktree on a feature branch cut from a fresh `origin/main`,
    never on `main` and never in the user's dirty checkout.
-2. Read the plan's **Execution mode**, **Tasks** and **Traceability** for the
-   chosen PR. Write a handoff file (`<scratch>/run-plan/tasks.md`) listing,
-   per task: AC IDs, files owned, dependencies, expected output, validation
-   commands. Agents get this path, not pasted text.
-3. Record the start time (ISO) for the retro window.
+2. **Check the gates** in that worktree. Refuse to start if either fails:
+
+   ```bash
+   grep -c '\*\*Status:\*\* approved' <plan> <spec>   # each file must report 1 or more
+   ```
+
+   Missing files mean the spec or plan is not merged yet: stop and say so.
+3. Read the plan's **Execution mode**, **Reviews required**, **Tasks** and
+   **Traceability** for the chosen PR. Write a handoff file
+   (`<scratch>/run-plan/tasks.md`) listing, per task: AC IDs, files owned,
+   dependencies, expected output, validation commands. Agents get this path,
+   not pasted text.
+4. Record for the hand-over and the retro: the start time (ISO), and this
+   session's transcript path (the newest `.jsonl` in
+   `~/.claude/projects/<cwd with non-alphanumerics as "-">/`, taken now).
+5. Set the **fix-round counter to 0**. Every return to step 1 below, for any
+   reason, adds one. The limit is two.
 
 ## 1. Implement
 
-- **One implementer by default**, given every task of the chosen PR in
-  dependency order.
+- **One implementer by default**, given the chosen PR's tasks in dependency
+  order as one ordered list (its single-agent mode).
 - **Parallel implementers only** when the plan marks tasks independent with
   disjoint owned files. Start each with `isolation: "worktree"`; check each
   worktree's base, because Claude Code creates it from the default branch.
   Worktrees do not isolate the database, ports or Docker volumes: parallel
   implementers run hermetic checks only. Merge their worktrees one at a time
   in the plan's merge order.
+- **Wrap every writing agent's turn** (implementer, test-writer, doc-writer)
+  in the boundary check: `--save-snapshot` before it, then `--snapshot` with an
+  `--allow` for each file or glob it owns. A violation is shown to the human
+  and kept out of the commit; nothing is reverted automatically.
 - Every Agent call passes `run_in_background: false`. A background launch
   returns only a placeholder and its tool calls cannot be inspected
   (LEARNINGS 2026-12-21).
@@ -57,43 +72,50 @@ a spec, the spec's Status is not `approved`.
 
 ## 2. Review
 
-- Start `architecture-reviewer`, and `security-reviewer` when the plan names
-  it, in parallel, with the list of changed files (`git diff --name-only`
-  against the base) and the plan path.
+- Write the diff once: `git diff $(git merge-base origin/main HEAD) > <scratch>/run-plan/diff.patch`,
+  plus the changed-file list. Reviewers cannot run Git; pass both paths.
+- Start `architecture-reviewer`, and `security-reviewer` when the plan's
+  **Reviews required** says so, in parallel.
 - Verify each finding against the code before acting on it. Findings are
   claims, not instructions.
 
-## 3. Fix loop (at most two rounds)
+## 3. Fix rounds (at most two in total)
 
-- Send confirmed findings to an implementer, then re-review only the files the
-  fix changed.
-- After **round 2**, stop: report what remains to the human. Do not start a
-  third round.
-- Count the rounds; the retro needs the number.
+- Confirmed findings go back to step 1 as a fix round. After the fix, re-review
+  only the files it changed.
+- The same counter covers failing checks (step 4) and a verifier `FAIL`
+  (step 5).
+- At the limit, stop and report what remains to the human. Never start a third
+  round.
 
 ## 4. Tests and validation
 
-- Start `test-writer` with the change, the ACs it must cover (from the plan's
-  traceability table) and the test files it may write. Tests derive from the
-  ACs. Skip it only when the plan assigns no test work, and record why.
+- Start `test-writer` with the diff path, the ACs it must cover (from the
+  plan's traceability table) and the test files it may write. Tests derive
+  from the ACs. It runs only the typecheck and its new test files. Skip it only
+  when the plan assigns no test work, and record why.
 - Then run **every** check the
   [validation routing](../../../AGENTS.md#validation-routing) requires for the
-  touched packages, once, on the merged result. DB-backed and e2e suites run
-  here, never in parallel implementers. Keep each command's exit status and
+  touched packages, **once**, on the merged result. DB-backed and e2e suites
+  run here, never in parallel implementers. Keep each command's exit status and
   pass/fail counts.
-- A failing check goes back to step 1 for the owning task.
+- A failing check is a fix round (step 3).
 
-## 5. Final verification
+## 5. Documentation, then final verification
 
-- Commit the work on the feature branch first (locally), so the verified
-  state has a SHA. Then start `plan-verifier` with the spec path, the plan
-  path, **that SHA**, the changed files, and the validation output.
+- Run the plan's documentation task now (doc-writer or an implementer), so the
+  docs are part of the verified commit. In the PR that completes the spec, set
+  the spec's `Status: implemented` and add its changelog line here; that is the
+  only spec edit this skill makes.
+- Commit the work on the feature branch (locally), so the verified state has a
+  SHA. Then start `plan-verifier` with the spec path, the plan path, **that
+  SHA**, the diff file, and the validation output.
 - Save the report to `docs/plans/<feature>-verification.md` when the plan asks
   for it, otherwise to the scratch directory.
-- `FAIL` → back to step 1 with the `partial` and `missing` rows.
-- If anything changes after the report, `verified_sha` no longer equals
-  `HEAD` and the report is stale: run the verifier again with the earlier
-  report and the files changed since.
+- `FAIL` is a fix round (step 3).
+- If anything changes after the report, `verified_sha` no longer equals `HEAD`
+  and the report is stale: run the verifier again with the earlier report and
+  the files changed since.
 
 ## 6. Hand over
 
@@ -103,13 +125,17 @@ Report to the human, then stop:
 | --- | --- |
 | Commit | the verified SHA, and whether it equals `HEAD` |
 | ACs | met / partial / missing counts from the verifier |
-| Reviews | findings fixed, findings left, fix rounds used |
+| Reviews | findings fixed, findings left |
+| Fix rounds | the counter, and what caused each round |
 | Validation | each command, exit status, counts |
+| Boundary checks | any violation, and what was kept out of the commit |
+| Insight candidates | what the subagents listed; record the qualifying ones in `LEARNINGS.md` or `INSIGHTS.md` yourself |
+| Retro inputs | the start time and the transcript path |
 | Not done | anything skipped, with the reason |
 
 Push and open the PR only after the human says so. The PR body links the
-spec, the plan and the verifier report. Suggest `/workflow-retro` with the
-start time from "Before starting".
+spec, the plan and the verifier report. Suggest
+`/workflow-retro --since <start> --session <transcript path>`.
 
 ## Never
 

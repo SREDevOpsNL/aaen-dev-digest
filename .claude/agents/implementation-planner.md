@@ -43,6 +43,9 @@ implementers only for tasks that own disjoint files and do not depend on each
 other, and say why. If the caller has not stated the mode, give your
 recommendation; the orchestrator confirms it with the human.
 
+Start the plan with `**Status:** draft`. Only the human changes it to
+`**Status:** approved`; `run-plan` refuses a plan without it.
+
 Output these sections:
 
 1. **Requirements check** — every AC (or brief requirement) restated in one
@@ -66,8 +69,14 @@ Output these sections:
    validation routing in `AGENTS.md`. Tests derive from the ACs, not from the
    finished code.
 8. **PR boundaries** — which tasks land in which PR, in merge order. Each PR
-   carries the tests for the ACs it implements. Never stack PRs.
-9. **Traceability** — a table: AC ID → task IDs → tests. Every AC appears; an
+   carries the tests for the ACs it implements, and its documentation task
+   (docs are written before the final verification, never after). Never stack
+   PRs.
+9. **Reviews required** — per PR: architecture-reviewer always;
+   security-reviewer when the spec's Untrusted inputs section is not empty or
+   the PR touches routes, data access, prompt assembly or secrets. Say which
+   applies.
+10. **Traceability** — a table: AC ID → task IDs → tests. Every AC appears; an
    AC with no task or no test is a planning gap, not a footnote.
-10. **Risks** — with mitigations.
-11. **Open questions** — anything still undecided, marked `[TO CONFIRM]`.
+11. **Risks** — with mitigations.
+12. **Open questions** — anything still undecided, marked `[TO CONFIRM]`.

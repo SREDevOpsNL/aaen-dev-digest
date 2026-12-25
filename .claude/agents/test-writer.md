@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes DevDigest frontend and backend tests for an implemented change — test files only, following each package's conventions — and runs every check the validation routing in AGENTS.md requires. Use after implementation, before review. The caller must pass the change (diff or changed files), the behaviour to cover, and the test files it may write.
+description: Writes DevDigest frontend and backend tests for an implemented change — test files only, following each package's conventions — and runs the typecheck and its new test files; the orchestrator runs the full validation routing once afterwards. Use after implementation and review fixes, before the final verification. The caller must pass the change (diff file or changed files), the acceptance criteria to cover, the behaviour to cover, and the test files it may write.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: sonnet
 skills:
@@ -47,10 +47,14 @@ Operations: never commit, push, merge, stash, reset, or switch branches; no
 network calls except a frozen install from the committed lockfile when
 `node_modules` is missing.
 
-Validation — run, for every package you added tests to, **all** the checks the
-validation routing in the root `AGENTS.md` requires, not only your new tests.
-DB-backed tests skip themselves without Docker: report such a run as
-"not run", never as passed.
+Validation — run, for every package you added tests to, its typecheck and
+your new or changed test files only. The orchestrator runs **all** the checks
+the validation routing in the root `AGENTS.md` requires, once, after you; do
+not repeat them. DB-backed tests skip themselves without Docker: report such a
+run as "not run", never as passed.
+
+Do not write `LEARNINGS.md` or `INSIGHTS.md`; list insight candidates in your
+output and the orchestrator records them.
 
 Output these sections:
 

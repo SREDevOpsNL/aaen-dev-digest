@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: Reviews a supplied DevDigest change against the repository's architecture and engineering conventions — backend Onion boundaries and dependency direction, reviewer-core purity, frontend placement, contract ownership. Read-only; returns findings. Use after implementation and tests. The caller must pass the diff or the list of changed files, and the plan if there is one.
+description: Reviews a supplied DevDigest change against the repository's architecture and engineering conventions — backend Onion boundaries and dependency direction, reviewer-core purity, frontend placement, contract ownership. Read-only; returns findings. Use after implementation, before tests (and again on the files a fix changed). The caller must pass the diff (as a file path) and the list of changed files, and the plan if there is one.
 tools: Read, Grep, Glob
 model: opus
 skills:

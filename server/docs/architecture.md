@@ -51,8 +51,8 @@ Migrations do **not** run on boot (see [Data](#data-migrations-and-seed)).
 statically (no filesystem autoload, so tsx, the bundler, and vitest share one
 code path). Registered today: `settings`, `repos`, `pulls`, `polling`,
 `workspace`, `agents`, `reviews`, and `repoIntel` (the starter set), plus
-`skills` and `conventions` (L02), `intent` (L03), `blast` (L04), and
-`experiments` (the gated HW2 experiment runner).
+`skills` and `conventions` (L02), `intent` (L03), `blast` (L04),
+`projectContext` (L05), and `experiments` (the gated HW2 experiment runner).
 
 A module is a Fastify plugin in `modules/<name>/routes.ts`. Larger modules
 split by role; `reviews` is the fullest example:

@@ -84,6 +84,18 @@ server/src/vendor/shared/contracts/platform.ts:178.
 
 ## Session Notes
 
+- **2026-12-24 — L05 PR 6a (Project Context server).** The security review
+  found a CRITICAL availability defect that nine new test files had missed.
+  Any imported repository could freeze the API with one `.md` file of
+  repeated letters, because the shared tokenizer is quadratic. It also found
+  a second issue: special-token text switches the whole process to chars/4
+  estimates. Both were confirmed by timing before any fix, and both are fixed
+  inside the module within the two allowed fix rounds. The adapter-level fix
+  is a follow-up. Size caps and functional tests do not bound CPU time on
+  untrusted text: time the worst-case input. Details:
+  [`LEARNINGS.md`](LEARNINGS.md#codebase-patterns--tool--library-notes)
+  (2026-12-24).
+
 ## Open Questions
 
 - **2026-10-14** — Is the Intent Layer's classifier budget (30 s per request,

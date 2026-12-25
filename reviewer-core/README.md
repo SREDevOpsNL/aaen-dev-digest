@@ -30,9 +30,9 @@ model. `review/run.ts` orchestrates the run (single-pass by default).
 
 Every prompt slot except the diff and the system prompt is optional, and an
 omitted slot leaves no section. The server fills these when it has a value: the
-PR description, the PR `intent` (L03), enabled `skills` (L02), the repo map, and
-`callers`. No caller fills `memory` (planned for L07) or `specs` (planned for
-L05) yet.
+PR description, the PR `intent` (L03), enabled `skills` (L02), the repo map,
+`specs` (L05: repository documents attached to the agent or its enabled skills), and
+`callers`. No caller fills `memory` (planned for L07) yet.
 
 Map-reduce is operational: an agent can select it, or `auto` can choose it for a
 large multi-file diff. The `toReviewPayload()` helper formats a GitHub review

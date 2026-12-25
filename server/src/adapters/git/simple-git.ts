@@ -9,8 +9,19 @@ import type {
   UnifiedDiff,
   BlameLine,
   GitCommit,
+  GitTreeEntry,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './diff-parser.js';
+import { GitPathNotFoundError } from './errors.js';
+
+/** A full commit id (SHA-1 or SHA-256); nothing else is passed to git as a revision. */
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+
+/** Modes of a regular file; `120000` is a symlink and `160000` a submodule. */
+const REGULAR_FILE_MODES = new Set(['100644', '100755']);
+
+/** How many `(repo, commit)` trees `readFileAt` keeps; a commit's tree never changes. */
+const TREE_CACHE_SIZE = 8;
 
 /**
  * Depth fetched by `sync()`. Deeper than the shallow clone (CLONE_DEPTH=1) so the
@@ -129,6 +140,70 @@ export class SimpleGitClient implements GitClient {
   async readFile(repo: RepoRef, path: string): Promise<string> {
     return readFile(join(this.clonePathFor(repo), path), 'utf8');
   }
+
+  async listFilesAt(repo: RepoRef, sha: string): Promise<GitTreeEntry[]> {
+    assertFullSha(sha);
+    // `--git-dir` stops git from searching parent directories: a clone without
+    // its own `.git` must fail, not list whichever repository contains it.
+    const raw = await this.git(repo).raw([
+      `--git-dir=${join(this.clonePathFor(repo), '.git')}`,
+      'ls-tree',
+      '-r',
+      '-z',
+      '--long',
+      '--full-tree',
+      sha,
+    ]);
+    return parseLsTree(raw);
+  }
+
+  private readonly trees = new Map<string, Promise<Map<string, GitTreeEntry>>>();
+
+  private tree(repo: RepoRef, sha: string): Promise<Map<string, GitTreeEntry>> {
+    const key = `${this.clonePathFor(repo)}@${sha}`;
+    let tree = this.trees.get(key);
+    if (tree) this.trees.delete(key);
+    else {
+      tree = this.listFilesAt(repo, sha).then((entries) => new Map(entries.map((e) => [e.path, e])));
+      // A failed listing is not cached.
+      tree.catch(() => this.trees.delete(key));
+    }
+    this.trees.set(key, tree);
+    if (this.trees.size > TREE_CACHE_SIZE) this.trees.delete(this.trees.keys().next().value!);
+    return tree;
+  }
+
+  async readFileAt(repo: RepoRef, sha: string, path: string): Promise<Buffer> {
+    assertFullSha(sha);
+    // Only a listed regular file is ever passed to `git show`.
+    const entry = (await this.tree(repo, sha)).get(path);
+    if (!entry || entry.type !== 'blob' || !REGULAR_FILE_MODES.has(entry.mode)) {
+      throw new GitPathNotFoundError(path, sha);
+    }
+    return this.git(repo).showBuffer([`${sha}:${path}`]);
+  }
+}
+
+function assertFullSha(sha: string): void {
+  if (!FULL_SHA.test(sha)) throw new Error('Expected a full commit id');
+}
+
+/** `<mode> <type> <oid> <size>\t<path>\0` records; the size of a submodule is `-`. */
+function parseLsTree(raw: string): GitTreeEntry[] {
+  const entries: GitTreeEntry[] = [];
+  for (const record of raw.split('\0')) {
+    const tab = record.indexOf('\t');
+    if (tab < 0) continue;
+    const [mode, type, oid, size] = record.slice(0, tab).split(/ +/);
+    entries.push({
+      path: record.slice(tab + 1),
+      mode: mode!,
+      type: type as GitTreeEntry['type'],
+      oid: oid!,
+      size: size === '-' ? null : Number(size),
+    });
+  }
+  return entries;
 }
 
 function parseBlamePorcelain(raw: string): BlameLine[] {

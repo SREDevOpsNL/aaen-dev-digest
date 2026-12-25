@@ -3,7 +3,7 @@
 > **Document role:** Canonical curated explanation of how the current DevDigest
 > system works.
 > **Last verified:** 2026-12-24, by reading the source at `fef5cf4` (nothing was
-> run): the module registry, repo intelligence, diff acquisition, the PR-list
+> run): the module registry (again at `27c3efe`), repo intelligence, diff acquisition, the PR-list
 > summary, and the API surface. The remaining sections were last verified on
 > 2026-10-11 against the integrated L01 (severity filters,
 > review cost, findings previews) and L02 (skills, conventions) implementation
@@ -125,6 +125,7 @@ The active modules are:
 - conventions;
 - PR intent;
 - blast radius;
+- project context (L05; API and review prompt, no screen yet);
 - experiments (HW2; every route returns 404 unless experiment mode is
   configured).
 
