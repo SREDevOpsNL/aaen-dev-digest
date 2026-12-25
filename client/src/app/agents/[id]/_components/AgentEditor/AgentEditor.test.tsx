@@ -3,6 +3,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../../messages/en/agents.json";
+import context from "../../../../../../messages/en/context.json";
 import { ToastProvider } from "../../../../../lib/toast";
 
 const { mockSkills, mockLinks } = vi.hoisted(() => ({
@@ -38,6 +39,17 @@ vi.mock("../../../../../lib/hooks/skills", () => ({
   useSetAgentSkills: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("../../../../../lib/hooks/project-context", () => ({
+  useAgentContext: (id: string | null) => ({
+    data: id ? { entries: [], inherited: [], repos: [], budget: { total_tokens: 8000, per_document_tokens: 4000 } } : undefined,
+    isError: false,
+  }),
+  useSkillContext: () => ({ data: undefined, isError: false }),
+  useSetAgentContext: () => ({ mutate: vi.fn(), isPending: false }),
+  useSetSkillContext: () => ({ mutate: vi.fn(), isPending: false }),
+  useContextListing: () => ({ data: undefined }),
+}));
+
 import { AgentEditor } from "./AgentEditor";
 
 afterEach(cleanup);
@@ -59,7 +71,7 @@ const AGENT: Agent = {
 
 function renderWithIntl(ui: React.ReactElement) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ agents: messages }}>
+    <NextIntlClientProvider locale="en" messages={{ agents: messages, context }}>
       <ToastProvider>{ui}</ToastProvider>
     </NextIntlClientProvider>,
   );
@@ -79,5 +91,11 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Behavioral Coverage")).toBeInTheDocument();
     expect(screen.getByText("Isolation")).toBeInTheDocument();
     expect(screen.getByText("disabled globally")).toBeInTheDocument();
+  });
+
+  it("renders the Context tab", () => {
+    renderWithIntl(<AgentEditor agent={AGENT} tab="context" onTab={() => {}} />);
+    expect(screen.getByRole("button", { name: "Context" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Project context" })).toBeInTheDocument();
   });
 });

@@ -125,7 +125,7 @@ The active modules are:
 - conventions;
 - PR intent;
 - blast radius;
-- project context (L05; API and review prompt, no screen yet);
+- project context (L05);
 - experiments (HW2; every route returns 404 unless experiment mode is
   configured).
 

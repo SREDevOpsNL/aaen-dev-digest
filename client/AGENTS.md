@@ -32,7 +32,7 @@ pnpm test         # vitest + jsdom, fetch mocked — no API needed
   `*.test.tsx` next to it. Do not infer from a missing test that the folder is
   untested by design.
 - All data access goes through a hook in `src/lib/hooks/*` (one file per
-  domain, listed in [UI architecture](docs/ui-architecture.md#data-layer)), which calls
+  domain, re-exported from `src/lib/hooks/index.ts`), which calls
   `src/lib/api.ts`. Components never call `fetch` directly.
 - Server state is TanStack Query. Do not mirror it into `useState`.
 - User-facing strings go through `next-intl` — add them to

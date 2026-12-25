@@ -9,5 +9,5 @@ export const SKILL_TYPE_COLORS: Record<SkillType, string> = {
   custom: "var(--text-secondary)",
 };
 
-export const SKILL_TABS = ["config", "preview", "evals", "stats", "versions"] as const;
+export const SKILL_TABS = ["config", "preview", "context", "evals", "stats", "versions"] as const;
 export const MAX_AGENT_SKILLS = 4;

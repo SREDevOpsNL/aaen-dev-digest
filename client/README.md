@@ -27,9 +27,11 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills"] --> SKILL["/skills/:id<br/>editor · versions"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>editor · context · versions"]
   CONV["/repos/:repoId/conventions<br/>scan · triage · create skill"]
+  CTX["/repos/:repoId/context<br/>Project Context"]
+  PR --> TRACE["run trace drawer<br/>Prompt Assembly → Project Context"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -37,6 +39,10 @@ flowchart TD
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id/(versions|agents)"| API
   CONV -->|"/repos/:id/conventions/(extract|skill) · /conventions/:id"| API
+  CTX -->|"GET /repos/:id/context · /repos/:id/context/file<br/>GET/PUT /(agents|skills)/:id/context<br/>POST /repos/:id/refresh"| API
+  AGENT -->|"GET/PUT /agents/:id/context"| API
+  SKILL -->|"GET/PUT /skills/:id/context"| API
+  TRACE -->|"GET /runs/:id/trace · /skills"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 
@@ -44,6 +50,26 @@ Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
 `_components/<Name>/` folders, with a `*.test.tsx` beside the component where
 one exists ([coverage rule](AGENTS.md#boundaries)).
+
+### Project Context screens
+
+The client side of [SPEC-06](../specs/06-project-context.md). The
+[product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) decides whether
+the capability counts as operational, and the
+[server README](../server/README.md) describes the endpoints. The hooks named
+below come from `src/lib/hooks/project-context.ts` unless noted.
+
+| Screen | What it does | Hooks → endpoints |
+| --- | --- | --- |
+| `/repos/:repoId/context` | A repository's Markdown documents grouped by folder, with path filter, token counts, read-only preview (selection in `?path=`), "Used by" and "Attach to…". Refresh lists again; an unavailable clone offers "Re-clone repo". | `useContextListing` → `GET /repos/:id/context`; `useContextFile` → `GET /repos/:id/context/file?path=`; `useAttachContextDoc` → `GET`, then `PUT /(agents\|skills)/:id/context`; `useAgents`, `useSkills` (their own hook files) → `GET /agents`, `/skills`; `useRefreshRepo` (`core.ts`) → `POST /repos/:id/refresh` |
+| Context tab on `/agents/:id` and `/skills/:id` (`?tab=context`) | The ordered attachment list, grouped by repository: add, remove, reorder and preview, with budget warnings. Each change saves the whole list. On an agent, documents inherited from skills are read-only. | `useAgentContext` / `useSetAgentContext` → `GET` / `PUT /agents/:id/context`; `useSkillContext` / `useSetSkillContext` → `GET` / `PUT /skills/:id/context`; `useContextListing`, `useContextFile` to browse and preview |
+| Run trace → Prompt Assembly → Project Context | Each document the run considered: path, source (agent or skill), tokens, included or skipped with the reason, short commit. "Open" shows an included document's block as sent, as plain text. | `useRunTrace` (`trace.ts`) → `GET /runs/:id/trace`; `useSkills` (`skills.ts`) → `GET /skills` for skill names |
+
+The sidebar entry "Project Context" opens the page for the current repository
+and is hidden when no repository is in context
+(`src/components/app-shell/hooks/useShellContext.ts`). The agent and skill tabs
+share `src/components/project-context/ContextTab`; the page and the tabs share
+`DocPreview` beside it, which treats document text as untrusted.
 
 ## Testing
 

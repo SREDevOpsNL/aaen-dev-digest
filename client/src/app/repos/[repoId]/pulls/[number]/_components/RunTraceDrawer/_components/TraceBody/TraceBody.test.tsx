@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RunTrace } from "@devdigest/shared";
 import messages from "../../../../../../../../../../messages/en/runs.json";
 import { TraceBody } from "./TraceBody";
@@ -46,5 +47,44 @@ describe("TraceBody prompt assembly", () => {
   it("shows the Skills block without a count for traces written before the count existed", () => {
     renderBody(trace({ skills: "### legacy" }));
     expect(promptRow("Skills (dynamic)")).not.toHaveTextContent("tokens");
+  });
+});
+
+describe("TraceBody project context", () => {
+  it("has a Project Context section inside Prompt assembly", () => {
+    renderBody(trace({}));
+    expect(screen.getByRole("region", { name: "Project Context" })).toHaveTextContent("No project context attached");
+    // Collapsing Prompt assembly takes the section with it.
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.queryByRole("region", { name: "Project Context" })).not.toBeInTheDocument();
+  });
+
+  it("hands the trace's record and sent text to the section", () => {
+    vi.stubGlobal("fetch", async () => new Response("[]"));
+    const block = '<untrusted source="spec-0">\nthe spec\n</untrusted>';
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={{ runs: messages }}>
+          <TraceBody
+            trace={{
+              ...trace({ specs: block }),
+              project_context: {
+                budget_tokens: 8000,
+                document_budget_tokens: 4000,
+                included_tokens: 12,
+                skipped_tokens: 0,
+                model_calls: 1,
+                docs: [{ repo_id: "r1", path: "specs/a.md", commit_sha: "abcdef0123", content_sha256: "h", tokens: 12, source: "agent", status: "included" }],
+              },
+            }}
+            findings={[]}
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    fireEvent.click(screen.getByRole("button", { name: "Open the text of specs/a.md" }));
+    expect(document.querySelector("pre")!.textContent).toBe(block);
+    vi.unstubAllGlobals();
   });
 });
