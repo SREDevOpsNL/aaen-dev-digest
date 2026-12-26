@@ -53,6 +53,7 @@ export const CUT_ITEMS = [
   "endpoints",
   "callers",
   "symbols",
+  "names",
   "ranges",
   "files",
   "documents",

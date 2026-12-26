@@ -350,6 +350,74 @@ describe('each part stays within its maximum (AC-40, AC-44)', () => {
     expect(build({ blast: blast() }).riskFiles).toEqual(new Set(['src/limit.ts', 'src/api.ts', 'src/web.ts', 'src/new.ts']));
   });
 
+  /** A blast radius whose one symbol, endpoint or cron has a given name. */
+  const named = (names: { symbol?: string; endpoint?: string; cron?: string }) =>
+    blast({
+      changed_symbols: [{ name: names.symbol ?? 'rateLimit', file: 'src/limit.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: names.symbol ?? 'rateLimit',
+          file: 'src/limit.ts',
+          callers: [caller('src/api.ts', 4)],
+          callers_total: 1,
+          endpoints_affected: [],
+          crons_affected: [names.cron ?? 'nightly'],
+        },
+      ],
+      endpoints_affected: [names.endpoint ?? 'GET /x'],
+      totals: { symbols: 1, callers: 1, test_callers: 0, caller_files: 1, endpoints: 1 },
+    });
+  const longName = 'n'.repeat(201);
+  const namesCut = { part: 'blast', action: 'shortened', item: 'names', count: null };
+
+  it.each(['symbol', 'endpoint', 'cron'] as const)('blast: a sent %s name over 200 characters is listed (AC-44)', (kind) => {
+    const request = build({ blast: named({ [kind]: longName }) });
+    expect(partOf(request, 'Blast radius')).not.toContain(longName);
+    expect(partOf(request, 'Blast radius')).toContain(longName.slice(1));
+    expect(cutsOf(request.cuts, 'blast')).toEqual([namesCut]);
+  });
+
+  it('blast: shortened names are listed once, and not for names that are dropped or whole (AC-44)', () => {
+    const all = named({ symbol: longName, endpoint: longName, cron: longName });
+    expect(cutsOf(build({ blast: all }).cuts, 'blast')).toEqual([namesCut]);
+    // Nothing fits, so no name is sent.
+    expect(cutsOf(build({ blast: all }, { blast: 10 }).cuts, 'blast').map((c) => c.action)).not.toContain('shortened');
+    const whole = 'n'.repeat(200);
+    expect(cutsOf(build({ blast: named({ symbol: whole, endpoint: whole, cron: whole }) }).cuts, 'blast')).toEqual([]);
+  });
+
+  it('intent: a sent statement clipped to a prefix is listed with its list (AC-44)', () => {
+    // As a tokenizer does with a long run of one character: 8 characters a token is not enough to bound it.
+    const compressing = (text: string) => count(text.replace(/=+/g, '='));
+    const run = '='.repeat(BRIEF_BUDGET.intent * 8 + 1);
+    const request = buildBriefRequest(
+      {
+        title: 't',
+        files: [],
+        filesTotal: 0,
+        intent: intent({
+          supported_points: [{ statement: run, evidence: [] }],
+          discrepancies: [{ kind: 'undeclared_change', statement: run, evidence: [] }],
+          in_scope: ['public routes', run],
+          out_of_scope: [run],
+        }),
+      },
+      compressing,
+    );
+    expect(user(request)).not.toContain(run);
+    expect(cutsOf(request.cuts, 'intent')).toEqual(
+      ['out_of_scope', 'in_scope', 'supported_points', 'discrepancies'].map((item) => ({
+        part: 'intent',
+        action: 'shortened',
+        item,
+        count: null,
+      })),
+    );
+    // A clipped statement that is dropped is counted as omitted, and only that.
+    const dropped = build({ intent: intent({ out_of_scope: [run] }) });
+    expect(cutsOf(dropped.cuts, 'intent')).toEqual([{ part: 'intent', action: 'omitted', item: 'out_of_scope', count: 1 }]);
+  });
+
   it('files: at most 10 ranges each; one that does not fit is skipped and later ones are tried', () => {
     const ranges = Array.from({ length: 14 }, (_, i) => `@@ -${i * 10},0 +${i * 10 + 1} @@\n+x`).join('\n');
     const many = build({ files: [file('many.ts', 14, 0, ranges)], filesTotal: 1 });

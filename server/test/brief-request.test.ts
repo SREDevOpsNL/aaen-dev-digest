@@ -15,6 +15,7 @@ import { lineFacts, PrBriefAnswer, type IntentAnalysis } from '@devdigest/shared
 import { TiktokenTokenizer } from '../src/adapters/tokenizer/index.js';
 import { byNameThenId, mergeCandidates, buildCandidates } from '../src/modules/project-context/candidates.js';
 import { countDocumentTokens } from '../src/modules/project-context/tokens.js';
+import { finalInputs } from '../src/modules/brief/helpers.js';
 
 /** The real encoder, unless a test makes its load fail. */
 const encoder = vi.hoisted(() => ({ fails: false }));
@@ -277,5 +278,19 @@ describe('documents of every enabled agent (AC-33)', () => {
     byNameThenId({ id: '1', name: 'a' }, { id: '2', name: 'b' });
     expect(compare).not.toHaveBeenCalled();
     compare.mockRestore();
+  });
+});
+
+describe('the stored inputs after a shortened name (AC-44)', () => {
+  it('marks the blast data as used in part, for the size limit, and keeps the cut', () => {
+    const used = { status: 'used' as const, reason: null };
+    const cut = { part: 'blast' as const, action: 'shortened' as const, item: 'names', count: null };
+    const { inputs, cuts } = finalInputs(
+      { files: { loaded: 1, total: 1 }, intent: used, blast: used, issue: used, documents: used },
+      { cuts: [cut], documents: [] },
+      0,
+    );
+    expect(inputs.blast).toEqual({ status: 'partial', reason: 'over_budget' });
+    expect(cuts).toEqual([cut]);
   });
 });

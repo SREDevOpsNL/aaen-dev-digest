@@ -1032,13 +1032,13 @@ d('PR Brief (Testcontainers pg)', () => {
       const { id } = await makePr();
       // The write itself outlasts the deadline.
       await pg.handle.db.execute(
-        `create or replace function test_slow_brief() returns trigger language plpgsql as $$ begin perform pg_sleep(1); return new; end $$`,
+        `create or replace function test_slow_brief() returns trigger language plpgsql as $$ begin perform pg_sleep(4); return new; end $$`,
       );
       await side.unsafe(
         'create trigger test_slow_brief before insert on pr_brief for each row execute function test_slow_brief()',
       );
       cleanups.push(() => side.unsafe('drop trigger test_slow_brief on pr_brief'));
-      limits.request = 700;
+      limits.request = 3_000; // room to reach the write on a slow host
       const app = await start();
 
       const res = await app.post(id);

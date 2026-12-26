@@ -240,6 +240,7 @@ describe("PR Brief block", () => {
         { part: "issue", action: "shortened", item: "text", count: null },
         { part: "intent", action: "omitted", item: null, count: null },
         { part: "blast", action: "omitted", item: "callers", count: 4 },
+        { part: "blast", action: "shortened", item: "names", count: null },
         { part: "documents", action: "skipped", item: "documents", count: 2 },
       ],
       omitted: [
@@ -266,6 +267,7 @@ describe("PR Brief block", () => {
       "Linked issue: text shortened",
       "Intent: left out",
       "Blast radius: 4 callers left out",
+      "Blast radius: long names shortened",
       "Documents: 2 documents skipped",
     ]);
     expect(await lines("Removed from the model's answer")).toEqual([

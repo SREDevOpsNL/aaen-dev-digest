@@ -151,6 +151,7 @@
       "endpoints": "endpoints",
       "callers": "callers",
       "symbols": "symbols",
+      "names": "long names",
       "ranges": "line ranges",
       "files": "files",
       "documents": "documents",

@@ -200,11 +200,20 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       },
     });
     apps.push(app);
+    const lines: unknown[] = [];
+    const push = (record: unknown) => void lines.push(record);
+    const recorder = { info: push, warn: push, error: push, debug: push, trace: push, fatal: push, level: 'info', silent: push, child: () => recorder };
+    app.addHook('onRequest', async (req) => {
+      req.log = recorder as never;
+    });
+    /** The generation records this app's requests wrote. */
+    const records = () =>
+      (lines as Record<string, unknown>[]).filter((r) => r?.event === 'pr_brief_generation');
     // `then` sends the request now rather than when the caller awaits it.
     const post = (prId: string) => app.inject({ method: 'POST', url: `/pulls/${prId}/brief` }).then((r) => r);
     const get = async (prId: string) =>
       PrBriefView.parse((await app.inject({ url: `/pulls/${prId}/brief` })).json());
-    return { app, llm, github: github!, post, get };
+    return { app, llm, github: github!, post, get, records };
   }
 
   async function makePr(opts: { snapshot?: string | null; head?: string } = {}) {
@@ -359,6 +368,24 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       expect(await stored(id)).toEqual(before);
     });
 
+    it('writes one record for a request that fails before it joins a generation (AC-74)', async () => {
+      const { id } = await makePr({ head: 'sha-b' });
+      const github = new ScriptedGitHub();
+      github.down = true;
+      const app = await start({ github });
+      expect((await app.post(id)).statusCode).toBe(409);
+
+      expect(app.records()).toEqual([
+        expect.objectContaining({
+          pr_id: id,
+          outcome: 'snapshot_not_agreeing',
+          http_requests: 0,
+          provider: null,
+          model: null,
+        }),
+      ]);
+    });
+
     it('never asks GitHub when the snapshot agrees, also without a token (AC-96)', async () => {
       const { id } = await makePr();
       const app = await start();
@@ -488,6 +515,30 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
 
       expect((await pending).json()).toMatchObject({ stale: true, brief: { summary: 'Answer 2.' } });
       expect((await stored(id))!.meta.snapshot_sha).toBe('sha-a');
+    });
+
+    it('keeps the stored brief when the PR returns to its snapshot during a generation (AC-97)', async () => {
+      const { id } = await makePr();
+      // A brief for S1, then the PR moves to S2.
+      await (await start()).post(id);
+      const before = (await stored(id))!;
+      await syncHead(id, 'sha-b');
+
+      const app = await start();
+      const gate = app.llm.hold();
+      const pending = app.post(id);
+      await gate.reached.promise;
+      expect((await pull(id)).snapshotSha).toBe('sha-b');
+      // Back to S1, with files that belong to it.
+      await syncHead(id, 'sha-a');
+      await patchPr(id, { snapshotSha: 'sha-a' });
+      gate.release.resolve();
+      const res = await pending;
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ stale: false, stale_reasons: [], brief: before });
+      expect(await stored(id)).toEqual(before);
+      expect(app.records()).toEqual([expect.objectContaining({ http_requests: 1, outcome: 'superseded' })]);
     });
 
     it('beats an older brief stamped ahead of this process clock', async () => {

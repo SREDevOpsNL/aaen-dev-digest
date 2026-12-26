@@ -360,11 +360,21 @@ const INTENT_SHOWN = ['supported_points', 'in_scope', 'out_of_scope', 'discrepan
 
 function intentPart(intent: IntentAnalysis, max: number, fits: Fits): Part {
   const clip = (text: string) => firstCodePoints(text, max * CODE_POINTS_PER_TOKEN);
-  const lists: Record<(typeof INTENT_LISTS)[number]['item'], string[]> = {
-    out_of_scope: intent.out_of_scope.map(clip),
-    in_scope: intent.in_scope.map(clip),
-    supported_points: intent.supported_points.map((point) => clip(point.statement)),
-    discrepancies: intent.discrepancies.map((d) => `${d.kind}: ${clip(d.statement)}`),
+  const statement = (text: string, prefix = '') => {
+    const sent = clip(text);
+    return { text: `${prefix}${sent}`, clipped: sent.length < text.length };
+  };
+  const all: Record<(typeof INTENT_LISTS)[number]['item'], ReturnType<typeof statement>[]> = {
+    out_of_scope: intent.out_of_scope.map((text) => statement(text)),
+    in_scope: intent.in_scope.map((text) => statement(text)),
+    supported_points: intent.supported_points.map((point) => statement(point.statement)),
+    discrepancies: intent.discrepancies.map((d) => statement(d.statement, `${d.kind}: `)),
+  };
+  const lists = {
+    out_of_scope: all.out_of_scope.map((s) => s.text),
+    in_scope: all.in_scope.map((s) => s.text),
+    supported_points: all.supported_points.map((s) => s.text),
+    discrepancies: all.discrepancies.map((s) => s.text),
   };
   const total = INTENT_LISTS.reduce((sum, { item }) => sum + lists[item].length, 0);
   /** Items of each list that stay after dropping `dropped` statements. */
@@ -390,7 +400,11 @@ function intentPart(intent: IntentAnalysis, max: number, fits: Fits): Part {
   const purpose = clip(intent.claimed_purpose);
   const clipped = purpose.length < intent.claimed_purpose.length;
   const dropped = fewestToDrop(total, (n) => fits(render(n, purpose, clipped), max));
-  const cuts = kept(dropped).flatMap(({ item, removed }) => countedCut('intent', 'omitted', item, removed));
+  const cuts = kept(dropped).flatMap(({ item, items, removed }) => [
+    ...countedCut('intent', 'omitted', item, removed),
+    // Only a statement that is sent: a dropped one is already counted.
+    ...(all[item].slice(0, items.length).some((s) => s.clipped) ? [shortenedCut('intent', item)] : []),
+  ]);
   const block = render(dropped, purpose, clipped);
   if (fits(block, max)) {
     return { block, cuts: clipped ? [...cuts, shortenedCut('intent', 'purpose')] : cuts };
@@ -420,15 +434,15 @@ function blastPart(blast: BlastRadiusResponse, max: number, fits: Fits): BlastPa
       .map((s) => ({ symbol: s.name, file: s.file, callers: [], callers_total: 0, crons_affected: [] })),
   ].sort((a, b) => b.callers_total - a.callers_total || byCodeUnit(a.file, b.file) || byCodeUnit(a.symbol, b.symbol));
   const symbols = all.slice(0, BRIEF_MAX_SYMBOLS).map((d) => ({
-    name: name(d.symbol),
+    name: d.symbol,
     file: d.file,
     total: d.callers_total,
     callers: d.callers.slice(0, BRIEF_MAX_CALLERS),
   }));
   const lists = {
     unindexed_files: uniqueSorted(blast.files_not_indexed),
-    cron_jobs: uniqueSorted(blast.downstream.flatMap((d) => d.crons_affected)).map(name),
-    endpoints: uniqueSorted(blast.endpoints_affected).map(name),
+    cron_jobs: uniqueSorted(blast.downstream.flatMap((d) => d.crons_affected)),
+    endpoints: uniqueSorted(blast.endpoints_affected),
   };
   const sizes: Record<(typeof BLAST_DROP_ORDER)[number], number> = {
     unindexed_files: lists.unindexed_files.length,
@@ -487,12 +501,12 @@ function blastPart(blast: BlastRadiusResponse, max: number, fits: Fits): BlastPa
         view.symbols.map((s) => {
           const at = s.callers.map((c) => `${c.file}:${c.line}`).join(', ');
           const hidden = s.total - s.callers.length;
-          return `${s.name} (${s.file}), ${s.total} callers${at ? `: ${at}` : ''}${hidden > 0 ? ` (${hidden} not shown)` : ''}`;
+          return `${name(s.name)} (${s.file}), ${s.total} callers${at ? `: ${at}` : ''}${hidden > 0 ? ` (${hidden} not shown)` : ''}`;
         }),
         symbolsTotal - view.symbols.length,
       ),
-      ...listed('Affected endpoints', view.endpoints, view.removed.endpoints),
-      ...listed('Cron jobs', view.cron_jobs, view.removed.cron_jobs),
+      ...listed('Affected endpoints', view.endpoints.map(name), view.removed.endpoints),
+      ...listed('Cron jobs', view.cron_jobs.map(name), view.removed.cron_jobs),
       ...listed('Changed files that are not indexed', view.unindexed_files, view.removed.unindexed_files),
     ];
     return lines.length ? section(heading, 'blast-radius', lines.join('\n')) : heading;
@@ -510,9 +524,16 @@ function blastPart(blast: BlastRadiusResponse, max: number, fits: Fits): BlastPa
     callers: callersTotal - sentCallers,
     symbols: symbolsTotal - view.symbols.length,
   };
+  // Only a name that is sent: a dropped one is already counted.
+  const shortened = [...view.symbols.map((s) => s.name), ...view.endpoints, ...view.cron_jobs].some(
+    (text) => name(text) !== text,
+  );
   return {
     block: render(dropped),
-    cuts: BLAST_DROP_ORDER.flatMap((key) => countedCut('blast', 'omitted', key, omitted[key])),
+    cuts: [
+      ...BLAST_DROP_ORDER.flatMap((key) => countedCut('blast', 'omitted', key, omitted[key])),
+      ...(shortened ? [shortenedCut('blast', 'names')] : []),
+    ],
     files: [
       ...view.symbols.flatMap((s) => [s.file, ...s.callers.map((c) => c.file)]),
       ...view.unindexed_files,
