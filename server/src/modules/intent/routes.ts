@@ -29,7 +29,7 @@ export default async function intentRoutes(appBase: FastifyInstance) {
     config: { rateLimit: INTENT_RATE_LIMIT },
   }, async (request) => {
     const { workspaceId } = await getContext(app.container, request);
-    return service.ensure(workspaceId, request.params.id);
+    return service.ensure(workspaceId, request.params.id, request.log);
   });
 
   // Explicit Recompute: always derives; a failure keeps the previous intent.

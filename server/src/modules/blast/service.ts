@@ -25,15 +25,8 @@ export class BlastService {
     const pull = await this.reviews.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
 
-    const paths = [...new Set((await this.reviews.getPrFiles(prId)).map((f) => f.path))];
-    const ctx = { storedFiles: paths.length, prFilesCount: pull.filesCount };
-
-    const response =
-      paths.length === 0
-        ? noPrFilesResponse({ ...ctx, elapsedMs: performance.now() - started })
-        : await this.container.repoIntel
-            .getBlastRadius(pull.repoId, paths, { indexOnly: true })
-            .then((result) => toBlastResponse(result, { ...ctx, elapsedMs: performance.now() - started }));
+    const paths = (await this.reviews.getPrFiles(prId)).map((f) => f.path);
+    const response = await this.forFiles(pull.repoId, paths, pull.filesCount, started);
 
     log?.info(
       {
@@ -48,5 +41,23 @@ export class BlastService {
       'blast_radius',
     );
     return response;
+  }
+
+  /**
+   * Blast data for file paths and a file count the caller already holds, so a
+   * caller with a captured snapshot (PR Brief) does not read the PR again. It
+   * checks no tenancy: `repoId` must come from a PR of the caller's workspace.
+   */
+  async forFiles(
+    repoId: string,
+    filePaths: readonly string[],
+    prFilesCount: number,
+    started: number = performance.now(),
+  ): Promise<BlastRadiusResponse> {
+    const paths = [...new Set(filePaths)];
+    const ctx = { storedFiles: paths.length, prFilesCount };
+    if (paths.length === 0) return noPrFilesResponse({ ...ctx, elapsedMs: performance.now() - started });
+    const result = await this.container.repoIntel.getBlastRadius(repoId, paths, { indexOnly: true });
+    return toBlastResponse(result, { ...ctx, elapsedMs: performance.now() - started });
   }
 }

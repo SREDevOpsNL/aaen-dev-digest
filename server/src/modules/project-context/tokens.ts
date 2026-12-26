@@ -37,19 +37,16 @@ function* slices(piece: string): Generator<string> {
  * otherwise the sum over the long pieces' slices and the text between them.
  */
 export function countDocumentTokens(tokenizer: Tokenizer, text: string): number {
-  // The tokenizer rejects special tokens (`<|endoftext|>`) and then stays on its
-  // estimate for the whole process, so they are broken up in the counted string.
-  const counted = text.replaceAll('<|', '< |');
   let total = 0;
   let from = 0;
-  for (const { 0: piece, index } of counted.matchAll(PIECES)) {
+  for (const { 0: piece, index } of text.matchAll(PIECES)) {
     // A UTF-16 unit is at most 3 bytes, so most pieces need no byte count.
     if (piece.length * 3 <= LONG_PIECE_BYTES || Buffer.byteLength(piece) <= LONG_PIECE_BYTES) continue;
-    if (index > from) total += tokenizer.count(counted.slice(from, index));
+    if (index > from) total += tokenizer.count(text.slice(from, index));
     for (const slice of slices(piece)) total += tokenizer.count(slice);
     from = index + piece.length;
   }
-  if (from === 0) return tokenizer.count(counted);
-  if (from < counted.length) total += tokenizer.count(counted.slice(from));
+  if (from === 0) return tokenizer.count(text);
+  if (from < text.length) total += tokenizer.count(text.slice(from));
   return total;
 }
