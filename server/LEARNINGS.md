@@ -394,6 +394,13 @@ correction. Repo-intel remains server-scoped;
   `server/src/modules/repos/service.ts:113-120`, and
   `server/src/modules/project-context/service.ts` (`repoStatus`).
 
+- **2026-12-25** — A PR list sync can call GitHub's detail endpoint to fill
+  missing diff stats while leaving the stored file paths at an earlier head.
+  A matching file count cannot establish freshness. In tests, measure GitHub
+  calls around the read under test, since setup may perform this extra fetch.
+  Evidence: `server/src/modules/pulls/routes.ts:120` (stats backfill) and
+  `server/test/blast-route.it.test.ts:175` (same-count head change).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
