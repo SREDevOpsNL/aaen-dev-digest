@@ -169,7 +169,7 @@ export type BlastRadius = z.infer<typeof BlastRadius>;
 // GET /pulls/:id/blast-radius. Read from the repo-intel index only: no LLM,
 // no GitHub, no clone. Extends BlastRadius so a later PR Brief can reuse it.
 
-export const BlastRadiusReason = z.enum(['flag_off', 'no_data', 'index_failed', 'index_partial', 'no_pr_files']);
+export const BlastRadiusReason = z.enum(['flag_off', 'no_data', 'index_failed', 'index_partial', 'no_pr_files', 'stale_pr_files']);
 export type BlastRadiusReason = z.infer<typeof BlastRadiusReason>;
 
 export const BlastRadiusCaller = BlastCaller.extend({

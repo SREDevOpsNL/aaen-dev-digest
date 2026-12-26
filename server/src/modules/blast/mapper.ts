@@ -28,8 +28,11 @@ export const SUMMARY_FILE_SAMPLE = 3;
 
 const EMPTY_TOTALS: BlastRadiusTotals = { symbols: 0, callers: 0, test_callers: 0, caller_files: 0, endpoints: 0 };
 
-/** The route's own reason: the PR's files were never loaded, so nothing was asked of the index. */
-export function noPrFilesResponse(ctx: BlastContext): BlastRadiusResponse {
+/** No usable file snapshot for the current PR head. */
+export function noPrFilesResponse(
+  ctx: BlastContext,
+  reason: 'no_pr_files' | 'stale_pr_files' = 'no_pr_files',
+): BlastRadiusResponse {
   return finish(
     {
       changed_symbols: [],
@@ -39,10 +42,10 @@ export function noPrFilesResponse(ctx: BlastContext): BlastRadiusResponse {
       totals: EMPTY_TOTALS,
       truncated: false,
       files_not_indexed: [],
-      pr_files_incomplete: ctx.prFilesCount > ctx.storedFiles,
+      pr_files_incomplete: reason === 'stale_pr_files' || ctx.prFilesCount > ctx.storedFiles,
       index: null,
       degraded: true,
-      reason: 'no_pr_files',
+      reason,
     },
     ctx,
   );
@@ -141,6 +144,8 @@ export function blastSummary(
   ctx: Pick<BlastContext, 'storedFiles' | 'prFilesCount'> & { capPerSymbol?: number },
 ): string {
   switch (body.reason) {
+    case 'stale_pr_files':
+      return "Could not tell: the stored files are stale or unverified for this PR's current head. Refresh the PR detail in the studio, then ask again.";
     case 'no_pr_files':
       return "Could not tell: DevDigest has not loaded this PR's files yet. Open the PR in the studio once, then ask again.";
     case 'flag_off':

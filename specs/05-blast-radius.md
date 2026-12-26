@@ -67,9 +67,10 @@ existing flow.
 `GET /pulls/:id/blast-radius` lives in a new `server/src/modules/blast/` (routes,
 service, and a pure mapper), registered in `server/src/modules/index.ts`.
 
-- It is workspace-scoped. The service loads the PR and its `pr_files` paths
-  through the existing `ReviewRepository.getPull` and `getPrFiles`, then calls
-  `container.repoIntel` with the index-only option.
+- It reads the workspace-scoped PR and its stored paths in one database query.
+  PR detail refresh saves the paths and their head SHA together. Blast Radius
+  queries the index only when that SHA matches the current PR head. A list
+  sync or poll can advance the head without refreshing the paths.
 - It logs one `blast_radius` line with `elapsed_ms`, `degraded`, and `reason`.
 - The `summary` is a deterministic template built from the totals. It mentions
   unindexed files. "No impact found" must never look like "could not tell".
@@ -91,7 +92,7 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
 | `totals` | Symbols, callers, test callers, caller files, and endpoints, all before caps |
 | `truncated` | A cap removed something |
 | `files_not_indexed` | Changed source files with no index entry: added, vendored, or skipped |
-| `pr_files_incomplete` | The PR has more files than `pr_files` stores |
+| `pr_files_incomplete` | Stored paths are stale or the PR has more files than DevDigest stores |
 | `index` | `{status, sha, updated_at}` |
 | `degraded`, `reason` | See below |
 | `elapsed_ms` | Server time |
@@ -104,6 +105,7 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
 | `no_data` | The repository was never indexed |
 | `index_failed` | The last index run failed |
 | `index_partial` | Data is returned, but the index is incomplete |
+| `stale_pr_files` | Stored paths have a different or unknown head SHA. Refresh PR detail before retrying. |
 | `no_pr_files` | The PR's files were never loaded: "open the PR in the studio once" |
 
 ## Known limits
@@ -132,6 +134,7 @@ service, and a pure mapper), registered in `server/src/modules/index.ts`.
       symbols with 25 callers each both keep 20 and both report 25.
 - [x] Mapper tests cover grouping, totals, the summary wording, and each
       `reason`.
+- [x] A same-count head change reports stale files until PR detail refreshes the paths.
 - [x] DB-backed route tests cover the response shape, workspace scoping, a PR
       with no `pr_files`, and a PR whose only file is added.
 - [x] Recording doubles for the LLM provider, `codeIndex`, and the GitHub client
