@@ -587,14 +587,15 @@ type Fitter = () => Fits;
  * then, while the total is too large, the issue text, the description and the
  * files from the end of their list are cut; documents come last, whole or not
  * at all, in the room that is left. `withinLimits` says whether the real counts
- * of the parts and of the whole agree with what `fitter` decided.
+ * of the parts and of the whole agree with what `fitter` decided. Null when an
+ * estimate rejects a total whose real count leaves nothing to shrink.
  */
 function assemble(
   input: BriefRequestInput,
   budget: BriefBudget,
   count: CountTokens,
   fitter: Fitter,
-): { request: BriefRequest; withinLimits: () => boolean } {
+): { request: BriefRequest; withinLimits: () => boolean } | null {
   const schema = JSON.stringify(toJsonSchema(PrBriefAnswer, BRIEF_SCHEMA_NAME).schema);
   const fixed = count(BRIEF_SYSTEM_PROMPT) + count(schema);
 
@@ -627,12 +628,17 @@ function assemble(
   const fitsTotal = fitter();
   const fitsAll = (documents: string[]) => fitsTotal(user(documents), budget.total - fixed);
 
-  // AC-42: the issue text, then the description, each shrunk until it fits or is gone.
-  while (issue.block !== null && !fitsAll([])) {
-    issue = linkIssue(count(issue.block) - (size([]) - budget.total));
+  // AC-42: the issue text, then the description, each shrunk until it fits or is
+  // gone. Each step must lower the maximum, or the loop would not end.
+  for (let max = budget.issue; issue.block !== null && !fitsAll([]); ) {
+    const next = count(issue.block) - (size([]) - budget.total);
+    if (next >= max) return null;
+    issue = linkIssue((max = next));
   }
-  while (description.block !== null && !fitsAll([])) {
-    description = describe(count(description.block) - (size([]) - budget.total));
+  for (let max = budget.description; description.block !== null && !fitsAll([]); ) {
+    const next = count(description.block) - (size([]) - budget.total);
+    if (next >= max) return null;
+    description = describe((max = next));
   }
   while (files.length && !fitsAll([])) files = files.slice(0, -1);
   if (!fitsAll([])) throw new BriefTooLargeError();
@@ -704,7 +710,8 @@ export function buildBriefRequest(
 ): BriefRequest {
   const meter = createMeter(countTokens);
   const estimated = assemble(input, budget, meter.count, meter.fitter);
-  if (estimated.withinLimits()) return estimated.request;
+  if (estimated?.withinLimits()) return estimated.request;
   const exact: Fitter = () => (text, max) => meter.count(text) <= max;
-  return assemble(input, budget, meter.count, exact).request;
+  // Never null: with whole counts a rejected total is over, so each step shrinks.
+  return assemble(input, budget, meter.count, exact)!.request;
 }

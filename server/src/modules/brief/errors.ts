@@ -2,7 +2,7 @@ import type { BriefErrorCode } from '@devdigest/shared';
 import { AppError } from '../../platform/errors.js';
 
 /** Every failure of a generation: a code and a fixed text, never an error's own message. */
-const FAILURES: Record<BriefErrorCode | 'internal_error', { status: number; message: string }> = {
+const FAILURES: Record<BriefErrorCode, { status: number; message: string }> = {
   files_not_loaded: { status: 409, message: 'No changed files are loaded for this PR' },
   snapshot_not_agreeing: {
     status: 409,
@@ -21,15 +21,13 @@ const FAILURES: Record<BriefErrorCode | 'internal_error', { status: number; mess
   internal_error: { status: 500, message: 'The brief could not be generated' },
 };
 
-export type BriefFailureCode = keyof typeof FAILURES;
-
 /**
  * Why a generation failed. It can be shared by requests that joined one
  * generation; each turns it into its own `BriefError`.
  */
 export class BriefFailure extends Error {
   constructor(
-    readonly code: BriefFailureCode,
+    readonly code: BriefErrorCode,
     readonly provider?: string,
   ) {
     super(code);

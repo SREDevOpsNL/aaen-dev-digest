@@ -1,5 +1,12 @@
 import { performance } from 'node:perf_hooks';
-import { InvalidStructuredOutputError, lineFacts, type PrBrief, type PrBriefView } from '@devdigest/shared';
+import {
+  InvalidStructuredOutputError,
+  lineFacts,
+  type LLMProvider,
+  type PrBrief,
+  type PrBriefView,
+  type StructuredRequest,
+} from '@devdigest/shared';
 import {
   BRIEF_PROMPT_VERSION,
   BriefTooLargeError,
@@ -294,11 +301,20 @@ export class BriefService {
     const filesTotal = Math.max(pull.filesCount, files.length);
 
     if (expired(deadline)) throw new BriefFailure('timeout');
+    let answered = false;
+    // The one method the engine calls, watched to tell the provider's failure from ours.
+    const watched = {
+      completeStructured: async <T>(req: StructuredRequest<T>) => {
+        const result = await llm.completeStructured(req);
+        answered = true;
+        return result;
+      },
+    } as unknown as LLMProvider;
     let answer;
     try {
       answer = await untilAborted(
         generateBrief({
-          llm,
+          llm: watched,
           model: choice.model,
           countTokens: (text) => countDocumentTokens(this.container.tokenizer, text),
           title: pull.title,
@@ -324,10 +340,12 @@ export class BriefService {
         record.cost_usd = err.usage.providerCostUsd;
         throw err;
       }
-      if (err instanceof BriefTooLargeError || expired(deadline)) throw err;
+      if (err instanceof BriefTooLargeError || err instanceof ProviderRequestError || expired(deadline)) throw err;
       // By name: the adapters' own timer throws a DOMException, not our class.
-      // Whatever else the model call throws is the provider's failure.
-      throw (err as Error | null)?.name === 'TimeoutError' ? err : new BriefFailure('provider_error');
+      if ((err as Error | null)?.name === 'TimeoutError') throw err;
+      // Anything else is the provider's failure only between the HTTP request and
+      // the answer; before or after that it is an error of our own code.
+      throw record.http_requests > 0 && !answered ? new BriefFailure('provider_error') : err;
     }
     record.tokens_in = answer.tokensIn;
     record.tokens_out = answer.tokensOut;

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button, SectionLabel } from "@devdigest/ui";
 import type { PrBriefView, ReviewRecord } from "@devdigest/shared";
-import type { UseQueryResult } from "@tanstack/react-query";
-import { useGenerateBrief, useIntentRunning, useSnapshotReload } from "@/lib/hooks";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { reloadSnapshot, useGenerateBrief, useIntentRunning, useSnapshotReload } from "@/lib/hooks";
 import { ApiError } from "@/lib/api";
 import { formatUsdCost } from "@/lib/format-cost";
 import { BriefNotes } from "./BriefNotes";
@@ -32,6 +32,7 @@ export function BriefBanner({
   const { generate, isGenerating, error } = useGenerateBrief(prId);
   const intentRunning = useIntentRunning(prId);
   const reload = useSnapshotReload(prId);
+  const qc = useQueryClient();
   const view = query.data;
   const brief = view?.state === "ready" ? view.brief : null;
   const blocked = isGenerating || intentRunning;
@@ -73,7 +74,10 @@ export function BriefBanner({
         )}
         {reload === "failed" && (
           <div role="alert" style={s.notice("error")}>
-            {t("updateFailed")}
+            {t("updateFailed")}{" "}
+            <Button kind="ghost" size="sm" onClick={() => void reloadSnapshot(qc, prId)}>
+              {t("retry")}
+            </Button>
           </div>
         )}
 

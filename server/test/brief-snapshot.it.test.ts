@@ -455,6 +455,41 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       expect((await stored(id))!.summary).toBe('Answer 2.');
     });
 
+    it('keeps the current snapshot\u2019s brief when an older generation holds the later stamp (AC-98)', async () => {
+      const { id } = await makePr();
+      const app = await start();
+      const gate = app.llm.hold();
+      const late = app.post(id);
+      await gate.reached.promise;
+      await syncHead(id, 'sha-b');
+      expect((await app.post(id)).json().brief.summary).toBe('Answer 2.');
+      // As if the older one had read its snapshot first and taken its stamp last.
+      const brief = (await stored(id))!;
+      await pg.handle.db
+        .update(t.prBrief)
+        .set({ json: { ...brief, meta: { ...brief.meta, started_at: '2000-01-01T00:00:00.000Z' } } })
+        .where(eq(t.prBrief.prId, id));
+      gate.release.resolve();
+
+      expect((await late).json().brief.summary).toBe('Answer 2.');
+      expect((await stored(id))!.meta.snapshot_sha).toBe('sha-b');
+    });
+
+    it('stores a late brief over an older one when the newer snapshot has none (AC-97)', async () => {
+      const { id } = await makePr();
+      const app = await start();
+      await app.post(id);
+      const gate = app.llm.hold();
+      const pending = app.post(id);
+      await gate.reached.promise;
+      await syncHead(id, 'sha-b');
+      await patchPr(id, { snapshotSha: 'sha-b' });
+      gate.release.resolve();
+
+      expect((await pending).json()).toMatchObject({ stale: true, brief: { summary: 'Answer 2.' } });
+      expect((await stored(id))!.meta.snapshot_sha).toBe('sha-a');
+    });
+
     it('beats an older brief stamped ahead of this process clock', async () => {
       const { id } = await makePr();
       const app = await start();

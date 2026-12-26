@@ -245,7 +245,12 @@ fi
 log "starting web on :$WEB_PORT (next $WEB_MODE)"
 # `${a[@]+"${a[@]}"}`, not `"${a[@]}"`: under `set -u`, bash before 4.4 (macOS's
 # /bin/bash 3.2) aborts on an empty array, which the hermetic run passes.
-(cd client && pnpm exec next "$WEB_MODE" -p "$WEB_PORT" ${WEB_HOST_ARGS[@]+"${WEB_HOST_ARGS[@]}"}) &
+# Not indented: server/test/experiment-loopback.test.ts reads the dev line as it is.
+if [ "$WEB_MODE" = "dev" ]; then
+(cd client && pnpm exec next dev -p "$WEB_PORT" ${WEB_HOST_ARGS[@]+"${WEB_HOST_ARGS[@]}"}) &
+else
+(cd client && pnpm exec next start -p "$WEB_PORT" ${WEB_HOST_ARGS[@]+"${WEB_HOST_ARGS[@]}"}) &
+fi
 WEB_PID=$!
 log "waiting for web :$WEB_PORT"
 web_up=0

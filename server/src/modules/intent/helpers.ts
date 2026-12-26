@@ -10,7 +10,7 @@ export type PrIntentRow = typeof t.prIntent.$inferSelect;
  * it never counts as the PR's linked issue.
  */
 const CLOSING_REF =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:)?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
 
 export type LinkedIssueRef =
   | { status: 'identified'; number: number }

@@ -89,6 +89,10 @@ class BriefLLM extends MockLLMProvider {
   answer: unknown = ANSWER;
   cost: number | null = null;
   error: Error | null = null;
+  /** Fail before the request is sent. */
+  unsent = false;
+  /** Hand the answer back without checking it against the schema. */
+  unchecked = false;
   /** Holds every answer until resolved. It ignores the abort signal on purpose. */
   hold: Promise<void> | null = null;
   reached = deferred();
@@ -102,11 +106,14 @@ class BriefLLM extends MockLLMProvider {
       return new MockLLMProvider(this.id, { structured: INTENT_RAW }).completeStructured(req);
     }
     this.requests.push(req as StructuredRequest<unknown>);
+    if (this.unsent && this.error) throw this.error;
     req.singleRequest?.onHttpRequest?.();
     this.reached.resolve();
     if (this.hold) await this.hold;
     if (this.error) throw this.error;
-    const parsed = req.schema.safeParse(this.answer);
+    const parsed = this.unchecked
+      ? { success: true as const, data: this.answer as T }
+      : req.schema.safeParse(this.answer);
     if (!parsed.success) {
       throw new InvalidStructuredOutputError({ tokensIn: 700, tokensOut: 30, providerCostUsd: this.cost });
     }
@@ -221,6 +228,7 @@ d('PR Brief (Testcontainers pg)', () => {
     git?: MockGitClient;
     intel?: RepoIntel;
     noKey?: boolean;
+    tokenizer?: { count(text: string): number };
   }
 
   /** An app whose request and app logs are captured, line by line. */
@@ -233,6 +241,7 @@ d('PR Brief (Testcontainers pg)', () => {
       overrides: {
         secrets: new MockSecretsProvider({}),
         git: opts.git ?? new MockGitClient(),
+        ...(opts.tokenizer ? { tokenizer: opts.tokenizer } : {}),
         ...(github ? { github } : {}),
         llm: {
           ...(opts.noKey ? {} : { openai: llm }),
@@ -869,6 +878,24 @@ d('PR Brief (Testcontainers pg)', () => {
       }
       // Nothing of the failure is stored: a reload shows the old brief only.
       expect((await app.get(id)).json()).toMatchObject({ state: 'ready', brief: stored });
+    });
+
+    const broken = () => {
+      throw new Error('OURTEXT');
+    };
+    it.each([
+      ['building the request', { tokenizer: { count: broken } }, {}, 0],
+      ['the model call before anything is sent', {}, { unsent: true, error: new Error('OURTEXT') }, 0],
+      ['the checks of the answer', {}, { unchecked: true, answer: { summary: 's', risks: null, review_focus: [] } }, 1],
+    ])('an error of our own in %s is internal_error, not the provider\u2019s', async (_label, setup, script, sent) => {
+      const { id, stored } = await withStoredBrief();
+      const app = await start({ ...setup, llm: Object.assign(new BriefLLM(), script) });
+      const res = await app.post(id);
+
+      expect(failure(res)).toEqual({ status: 500, code: 'internal_error', details: { snapshot_refreshed: false } });
+      expect(res.body + app.logged()).not.toContain('OURTEXT');
+      expect(app.records()).toEqual([expect.objectContaining({ http_requests: sent, outcome: 'internal_error' })]);
+      expect(await storedBrief(id)).toEqual(stored);
     });
 
     it('a failing write, without its message in the answer or the log', async () => {

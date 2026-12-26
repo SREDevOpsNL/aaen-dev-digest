@@ -12,7 +12,10 @@ export type LockedPull = typeof t.pullRequests.$inferSelect;
 export type SaveBriefResult =
   /** Written. */
   | { kind: 'saved'; brief: PrBrief; pull: LockedPull }
-  /** A generation that started later already stored a brief; it was kept (AC-98). */
+  /**
+   * The stored brief was kept (AC-98): its generation started later, or it is of
+   * the current snapshot and this one is not.
+   */
   | { kind: 'superseded'; brief: PrBrief; pull: LockedPull }
   /** The head did not move but the snapshot no longer belongs to it (AC-99). */
   | { kind: 'unconfirmed' }
@@ -46,7 +49,10 @@ export class BriefRepository {
       const startSha = brief.meta.snapshot_sha;
       if (pull.headSha === startSha && pull.snapshotSha !== startSha) return { kind: 'unconfirmed' };
       const stored = readStoredBrief(await storedJson(tx, prId));
-      if (stored && Date.parse(stored.meta.started_at) > Date.parse(brief.meta.started_at)) {
+      // The stamp is taken just after the snapshot is read, so a generation of an
+      // older snapshot can hold the later one: the current snapshot's brief stays.
+      const storedIsCurrent = stored?.meta.snapshot_sha === pull.snapshotSha && startSha !== pull.snapshotSha;
+      if (stored && (storedIsCurrent || Date.parse(stored.meta.started_at) > Date.parse(brief.meta.started_at))) {
         return { kind: 'superseded', brief: stored, pull };
       }
       // The last check before the first write. The lock can be granted at the very

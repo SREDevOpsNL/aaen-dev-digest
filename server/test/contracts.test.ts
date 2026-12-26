@@ -5,6 +5,7 @@ import {
   Intent,
   BlastRadius,
   Risks,
+  BriefErrorCode,
   PrBrief,
   PrBriefView,
   PrHistory,
@@ -157,6 +158,10 @@ describe('AI contracts parse fixtures', () => {
       snapshot_sha: null,
       snapshot_refreshed: false,
     }).success).toBe(true);
+  });
+
+  it('every code of a failed brief generation is in the contract', () => {
+    expect(BriefErrorCode.parse('internal_error')).toBe('internal_error');
   });
 
   it('SmartDiff (data.jsx DIFF)', () => {

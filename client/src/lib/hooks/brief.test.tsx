@@ -1,7 +1,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useGenerateBrief, usePrBrief, useSnapshotReload } from "./brief";
 import { useIntentRunning, useRecomputePrIntent } from "./intent";
 import { usePullDetail } from "./core";
@@ -65,7 +65,7 @@ function setup(over: Partial<Server> = {}) {
   );
   const loaded = () =>
     waitFor(() => expect(hooks.result.current.brief.data && hooks.result.current.detail.data).toBeTruthy());
-  return { server, calls, hooks, loaded };
+  return { server, calls, hooks, loaded, qc };
 }
 
 const after = (calls: string[]) => calls.slice(calls.indexOf("POST /pulls/p1/brief") + 1);
@@ -131,6 +131,55 @@ describe("PR brief hooks", () => {
     act(() => hooks.result.current.generate.generate());
     await waitFor(() => expect(hooks.result.current.reload).toBe("failed"));
     expect(hooks.result.current.detail.data).toBeTruthy();
+  });
+
+  it("clears a failed reload when the detail is loaded by another way, not by cached data", async () => {
+    let down = false;
+    const { server, hooks, loaded, qc, calls } = setup({
+      generate: () => {
+        down = true;
+        return ok(view({ snapshot_refreshed: true }));
+      },
+    });
+    server.detail = () => (down ? failed(500, {}) : ok({ id: "p1", head_sha: "aaa", files: [] }));
+    await loaded();
+    act(() => hooks.result.current.generate.generate());
+    await waitFor(() => expect(hooks.result.current.reload).toBe("failed"));
+    const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
+
+    // Another failed load and a write into the cache bring no newer files.
+    await act(() => hooks.result.current.detail.refetch());
+    act(() => void qc.setQueryData(["pull", "p1"], hooks.result.current.detail.data));
+    await settle();
+    expect(hooks.result.current.reload).toBe("failed");
+
+    down = false;
+    const reads = () => calls.filter((c) => c === "GET /pulls/p1/brief").length;
+    const before = reads();
+    await act(() => hooks.result.current.detail.refetch());
+    await waitFor(() => expect(hooks.result.current.reload).toBe("idle"));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
+  it("counts a paused reload as failed, and clears it once back online", async () => {
+    const { calls, hooks, loaded } = setup({
+      generate: () => {
+        onlineManager.setOnline(false);
+        return ok(view({ snapshot_refreshed: true }));
+      },
+    });
+    try {
+      await loaded();
+      act(() => hooks.result.current.generate.generate());
+      await waitFor(() => expect(hooks.result.current.reload).toBe("failed"));
+      expect(after(calls)).not.toContain("GET /pulls/p1");
+
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(hooks.result.current.reload).toBe("idle"));
+      expect(after(calls)).toContain("GET /pulls/p1");
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it.each([

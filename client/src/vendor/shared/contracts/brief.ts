@@ -425,5 +425,6 @@ export const BriefErrorCode = z.enum([
   'provider_error',
   'invalid_answer',
   'timeout',
+  'internal_error',
 ]);
 export type BriefErrorCode = z.infer<typeof BriefErrorCode>;

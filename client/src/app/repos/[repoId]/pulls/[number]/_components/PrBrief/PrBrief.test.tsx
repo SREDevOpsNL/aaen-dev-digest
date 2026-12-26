@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { PrBriefView } from "@devdigest/shared";
@@ -8,8 +8,9 @@ import brief from "../../../../../../../../messages/en/brief.json";
 import blast from "../../../../../../../../messages/en/blast.json";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import { Providers } from "@/lib/providers";
+import { usePullDetail } from "@/lib/hooks";
 import { OverviewTab } from "../OverviewTab";
-import { apiError, fakeApi, gate, makeBrief, makeIntent, makeView, missingView } from "./test-fixtures";
+import { apiError, fakeApi, gate, makeBrief, makeIntent, makePr, makeView, missingView } from "./test-fixtures";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/repos/r1/pulls/482" }));
 
@@ -20,11 +21,12 @@ afterEach(() => {
 });
 
 const onOpenTarget = vi.fn();
-function renderTab() {
+function renderTab(beside?: React.ReactNode) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ brief, blast, prReview }}>
       <Providers>
         <OverviewTab prId="p1" prBody="Body" reviews={[]} onOpenTarget={onOpenTarget} openProblem={null} />
+        {beside}
       </Providers>
     </NextIntlClientProvider>,
   );
@@ -293,6 +295,35 @@ describe("PR Brief block", () => {
     expect(screen.getByText(`R ${hostile}`).children).toHaveLength(0);
     expect(screen.getByText(hostile, { selector: "button" }).children).toHaveLength(0);
     expect(container.querySelector("img, strong, a[href*='evil']")).toBeNull();
+  });
+
+  it("offers to load the updated files again when that failed (AC-108)", async () => {
+    let down = false;
+    const api = fakeApi({
+      "GET /pulls/p1": () => (down ? apiError(500, "internal_error") : makePr()),
+      [POST]: () => makeView({ snapshot_refreshed: true }),
+    });
+    const user = userEvent.setup();
+    // The tab does not read the detail itself; the page does.
+    function Detail() {
+      usePullDetail("p1");
+      return null;
+    }
+    renderTab(<Detail />);
+    await screen.findByText("Adds a limiter to the public API.");
+    await waitFor(() => expect(api.count("GET /pulls/p1")).toBe(1));
+    down = true;
+    await user.click(screen.getByRole("button", { name: "Regenerate" }));
+    expect(await within(block()).findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent(
+      "Couldn’t load the updated files.",
+    );
+    const loads = api.count("GET /pulls/p1");
+
+    down = false;
+    await user.click(within(block()).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(block()).queryByRole("alert")).not.toBeInTheDocument());
+    expect(api.count("GET /pulls/p1")).toBe(loads + 1);
+    expect(api.count(POST)).toBe(1);
   });
 
   it("offers a retry, not Generate, when the brief cannot be read", async () => {

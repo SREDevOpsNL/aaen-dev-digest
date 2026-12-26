@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { onlineManager } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import brief from "../../../../../../messages/en/brief.json";
 import blast from "../../../../../../messages/en/blast.json";
@@ -122,7 +123,7 @@ describe("PR page: opening a file from the brief", () => {
     (await find(FOCUS)).focus();
     await user.keyboard("{Enter}");
 
-    await waitFor(() => expect(targetRow()).toHaveTextContent("row 120"));
+    await waitFor(() => expect(targetRow()).toHaveTextContent("row 120"), { timeout: 5000 });
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(nav.push).toHaveBeenCalledWith(`${BASE}?tab=diff&file=src%2Fbig.ts&line=120&commit=aaa111`, { scroll: false });
     expect(targetRow()).toHaveAttribute("aria-current", "location");
@@ -140,9 +141,10 @@ describe("PR page: opening a file from the brief", () => {
     act(() => nav.back());
     expect(nav.url()).toBe(BASE);
     await user.click(await find(FOCUS));
-    await waitFor(() => expect(scrolled).toHaveLength(2));
+    await waitFor(() => expect(scrolled).toHaveLength(2), { timeout: 5000 });
     expect(scrolled[1]).toEqual({ element: targetRow(), block: "center" });
-  });
+    // Renders the 250-line diff twice: about 1 s alone, over 5 s beside a heavy suite.
+  }, 30_000);
 
   it("opens a risk's file at its top, without line or commit", async () => {
     fakeApi();
@@ -274,6 +276,27 @@ describe("PR page: opening a file from the brief", () => {
     expect(nav.push).not.toHaveBeenCalled();
     // The loaded page stays.
     expect(screen.getByText("The description of the PR")).toBeInTheDocument();
+  });
+
+  it("opens nothing while offline: a paused reload has not loaded the newer files", async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    open();
+    const focus = await find(FOCUS);
+    api.routes[BRIEF] = () => makeView({ snapshot_sha: "bbb222" });
+    api.routes[DETAIL] = pushedPr;
+    onlineManager.setOnline(false);
+    try {
+      await user.click(focus);
+      const section = screen.getByRole("region", { name: "Review focus" });
+      expect(await within(section).findByRole("alert")).toHaveTextContent(
+        "Couldn’t load the updated files, so the diff was not opened.",
+      );
+      expect(nav.push).not.toHaveBeenCalled();
+      expect(api.count(DETAIL)).toBe(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("keeps only the latest pending target", async () => {

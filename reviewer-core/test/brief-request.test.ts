@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PrBriefAnswer,
   lineFacts,
@@ -16,6 +16,22 @@ import {
 } from '../src/brief/request.js';
 import { BRIEF_SCHEMA_NAME, BRIEF_SYSTEM_PROMPT } from '../src/brief/prompt.js';
 import { toJsonSchema } from '../src/llm/structured.js';
+
+/** Every rendering of a part fences it: a way to stop a loop that does not end. */
+const renders = vi.hoisted(() => ({ count: 0 }));
+beforeEach(() => {
+  renders.count = 0;
+});
+vi.mock('../src/prompt.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/prompt.js')>();
+  return {
+    ...real,
+    wrapUntrusted: (label: string, content: string) => {
+      if (++renders.count > 5_000) throw new Error('the request is being rebuilt without end');
+      return real.wrapUntrusted(label, content);
+    },
+  };
+});
 
 /** A fixed stand-in for the server's tokenizer: 4 characters a token. */
 const count = (text: string) => Math.ceil(text.length / 4);
@@ -531,6 +547,24 @@ describe('estimates never decide past a limit', () => {
       const line = `- ${f.path} (+${f.additions} -0), usable lines: 1`;
       expect(count(block.replace('\n</untrusted>', `\n${line}\n</untrusted>`))).toBeGreaterThan(max);
     }
+  });
+
+  it.each([
+    { heading: 'Linked issue', input: { issue: { title: 'Bug', body: 'word '.repeat(4_000) } } },
+    { heading: 'PR description', input: { description: 'word '.repeat(4_000) } },
+  ])('ends when the estimate rejects a $heading whose real count fits', ({ heading, input }) => {
+    // A long text counts half a token per character of its parts: they add up to more than the whole.
+    const subadditive = (text: string) => Math.ceil(text.length / (text.length <= 1_024 ? 4 : 8));
+    const sum = (request: ReturnType<typeof buildBriefRequest>) =>
+      request.messages.reduce((tokens, m) => tokens + subadditive(m.content), subadditive(SCHEMA));
+    const total = subadditive(BRIEF_SYSTEM_PROMPT) + subadditive(SCHEMA) + 800;
+    const request = buildBriefRequest({ title: 't', files: [], filesTotal: 0, ...input }, subadditive, {
+      ...BRIEF_BUDGET,
+      total,
+    });
+    expect(sum(request)).toBeLessThanOrEqual(total);
+    expect(request.tokens).toBe(sum(request));
+    expect(partOf(request, heading)).toBeDefined();
   });
 
   it('stays within the total with a counter whose parts add up to less than the whole', () => {

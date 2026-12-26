@@ -6,6 +6,7 @@
 
 import React from "react";
 import {
+  hashKey,
   useMutation,
   useMutationState,
   useQuery,
@@ -46,6 +47,8 @@ interface Reload {
   running: Promise<boolean> | null;
   /** The page still shows files the server has replaced. */
   failed: boolean;
+  /** Stops watching for another successful load of the detail. */
+  unwatch?: () => void;
 }
 
 const reloads = new WeakMap<QueryClient, Map<string, Reload>>();
@@ -70,22 +73,50 @@ export function reloadSnapshot(qc: QueryClient, prId: string): Promise<boolean> 
     // A detail request already under way is cancelled: it can predate the refresh.
     .refetchQueries({ queryKey: ["pull", prId], exact: true }, { throwOnError: true })
     .then(
-      () => true,
+      // A paused (offline) refetch resolves at once, with nothing loaded.
+      () => qc.getQueryState(["pull", prId])?.fetchStatus !== "paused",
       () => false,
     )
     .then((ok) => {
       // A later reload started meanwhile: that one decides.
       if (reload.running !== running) return ok;
       reload.running = null;
-      reload.failed = !ok;
-      qc.setQueryData<SnapshotReload>(reloadKey(prId), ok ? "idle" : "failed");
-      for (const queryKey of [briefKey(prId), blastKey(prId), ["pr-intent", prId]]) {
-        void qc.invalidateQueries({ queryKey });
-      }
+      settleReload(qc, prId, ok);
       return ok;
     });
   reload.running = running;
   return running;
+}
+
+function settleReload(qc: QueryClient, prId: string, ok: boolean): void {
+  const reload = reloadOf(qc, prId);
+  reload.unwatch?.();
+  reload.unwatch = ok ? undefined : watchDetail(qc, prId);
+  reload.failed = !ok;
+  qc.setQueryData<SnapshotReload>(reloadKey(prId), ok ? "idle" : "failed");
+  for (const queryKey of [briefKey(prId), blastKey(prId), ["pr-intent", prId]]) {
+    void qc.invalidateQueries({ queryKey });
+  }
+}
+
+/**
+ * After a failed reload the detail can still be loaded by another way, such as
+ * a refetch on remount or on reconnect. Such a fetch starts after the server
+ * replaced the snapshot, so its files are not older. Cached data does not count.
+ */
+function watchDetail(qc: QueryClient, prId: string): () => void {
+  const queryKey = ["pull", prId];
+  const hash = hashKey(queryKey);
+  const atFailure = qc.getQueryCache().find({ queryKey, exact: true });
+  const loads = atFailure?.state.dataUpdateCount ?? 0;
+  return qc.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.query.queryHash !== hash) return;
+    // `manual` is a write into the cache, not a load.
+    if (event.action.type !== "success" || event.action.manual) return;
+    // Notifications are delivered late: skip one of an earlier load.
+    if (event.query === atFailure && event.query.state.dataUpdateCount <= loads) return;
+    if (!reloadOf(qc, prId).running) settleReload(qc, prId, true);
+  });
 }
 
 /** Wait for a running reload, or repeat a failed one. False: the files are old. */
