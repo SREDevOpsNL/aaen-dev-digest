@@ -3,7 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { BlastRadiusResponse } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { NotFoundError } from '../../platform/errors.js';
-import { ReviewRepository } from '../reviews/repository.js';
+import { getBlastSnapshot } from './repository.js';
 import { noPrFilesResponse, toBlastResponse } from './mapper.js';
 
 /**
@@ -14,23 +14,22 @@ import { noPrFilesResponse, toBlastResponse } from './mapper.js';
  * "no impact".
  */
 export class BlastService {
-  private readonly reviews: ReviewRepository;
-
-  constructor(private readonly container: Container) {
-    this.reviews = new ReviewRepository(container.db);
-  }
+  constructor(private readonly container: Container) {}
 
   async forPull(workspaceId: string, prId: string, log?: FastifyBaseLogger): Promise<BlastRadiusResponse> {
     const started = performance.now();
-    const pull = await this.reviews.getPull(workspaceId, prId);
+    const pull = await getBlastSnapshot(this.container.db, workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
 
-    const paths = [...new Set((await this.reviews.getPrFiles(prId)).map((f) => f.path))];
+    const { paths } = pull;
     const ctx = { storedFiles: paths.length, prFilesCount: pull.filesCount };
 
     const response =
-      paths.length === 0
-        ? noPrFilesResponse({ ...ctx, elapsedMs: performance.now() - started })
+      paths.length === 0 || pull.filesHeadSha !== pull.headSha
+        ? noPrFilesResponse(
+            { ...ctx, elapsedMs: performance.now() - started },
+            paths.length === 0 ? 'no_pr_files' : 'stale_pr_files',
+          )
         : await this.container.repoIntel
             .getBlastRadius(pull.repoId, paths, { indexOnly: true })
             .then((result) => toBlastResponse(result, { ...ctx, elapsedMs: performance.now() - started }));
