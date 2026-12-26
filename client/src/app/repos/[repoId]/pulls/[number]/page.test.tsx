@@ -359,6 +359,83 @@ describe("PR page: opening a file from the brief", () => {
     expect(api.count(DETAIL)).toBe(2);
   });
 
+  it("opens only the newest files when a generation replaces the snapshot during a click's own reload", async () => {
+    const running = gate();
+    const clickReload = gate();
+    const generationReload = gate();
+    let loads = 0;
+    const filesOf = (sha: string, word: string) =>
+      makePr({
+        head_sha: sha,
+        body: `${word} description`,
+        files: [{ path: "src/big.ts", additions: 251, deletions: 0, patch: addedPatch(251).replaceAll("+row ", `+${word} row `) }],
+        files_count: 1,
+      });
+    const api = fakeApi({
+      [DETAIL]: async () => {
+        const load = loads++;
+        if (load === 0) return makePr();
+        if (load === 1) {
+          await clickReload.wait;
+          return filesOf("bbb222", "middle");
+        }
+        await generationReload.wait;
+        return filesOf("ccc333", "newest");
+      },
+      [POST]: async () => {
+        await running.wait;
+        return makeView({ snapshot_refreshed: true, snapshot_sha: "ccc333" });
+      },
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(await find("Regenerate"));
+    await find("Generating…");
+
+    // The click finds a newer snapshot on the server and starts reloading it.
+    api.routes[BRIEF] = () => makeView({ snapshot_sha: "bbb222" });
+    await user.click(await find(FOCUS));
+    await waitFor(() => expect(api.count(DETAIL)).toBe(2));
+    // The generation ends meanwhile and starts its own reload.
+    await act(async () => running.release());
+    await waitFor(() => expect(api.count(DETAIL)).toBe(3));
+
+    // The first reload answers late: nothing may open from it.
+    await act(async () => clickReload.release());
+    await settled();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await act(async () => generationReload.release());
+    await waitFor(() => expect(targetRow()).toHaveTextContent("newest row 120"));
+    expect(nav.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("still does not open the older diff after the reload that follows a generation failed", async () => {
+    let loads = 0;
+    const api = fakeApi({
+      // The first reload fails through its one retry; a later one succeeds.
+      [DETAIL]: () => {
+        const load = loads++;
+        if (load === 0) return makePr();
+        if (load <= 2) return apiError(500, "internal_error");
+        return { ...pushedPr(), head_sha: "aaa111" };
+      },
+      // New files under the same SHA: the SHAs alone cannot tell them apart.
+      [POST]: () => makeView({ snapshot_refreshed: true }),
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(await find("Regenerate"));
+    await waitFor(() => expect(api.count(DETAIL)).toBe(3), { timeout: 4000 });
+    await settled();
+
+    await user.click(await find(FOCUS));
+    await waitFor(() => expect(targetRow()).toHaveTextContent("new row 120"), { timeout: 4000 });
+    expect(api.count(DETAIL)).toBe(4);
+    expect(nav.push).toHaveBeenCalledTimes(1);
+  });
+
   it("never generates by itself: not on load, not on a stale brief, not while opening items", async () => {
     const api = fakeApi({
       [BRIEF]: () => makeView({ stale: true, stale_reasons: ["head_changed"], brief: makeBrief() }),

@@ -11,6 +11,7 @@ import {
   InvalidStructuredOutputError,
   PrBrief,
   PrBriefView,
+  type GitHubReadOptions,
   type IntentAnalysis,
   type PrBriefAnswer,
   type PrDetail,
@@ -159,8 +160,12 @@ class RecordingGitHub extends MockGitHubClient {
     this.calls.push('getPullHeadSha');
     return this.detail!.head_sha;
   }
-  override async getIssue(_repo: RepoRef, n: number) {
+  /** The abort signal each issue read was given. */
+  issueSignals: (AbortSignal | undefined)[] = [];
+
+  override async getIssue(_repo: RepoRef, n: number, options?: GitHubReadOptions) {
     this.calls.push(`getIssue:${n}`);
+    this.issueSignals.push(options?.signal);
     const issue = await this.issue(n);
     return { number: n, state: 'open', ...issue };
   }
@@ -694,6 +699,41 @@ d('PR Brief (Testcontainers pg)', () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().brief.meta.inputs.issue).toEqual({ status: 'missing', reason: 'timeout' });
     });
+
+    it('aborts the issue read itself at 10 seconds (AC-31, fake clock)', async () => {
+      const github = new RecordingGitHub();
+      const reached = deferred();
+      github.issue = () => {
+        reached.resolve();
+        return new Promise(() => {});
+      };
+      const { id } = await makePr({ body: 'Closes #12' });
+      const app = await start({ github });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      const pending = app.post(id).then((r) => r);
+      await reached.promise;
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(github.issueSignals[0]!.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(github.issueSignals[0]!.aborted).toBe(true);
+      const res = await pending;
+      vi.useRealTimers();
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().brief.meta.inputs.issue).toEqual({ status: 'missing', reason: 'timeout' });
+    });
+
+    it('aborts the issue read at the request deadline, before its own limit (AC-31, 73)', async () => {
+      const github = new RecordingGitHub();
+      github.issue = () => new Promise(() => {});
+      const { id } = await makePr({ body: 'Closes #12' });
+      limits.request = 200;
+      const app = await start({ github });
+
+      expect(failure(await app.post(id))).toMatchObject({ status: 504, code: 'timeout' });
+      expect(github.issueSignals[0]!.aborted).toBe(true);
+    });
   });
 
   describe('documents', () => {
@@ -715,6 +755,16 @@ d('PR Brief (Testcontainers pg)', () => {
         .returning();
       cleanups.push(() => pg.handle.db.delete(t.skills).where(eq(t.skills.id, skill!.id)));
       await pg.handle.db.insert(t.agentSkills).values({ agentId: first, skillId: skill!.id, order: 0 });
+      // A linked skill that is switched off: its document is not one to consider (AC-33).
+      const [disabled] = await pg.handle.db
+        .insert(t.skills)
+        .values({ workspaceId, name: `skill-${seq++}`, description: 'd', type: 'rubric', source: 'manual', body: 'b', enabled: false })
+        .returning();
+      cleanups.push(() => pg.handle.db.delete(t.skills).where(eq(t.skills.id, disabled!.id)));
+      await pg.handle.db.insert(t.agentSkills).values({ agentId: first, skillId: disabled!.id, order: 1 });
+      await pg.handle.db
+        .insert(t.skillContextDocs)
+        .values({ workspaceId, repoId, skillId: disabled!.id, path: 'skill-off.md', position: 0 });
       const doc = (agentId: string, path: string, position: number) => ({ workspaceId, repoId, agentId, path, position });
       await pg.handle.db
         .insert(t.agentContextDocs)
@@ -723,7 +773,13 @@ d('PR Brief (Testcontainers pg)', () => {
         .insert(t.skillContextDocs)
         .values({ workspaceId, repoId, skillId: skill!.id, path: 'skill.md', position: 0 });
     }
-    const tree = { 'z.md': 'Z-DOC', 'shared.md': 'SHARED-DOC', 'skill.md': 'SKILL-DOC', 'off.md': 'OFF-DOC' };
+    const tree = {
+      'z.md': 'Z-DOC',
+      'shared.md': 'SHARED-DOC',
+      'skill.md': 'SKILL-DOC',
+      'off.md': 'OFF-DOC',
+      'skill-off.md': 'DISABLED-SKILL-DOC',
+    };
 
     it('sends the documents of every enabled agent in order and lists them (AC-33, 105)', async () => {
       const { id, repoId } = await makePr();
@@ -739,6 +795,7 @@ d('PR Brief (Testcontainers pg)', () => {
       expect(view.brief.meta.cuts).toContainEqual({ part: 'documents', action: 'skipped', item: 'documents', count: 1 });
       expect(app.llm.text()).toContain('SHARED-DOC');
       expect(app.llm.text()).not.toContain('OFF-DOC');
+      expect(app.llm.text()).not.toContain('DISABLED-SKILL-DOC');
     });
 
     it('goes on without them when the clone cannot be read (AC-34)', async () => {

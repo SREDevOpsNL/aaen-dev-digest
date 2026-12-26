@@ -7,12 +7,27 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildBriefRequest,
   BRIEF_BUDGET,
+  BRIEF_SCHEMA_NAME,
+  toJsonSchema,
   type BriefRequestInput,
 } from '@devdigest/reviewer-core';
-import { lineFacts, type IntentAnalysis } from '@devdigest/shared';
+import { lineFacts, PrBriefAnswer, type IntentAnalysis } from '@devdigest/shared';
 import { TiktokenTokenizer } from '../src/adapters/tokenizer/index.js';
 import { byNameThenId, mergeCandidates, buildCandidates } from '../src/modules/project-context/candidates.js';
 import { countDocumentTokens } from '../src/modules/project-context/tokens.js';
+
+/** The real encoder, unless a test makes its load fail. */
+const encoder = vi.hoisted(() => ({ fails: false }));
+vi.mock('js-tiktoken', async (importOriginal) => {
+  const real = await importOriginal<typeof import('js-tiktoken')>();
+  return {
+    ...real,
+    getEncoding: (...args: Parameters<typeof real.getEncoding>) => {
+      if (encoder.fails) throw new Error('no ranks');
+      return real.getEncoding(...args);
+    },
+  };
+});
 
 const tokenizer = new TiktokenTokenizer();
 const count = (text: string) => countDocumentTokens(tokenizer, text);
@@ -149,12 +164,75 @@ describe('the whole request with the real tokenizer (AC-39, AC-45)', () => {
     expect(pieces.reduce((sum, piece) => sum + count(piece), 0)).toBe(count(text));
   });
 
-  it('uses the estimate only when the encoder cannot load', () => {
-    const real = new TiktokenTokenizer();
-    const special = '<|endoftext|>';
-    // As ordinary text it is several tokens, not one special one and not an error.
-    expect(real.count(special)).toBeGreaterThan(1);
+  it('counts special-token text as ordinary text, without an error', () => {
+    // Several tokens, not one special one.
+    expect(new TiktokenTokenizer().count('<|endoftext|>')).toBeGreaterThan(1);
   });
+
+  it('uses the estimate only when the encoder cannot load, and then does not try again', () => {
+    const text = 'hello world, hello again';
+    const estimate = Math.ceil(text.length / 4);
+    const exact = new TiktokenTokenizer().count(text);
+    expect(exact).not.toBe(estimate);
+
+    encoder.fails = true;
+    const broken = new TiktokenTokenizer();
+    try {
+      expect(broken.count(text)).toBe(estimate);
+    } finally {
+      encoder.fails = false;
+    }
+    expect(broken.count(text)).toBe(estimate);
+  });
+});
+
+describe('each part with the real tokenizer, every input far over its limit (AC-40)', () => {
+  /** The user message split at its own headings. */
+  const parts = (user: string) => user.split(/\n\n(?=## )/);
+  const partOf = (user: string, heading: string) => parts(user).find((p) => p.startsWith(`## ${heading}`)) ?? '';
+
+  it.each([
+    ['ordinary text', prose],
+    ['special-token text', () => SPECIAL.repeat(HUGE / SPECIAL.length)],
+    ['one unbroken letter run', (seed: number) => letters(HUGE, seed)],
+  ])('keeps every part and the fixed text within its maximum: %s', (_label, text) => {
+    const input = hostile(text);
+    // `hostile` cuts the titles to 1,000 characters; here they are far over too.
+    const request = buildBriefRequest(
+      { ...input, title: text(1), issue: { title: text(3), body: text(4) } },
+      count,
+    );
+    const [system, user] = request.messages.map((m) => m.content) as [string, string];
+
+    // The spec's Budget table, written out so that a raised limit fails here.
+    for (const [heading, max] of [
+      ['PR title', 200],
+      ['PR description', 1_500],
+      ['Linked issue', 1_000],
+      ['Intent', 800],
+      ['Blast radius', 800],
+      ['Changed files', 2_000],
+    ] as const) {
+      const part = partOf(user, heading);
+      expect.soft(part, `${heading} is sent`).not.toBe('');
+      expect.soft(count(part), heading).toBeLessThanOrEqual(max);
+    }
+    const issueTitle = /Title: (.*)/.exec(partOf(user, 'Linked issue'))![1]!;
+    expect.soft(count(issueTitle), 'issue title').toBeLessThanOrEqual(200);
+
+    const schema = JSON.stringify(toJsonSchema(PrBriefAnswer, BRIEF_SCHEMA_NAME).schema);
+    expect.soft(count(system) + count(schema), 'instructions and schema').toBeLessThanOrEqual(1_500);
+  }, 120_000);
+
+  it('keeps the documents within 3,000 tokens when nothing else takes the room', () => {
+    const documents = Array.from({ length: 40 }, (_, i) => ({ path: `docs/d${i}.md`, content: prose(i + 1).slice(0, 3_000) }));
+    const request = buildBriefRequest({ title: 't', files: [], filesTotal: 0, documents }, count);
+    const sent = partOf(request.messages[1]!.content, 'Project documents');
+
+    expect(request.documents.length).toBeGreaterThan(1);
+    expect(request.documents.length).toBeLessThan(documents.length);
+    expect(count(sent)).toBeLessThanOrEqual(3_000);
+  }, 60_000);
 });
 
 describe('what the request holds', () => {
