@@ -5,6 +5,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
+import { findTargetRow } from "@devdigest/shared/contracts/diff-lines";
 import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
 import { parsePatch, type Line } from "../helpers";
@@ -19,6 +20,17 @@ import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
 
+/** The place in the diff an opened address points at. */
+export interface ViewerTarget {
+  path: string;
+  /** null opens the top of the file. */
+  line: number | null;
+  /** The address was made for another commit than the shown one. */
+  older: boolean;
+  /** One per address: a new one opens the card and scrolls again. */
+  key: string;
+}
+
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
 function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): CommentThread[] {
   if (matched.size === 0) return [];
@@ -30,11 +42,26 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  target,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  /** Set on the card of the opened file only. */
+  target?: ViewerTarget | null;
+}) {
   const t = useTranslations("shell");
+  // The opened file starts expanded whatever its size.
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!target || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const [openedFor, setOpenedFor] = React.useState(target?.key);
+  if (target?.key !== openedFor) {
+    setOpenedFor(target?.key);
+    if (target) setOpen(true);
+  }
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
 
   // Group this file's comments into threads, then split into ones we can anchor
@@ -52,9 +79,22 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
     ? commenting.comments.filter((c) => c.path === file.path).length
     : 0;
 
+  const line = target?.line ?? null;
+  const targetRow = line === null ? null : findTargetRow(lines, line);
+  const lineGone = line !== null && targetRow === null;
+
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  // Scroll when the address changes, never because the files were fetched again.
+  // The middle of the view: the sticky PR header hides what is at its top.
+  React.useEffect(() => {
+    if (!target) return;
+    (rowRef.current ?? headerRef.current)?.scrollIntoView?.({ block: "center" });
+  }, [target?.key]);
+
   return (
-    <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+    <div style={target ? s.fileCardTarget : s.fileCard} data-target-file={target ? "true" : undefined}>
+      <div ref={headerRef} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -75,17 +115,29 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
       </div>
       {open && (
         <div style={s.fileBody}>
+          {lineGone && (
+            <div role="status" style={s.targetNotice}>
+              {t("diffViewer.lineGone")}
+            </div>
+          )}
           {lines.length === 0 ? (
             <div style={s.noDiff}>{t("diffViewer.noDiffText")}</div>
           ) : (
             lines.map((ln, i) => (
-              <CodeLine
-                key={i}
-                ln={ln}
-                path={file.path}
-                threads={threadsForLine(ln, matched)}
-                commenting={commenting}
-              />
+              <React.Fragment key={i}>
+                {i === targetRow && target?.older && (
+                  <div role="status" style={s.targetNotice}>
+                    {t("diffViewer.olderCommit")}
+                  </div>
+                )}
+                <CodeLine
+                  ln={ln}
+                  path={file.path}
+                  threads={threadsForLine(ln, matched)}
+                  commenting={commenting}
+                  rowRef={i === targetRow ? rowRef : undefined}
+                />
+              </React.Fragment>
             ))
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}

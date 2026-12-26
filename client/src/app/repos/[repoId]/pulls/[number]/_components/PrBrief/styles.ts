@@ -1,0 +1,65 @@
+import type { CSSProperties } from "react";
+
+/** The block's look follows the Intent card. */
+const box: CSSProperties = {
+  border: "1px solid var(--border)",
+  borderRadius: 8,
+  background: "var(--bg-elevated)",
+  padding: 18,
+  fontSize: 14,
+  color: "var(--text-secondary)",
+  lineHeight: 1.55,
+  display: "flex",
+  flexDirection: "column",
+  gap: 14,
+};
+
+export const s = {
+  card: box,
+  summary: { color: "var(--text-primary)", fontSize: 15, overflowWrap: "anywhere" } satisfies CSSProperties,
+  muted: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  row: { display: "flex", flexWrap: "wrap", gap: "6px 14px", alignItems: "center" } satisfies CSSProperties,
+  notice: (tone: "warn" | "error" | "info"): CSSProperties => ({
+    borderRadius: 6,
+    padding: "8px 12px",
+    fontSize: 13,
+    color: tone === "error" ? "var(--crit)" : tone === "warn" ? "var(--warn)" : "var(--text-secondary)",
+    background: tone === "error" ? "var(--crit-bg)" : tone === "warn" ? "var(--warn-bg)" : "transparent",
+    border: tone === "info" ? "1px solid var(--border)" : "none",
+  }),
+  heading: {
+    fontSize: 12,
+    fontWeight: 600,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    color: "var(--text-muted)",
+    marginBottom: 4,
+  } satisfies CSSProperties,
+  list: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 } satisfies CSSProperties,
+  items: { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 14 } satisfies CSSProperties,
+  item: { display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" } satisfies CSSProperties,
+  expander: {
+    background: "none",
+    border: "none",
+    padding: 0,
+    textAlign: "left",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "var(--text-primary)",
+    cursor: "pointer",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  link: {
+    background: "none",
+    border: "none",
+    padding: 0,
+    textAlign: "left",
+    fontSize: 13,
+    color: "var(--accent-text)",
+    textDecoration: "underline",
+    textUnderlineOffset: 2,
+    cursor: "pointer",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  text: { overflowWrap: "anywhere", margin: 0 } satisfies CSSProperties,
+} as const;

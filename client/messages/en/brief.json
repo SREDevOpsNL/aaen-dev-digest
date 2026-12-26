@@ -15,5 +15,166 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "title": "PR Brief",
+  "factsOnly": "Written from facts about the PR, not from its code. Lines show where to look.",
+  "empty": "No brief yet. Generate one for a summary, risk areas and places to read first.",
+  "generate": "Generate brief",
+  "regenerate": "Regenerate",
+  "generating": "Generating…",
+  "generatingStatus": "Generating the brief. This can take up to a minute.",
+  "waitingIntent": "Waiting for intent…",
+  "loading": "Loading the brief…",
+  "loadError": "Couldn’t load the brief.",
+  "retry": "Retry",
+  "tryAgain": "Try again",
+  "updating": "Loading the updated files…",
+  "updateFailed": "Couldn’t load the updated files.",
+  "notOpened": "Couldn’t load the updated files, so the diff was not opened.",
+  "fileNotInDiff": "File not in this PR's diff",
+  "demo": "Demo data",
+  "intentAvailable": "Intent is now available. Regenerate to include it.",
+  "meta": {
+    "model": "Model {model}",
+    "generated": "Generated {time}",
+    "duration": "took {seconds} s",
+    "tokens": "{input} tokens in, {output} out",
+    "cost": "Cost {cost}",
+    "costUnknown": "cost unknown"
+  },
+  "review": {
+    "label": "From the latest review",
+    "noBlockers": "No blockers"
+  },
+  "stale": {
+    "badge": "Stale",
+    "intro": "This brief may be out of date:",
+    "reason": {
+      "snapshot_changed": "the stored files have changed since it was generated",
+      "head_changed": "the PR has new commits",
+      "prompt_changed": "the brief instructions have changed",
+      "context_changed": "the title, description or file list has changed",
+      "unknown": "something it was generated from has changed"
+    }
+  },
+  "error": {
+    "files_not_loaded": "No changed files are loaded for this PR.",
+    "snapshot_not_agreeing": "The PR's files could not be matched to its latest commit.",
+    "freshness_not_confirmed": "It could not be confirmed that the brief matches the stored files.",
+    "no_api_key": "No API key is set for {provider}.",
+    "request_too_large": "The PR is too large for the brief request.",
+    "rate_limited": "Too many brief generations. Try again in a minute.",
+    "provider_error": "The model provider request failed.",
+    "invalid_answer": "The model answer was not usable.",
+    "timeout": "The generation took too long.",
+    "general": "The brief could not be generated."
+  },
+  "unknownProvider": "the brief model",
+  "openSettings": "Open Settings",
+  "risks": {
+    "title": "Risk areas",
+    "severity": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "open": "Open {path}"
+  },
+  "focus": {
+    "title": "Review focus",
+    "empty": "No review focus suggested.",
+    "open": "Open {path} at line {line}"
+  },
+  "inputs": {
+    "title": "What this brief was written from",
+    "files": "{loaded} of {total} files loaded",
+    "intent": "Intent",
+    "blast": "Blast radius",
+    "issue": "Linked issue",
+    "documents": "Documents",
+    "status": {
+      "used": "used",
+      "partial": "used in part",
+      "missing": "missing",
+      "none": "none"
+    },
+    "noneLinked": "none linked",
+    "noDocuments": "none attached",
+    "documentsSent": "Documents sent",
+    "reason": {
+      "not_generated": "not generated yet",
+      "failed": "its last derivation failed",
+      "stale": "out of date",
+      "no_api_key": "no API key for its model",
+      "flag_off": "indexing is turned off",
+      "no_data": "the repository is not indexed",
+      "index_failed": "the last index run did not complete",
+      "index_partial": "the index is partial",
+      "several_issues": "the description closes several issues",
+      "timeout": "reading it took too long",
+      "no_token": "no GitHub token is set",
+      "unreadable": "GitHub did not return it",
+      "clone_unavailable": "the repository clone cannot be read",
+      "skipped": "some did not fit or could not be used",
+      "over_budget": "cut to fit the size limit",
+      "error": "it could not be read",
+      "unknown": "reason not known"
+    }
+  },
+  "cuts": {
+    "title": "Shortened or left out",
+    "part": {
+      "title": "Title",
+      "description": "Description",
+      "issue": "Linked issue",
+      "intent": "Intent",
+      "blast": "Blast radius",
+      "files": "File list",
+      "documents": "Documents",
+      "unknown": "Another input"
+    },
+    "shortened": "{part}: shortened",
+    "shortenedItem": "{part}: {item} shortened",
+    "leftOut": "{part}: left out",
+    "omittedCount": "{part}: {count} {item} left out",
+    "skippedCount": "{part}: {count} {item} skipped",
+    "item": {
+      "title": "title",
+      "text": "text",
+      "purpose": "purpose",
+      "out_of_scope": "out-of-scope statements",
+      "in_scope": "in-scope statements",
+      "supported_points": "supported points",
+      "discrepancies": "discrepancies",
+      "unindexed_files": "unindexed file names",
+      "cron_jobs": "cron jobs",
+      "endpoints": "endpoints",
+      "callers": "callers",
+      "symbols": "symbols",
+      "ranges": "line ranges",
+      "files": "files",
+      "documents": "documents",
+      "unknown": "items"
+    }
+  },
+  "omitted": {
+    "title": "Removed from the model's answer",
+    "target": {
+      "risk": "Risks removed: {count}",
+      "risk_file": "Files removed from risks: {count}",
+      "focus": "Review focus items omitted: {count}",
+      "unknown": "Items removed: {count}"
+    },
+    "reason": {
+      "blank_title": "blank title",
+      "blank_reason": "blank reason",
+      "no_files": "no known file left",
+      "unknown_file": "file not known",
+      "duplicate": "repeated",
+      "ambiguous_line": "ambiguous line",
+      "no_usable_line": "no usable line",
+      "over_limit": "over the limit",
+      "unknown": "other reason"
+    }
   }
 }
