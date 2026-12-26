@@ -367,3 +367,15 @@ says which file a finding goes in.
   and [`client/INSIGHTS.md`](client/INSIGHTS.md) (2026-12-25),
   `e2e/specs/15-project-context.flow.json`,
   `.github/workflows/e2e-web.yml`.
+
+- **2026-12-26 — SPEC-07 build: rerunning the full suites found what the agents'
+  own checks did not.** The implementers' targeted runs were all green. The
+  orchestrator's reruns found two real defects: a 200 ms deadline that hung for
+  120 s, which looked like a flaky test under load and was a lost abort signal on
+  Node 22, and an edit of `scripts/e2e.sh` that broke two server tests nobody had
+  thought to run. Two lessons. Treat a test that fails only under load as a
+  possible defect until its cause is known. Run every suite before the last fix
+  round, so that its failures still fit into that round. Evidence:
+  [`reviewer-core/LEARNINGS.md`](reviewer-core/LEARNINGS.md),
+  [`e2e/LEARNINGS.md`](e2e/LEARNINGS.md) (2026-12-26),
+  `docs/plans/L05-pr-brief-plan.md`.

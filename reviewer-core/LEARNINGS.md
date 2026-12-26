@@ -170,6 +170,22 @@ correction. Genuinely cross-package findings belong in
   errors", "Non-streaming requests"),
   `reviewer-core/test/openrouter-request-deadline.test.ts`.
 
+- **2026-12-26** — Correction to the 2026-10-23 entry on the SDK `timeout`: a
+  signal does not always abort the body read. With the global `fetch` of Node 22
+  (undici), the link from the signal to the body is lost when the request object
+  is garbage collected after the headers arrive. A forced collection hung 6 of 6
+  stalled reads on 22.23.2 and none on 24.22.2. The SDKs' default `node-fetch`
+  did not show it; an injected `fetch` does. To bound a body, cancel its reader
+  from the signal. A test needs forced collection and should assert that the
+  server sees the connection close; without it the test passes by chance.
+  Evidence: `readWhole` in `reviewer-core/src/llm/openrouter.ts`,
+  `reviewer-core/test/openrouter-single-request.test.ts`. Not checked:
+  `lookupGeneration`, which reads a body from the global `fetch`.
+
+- **2026-12-26** — "One HTTP request" also needs `redirect: 'error'`: `fetch`
+  follows redirects by default, and that is a second request. Evidence:
+  `sendSingleRequest` in `reviewer-core/src/llm/openrouter.ts`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes

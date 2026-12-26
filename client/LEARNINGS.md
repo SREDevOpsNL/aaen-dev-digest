@@ -82,6 +82,15 @@ correction. Genuinely cross-package findings belong in
   consumer. Evidence: `client/src/components/app-shell/hooks/useShellContext.ts`
   (`ShellLink`), `useShellCommands.ts:21-28`.
 
+- **2026-12-26** — In TanStack Query v5, neither "resolved" nor `isError` means
+  what it seems to. `refetchQueries(…, { throwOnError: true })` resolves at once
+  for a paused (offline) query, with the old data still there: check
+  `fetchStatus` afterwards. A failed refetch sets `isError` while the data is
+  kept, so `isError || !data` throws away a loaded page: test `!data`. Evidence:
+  `reloadSnapshot` in `client/src/lib/hooks/brief.ts`,
+  `client/src/app/repos/[repoId]/pulls/[number]/page.tsx`,
+  `client/node_modules/@tanstack/query-core/src/queryClient.ts` (`refetchQueries`).
+
 ## Decisions
 
 ## Recurring Errors & Fixes

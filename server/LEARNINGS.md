@@ -414,6 +414,38 @@ correction. Repo-intel remains server-scoped;
   reader can see no files. Evidence: `server/src/modules/pulls/routes.ts`,
   `server/src/modules/intent/helpers.ts`.
 
+- **2026-12-26** — Correction to the 2026-12-24 tokenizer entry and to the
+  2026-12-25 entry on `GET /pulls/:id`, both fixed by SPEC-07. (1) The tokenizer
+  adapter now calls `encode(text, [], [])`, so special-token text is ordinary
+  text, never throws, and never switches the process to estimates; only a failed
+  encoder load does. (2) A detail refresh now replaces files, commits,
+  description, statistics, `snapshot_sha` and the head in one transaction, and
+  only when GitHub reports the same head before and after the read. Evidence:
+  `server/src/adapters/tokenizer/index.ts`, `server/src/modules/pulls/snapshot.ts`,
+  `server/src/modules/pulls/repository.ts` (`saveSnapshot`).
+
+- **2026-12-26** — Octokit runs its own retry plugin under our `withRetry`. An
+  aborted request surfaces there as a retryable status-500 error, and the
+  plugin's backoff (1, 4 and 9 s) ignores the signal. A cancellable read needs
+  `request: { signal, retries: 0 }`, and a retry loop must check the signal
+  before the error's status. Reads without a signal still nest both retry
+  layers. Evidence: `cancellable` in `server/src/adapters/github/octokit.ts`;
+  `server/test/github-pull.test.ts` (6 tests fail without `retries: 0`).
+
+- **2026-12-26** — Text from GitHub or a model can hold characters Postgres
+  refuses: `text` rejects NUL, and `jsonb` also rejects lone surrogates. One NUL
+  in a patch made every refresh of that PR fail, which kept an old snapshot that
+  looked current. Replace them one for one before the write, so line numbers
+  stay. Evidence: `storableText` in `server/src/modules/pulls/repository.ts`,
+  `storableJson` in `server/src/modules/brief/helpers.ts`.
+
+- **2026-12-26** — `cl100k_base` counts add up exactly across a cut that comes
+  after a newline and before a visible character. A budget fitter can therefore
+  count segments once and reuse them. Counting the whole text again for each
+  candidate took 6.5 s of blocked event loop for a hostile PR, and 0.8 s with
+  segments. Evidence: `createMeter` in `reviewer-core/src/brief/request.ts`,
+  `server/test/brief-request.test.ts` (the additivity and work-bound tests).
+
 ## Decisions
 
 ## Recurring Errors & Fixes
@@ -667,6 +699,14 @@ correction. Repo-intel remains server-scoped;
   passes. The env var passes through `test/setup/isolate-database.ts`, which
   removes only secret keys. Run it with
   `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
+
+- **2026-12-26** — Two adjacent whitespace quantifiers around an optional
+  character (`\s*:?\s+`) backtrack quadratically: the closing-keyword expression
+  took 11 s on `fix`, 65,000 spaces and `x`, on every intent read. Write
+  `(?:\s*:)?\s+`. Vitest 2.1.9 does not fail a synchronous test that passes its
+  time limit, so a guard for this must yield before and after the call.
+  Evidence: `CLOSING_REF` in `server/src/modules/intent/helpers.ts`,
+  `server/test/intent-helpers.test.ts`.
 
 ## Session Notes
 

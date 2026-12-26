@@ -146,6 +146,28 @@ cross-package findings belong in [`../LEARNINGS.md`](../LEARNINGS.md).
   for that purpose. Evidence: `scripts/e2e.sh:35,235`,
   `.github/workflows/e2e-web.yml:132-133`.
 
+- **2026-12-26** — Correction to the 2026-12-25 entry on production builds:
+  `E2E_WEB_PRODUCTION=1 npm run e2e:hermetic` now runs the flows on `next build`
+  and `next start`. `server/test/experiment-loopback.test.ts` pins the `next dev`
+  line of `scripts/e2e.sh` word for word, so run the server unit tests after any
+  edit of that script.
+
+- **2026-12-26** — To prove that a page sent no request, use
+  `agent-browser network requests`; it survives reload and Back.
+  - `addinitscript` is in the README of 0.27.0, but both 0.27.0 and 0.45.1 answer
+    "Unknown command".
+  - `--method POST,PUT` matches nothing and prints "No requests captured", so an
+    absence check would pass wrongly: ask for one method at a time.
+  - Only about half of a burst of 1,500 requests was kept. Clear the log before
+    each segment and require a request that must be there.
+
+  Evidence: `e2e/specs/16-pr-brief.flow.json`.
+
+- **2026-12-26** — To run the hermetic flows without your GitHub token and model
+  keys, give the script an empty `HOME` that only links `~/.agent-browser`, and
+  unset the key variables. Do not block the network instead: refused sockets are
+  retried, pages never settle, and 16 of 17 flows failed for that reason alone.
+
 ## Decisions
 
 ## Recurring Errors & Fixes
