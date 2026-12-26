@@ -10,6 +10,11 @@
 #
 #   ./scripts/e2e.sh
 #   E2E_PG_PORT=5440 E2E_API_PORT=3201 E2E_WEB_PORT=3200 ./scripts/e2e.sh
+#   E2E_WEB_PRODUCTION=1 ./scripts/e2e.sh   # web: `next build` + `next start`, as CI does
+#
+# The web app runs under `next dev` unless E2E_WEB_PRODUCTION=1. The production
+# build writes client/.next, which `next dev` also uses: the two can be run one
+# after the other, but do not build while a dev server runs from this checkout.
 #
 # Mirrors what .github/workflows/e2e-web.yml does, but with an ephemeral
 # Postgres (no persistent volume → empty every run, so the seeded demo repo
@@ -229,10 +234,18 @@ done
 log "API healthy"
 
 # --- web on :$WEB_PORT (next dev → reads NEXT_PUBLIC_API_BASE from env) -------
-log "starting web on :$WEB_PORT"
+# E2E_WEB_PRODUCTION=1 serves a production build instead. `next build` writes
+# NEXT_PUBLIC_API_BASE into the bundle, so it runs here, under the same env.
+WEB_MODE=dev
+if [ "${E2E_WEB_PRODUCTION:-}" = "1" ]; then
+  log "building the web app for production"
+  (cd client && pnpm build) || { echo "production build of client/ failed; see the output above"; exit 1; }
+  WEB_MODE=start
+fi
+log "starting web on :$WEB_PORT (next $WEB_MODE)"
 # `${a[@]+"${a[@]}"}`, not `"${a[@]}"`: under `set -u`, bash before 4.4 (macOS's
 # /bin/bash 3.2) aborts on an empty array, which the hermetic run passes.
-(cd client && pnpm exec next dev -p "$WEB_PORT" ${WEB_HOST_ARGS[@]+"${WEB_HOST_ARGS[@]}"}) &
+(cd client && pnpm exec next "$WEB_MODE" -p "$WEB_PORT" ${WEB_HOST_ARGS[@]+"${WEB_HOST_ARGS[@]}"}) &
 WEB_PID=$!
 log "waiting for web :$WEB_PORT"
 web_up=0
