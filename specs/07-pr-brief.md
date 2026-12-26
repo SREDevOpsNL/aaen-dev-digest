@@ -2,7 +2,7 @@
 
 **Spec ID:** SPEC-07 · **Status:** implemented · **Supersedes:** —
 **Packages touched:** server (new brief capability, existing PR import code, model adapters, demo seed), client, shared contracts (`@devdigest/shared`, both copies, including the adapter contract), e2e. Probably reviewer-core too, for the one-request rule on OpenRouter; the plan confirms it.
-**Related:** [preparation notes](../docs/plans/L05-homework-pr-brief-prep.md) (this spec wins where they differ) · [SPEC-03 Intent](03-intent-layer.md) · [SPEC-05 Blast Radius](05-blast-radius.md) · [SPEC-06 Project Context](06-project-context.md) · [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) row "PR brief card" (Scaffolded today)
+**Related:** [preparation notes](../docs/plans/L05-homework-pr-brief-prep.md) (this spec wins where they differ) · [SPEC-03 Intent](03-intent-layer.md) · [SPEC-05 Blast Radius](05-blast-radius.md) · [SPEC-06 Project Context](06-project-context.md) · [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) row "PR Why + Risk Brief" (Operational)
 
 ## Problem and user
 
@@ -213,7 +213,7 @@ fixes that.
 | AC-94 | When Generate finds that the snapshot does not agree, it shall try one detail refresh and go on only if the snapshot then agrees. | US-8 | integration |
 | AC-95 | If the snapshot still does not agree, then the generation shall fail without a model request, keep the previous brief, and say that the PR's files could not be matched to its latest commit. | US-8 | integration + component |
 | AC-96 | When the stored snapshot agrees, Generate shall not ask GitHub for the current head, whether or not GitHub is reachable. Without a token or a connection it shall still run. | US-8, US-9 | integration (GitHub recorder; no token) |
-| AC-97 | When a generation finishes and the known head has moved to another SHA, the system shall save the brief under its starting SHA, and it shall show as stale, unless AC-98 applies. | US-5 | integration |
+| AC-97 | When a generation finishes and the known head has moved to another SHA, the system shall save the brief under its starting SHA and show it as stale, unless AC-98 applies or the stored brief belongs to the current snapshot. | US-5 | integration (including a force-push back to the stored brief's commit) |
 | AC-98 | A finished generation shall never replace a brief whose generation started later. | US-5 | integration (late finish after a newer revision, and within one revision) |
 | AC-99 | If, when a generation finishes, the known head is still its starting SHA but the snapshot is gone or belongs to another SHA, then the system shall keep the previous brief and report that freshness could not be confirmed. | US-8 | integration |
 | AC-108 | When a generation has refreshed the snapshot, the page shall show that snapshot's files, description and head SHA without a manual reload, whether the generation then succeeded or failed. | US-8 | component (both outcomes) |
@@ -333,7 +333,7 @@ sequenceDiagram
         M-->>B: summary, risks, review_focus
         B->>B: check files and lines, count omissions
         B->>S: did the PR move on?
-        B-->>UI: brief, stored under its starting SHA
+        B-->>UI: brief, stored under its starting SHA, or the stored one if it is kept (AC-97, AC-98)
     end
     opt the snapshot was refreshed
         UI->>S: load the refreshed files, description and head SHA
@@ -394,3 +394,4 @@ None.
 - 2026-12-25: Three edits from the human's review. (1) The open question is closed: Generate does not ask GitHub for the current head when the stored snapshot agrees (AC-96, known limits). (2) The page shows a snapshot that Generate refreshed (AC-108, AC-109). (3) A link carries the brief's commit and warns when the line may have moved (AC-63 extended, AC-110 to AC-112). Existing AC numbers are unchanged, so the new ones are out of order in their sections.
 - 2026-12-25: Approved by the human, with the three edits above.
 - 2026-12-26: Status set to `implemented`; no criterion changed.
+- 2026-12-26: AC-97 changed, with the human's approval: a finished generation also does not replace a stored brief that belongs to the current snapshot. The final verification found that the code already does this when a branch is force-pushed back during a generation, and a brief for the current files should not give way to one for older files. The diagram and the product boundary reference in the header were corrected to match.

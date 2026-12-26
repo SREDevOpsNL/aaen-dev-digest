@@ -825,3 +825,10 @@ The human approved the plan on 2026-12-25 and accepted the recommended answer to
 4. **Q4 to Q12:** the answers in §1.2 are accepted as written.
 
 Nothing in the spec has to change for the build. A later change to the answer for Q7, Q9 or Q10 is a spec edit with a changelog line.
+
+### Amendments after the final verification
+
+On 2026-12-26 the human approved one extra round, beyond the two fix rounds, to close the gaps of the [first verification](L05-pr-brief-verification.md):
+
+- **D6 and AC-97:** a finished brief also does not replace a stored brief that belongs to the current snapshot. The spec wording was changed to match.
+- **"No timing assertion in a default test":** one exception, the linear-time test of the closing-keyword expression in `server/test/intent-helpers.test.ts`. Its limit is 2 s; the old expression took about 11 s and the new one takes under 1 ms.
