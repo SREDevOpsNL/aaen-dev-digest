@@ -116,6 +116,39 @@ describe('the whole request with the real tokenizer (AC-39, AC-45)', () => {
     expect(tokenizer.count(prose(1))).toBe(exact);
   }, 60_000);
 
+  it('hands the tokenizer a bounded amount of text for a hostile request', () => {
+    let characters = 0;
+    buildBriefRequest(
+      hostile((seed) => letters(HUGE, seed)),
+      (text) => {
+        characters += text.length;
+        return count(text);
+      },
+    );
+    // Counting every candidate whole took about 2.7 million, seconds of blocked process.
+    expect(characters).toBeLessThan(800_000);
+  }, 60_000);
+
+  // What lets the engine add up separate counts of a text instead of counting it again.
+  it('counts a text cut after a newline before a visible character as the sum of its pieces', () => {
+    const lines = [
+      '## Heading',
+      '- src/a.ts (+1 -0), usable lines: 2-4',
+      `${'-'.repeat(60)}   `,
+      '',
+      '',
+      `<untrusted source="x">${letters(90, 3)}`,
+      `${SPECIAL} é 漢字 🙂 ...!!!`,
+      `${' '.repeat(40)}indented`,
+      `ends with a long run ${'='.repeat(50)}`,
+      '</untrusted>',
+    ];
+    const text = [...lines, ...lines.reverse()].join('\n');
+    const pieces = text.split(/(?<=\n)(?=\S)/);
+    expect(pieces.length).toBeGreaterThan(10);
+    expect(pieces.reduce((sum, piece) => sum + count(piece), 0)).toBe(count(text));
+  });
+
   it('uses the estimate only when the encoder cannot load', () => {
     const real = new TiktokenTokenizer();
     const special = '<|endoftext|>';

@@ -468,3 +468,86 @@ describe('the total budget', () => {
     expect(calls).toBeLessThan(60);
   });
 });
+
+/**
+ * Counting is synchronous and blocks the process, so its work is bounded in
+ * characters handed to the counter: growing with the input, not with its square.
+ */
+describe('the work of counting', () => {
+  const work = (input: Partial<BriefRequestInput>) => {
+    let characters = 0;
+    const request = buildBriefRequest({ title: 't', files: [], filesTotal: 0, ...input }, (text) => {
+      characters += text.length;
+      return count(text);
+    });
+    return { request, characters };
+  };
+  const size = (texts: string[]) => texts.reduce((sum, text) => sum + text.length, 0);
+
+  it('a large file list: a small multiple of the list sent', () => {
+    const files = Array.from({ length: 100 }, (_, i) => file(`src/${'d'.repeat(50)}/file-${i}.ts`, i + 1));
+    const { request, characters } = work({ files, filesTotal: 100 });
+    const sent = size(request.messages.map((m) => m.content)) + SCHEMA.length;
+    expect(partOf(request, 'Changed files')!.split('\n').length).toBeGreaterThan(50);
+    // The list sent, plus the last segment of 1,024 characters again for each file.
+    expect(characters).toBeLessThan(2 * sent + files.length * 1_024);
+  });
+
+  it('many documents: each is read about once, not once per later document', () => {
+    const documents = Array.from({ length: 300 }, (_, i) => ({
+      path: `docs/d${i}.md`,
+      content: `# Rule ${i}\n\n${'Keep the record of every operation.\n'.repeat(50)}`,
+    }));
+    const { request, characters } = work({ documents });
+    expect(request.documents.length).toBeGreaterThan(3);
+    expect(characters).toBeLessThan(2 * size(documents.map((d) => d.content)));
+  });
+
+  it('long unbroken runs: not counted again for every step of a search', () => {
+    const run = 'x'.repeat(65_536);
+    const statements = Array.from({ length: 50 }, (_, i) => `${i}${run}`);
+    const { characters } = work({
+      description: run,
+      issue: { title: run, body: run },
+      intent: intent({ claimed_purpose: run, in_scope: statements, out_of_scope: statements }),
+    });
+    // Counting each step of each search whole took about 1.5 million.
+    expect(characters).toBeLessThan(400_000);
+  });
+});
+
+describe('estimates never decide past a limit', () => {
+  /** Skipped means it did not fit: no skipped file could be added to the list sent. */
+  it.each([300, 700, 1_100, 1_900])('a file is skipped only when it does not fit %i tokens', (max) => {
+    const files = Array.from({ length: 90 }, (_, i) => file(`src/${'p'.repeat((i * 37) % 120)}${i}.ts`, 90 - i));
+    const request = build({ files, filesTotal: 90 }, { files: max });
+    const block = partOf(request, 'Changed files')!;
+    expect(count(block)).toBeLessThanOrEqual(max);
+    const lines = block.split('\n').filter((line) => line.startsWith('- '));
+    expect(lines.length).toBeGreaterThan(0);
+    const skipped = files.filter((f) => !lines.some((line) => line.startsWith(`- ${f.path} (`)));
+    expect(skipped.length).toBeGreaterThan(0);
+    for (const f of skipped) {
+      const line = `- ${f.path} (+${f.additions} -0), usable lines: 1`;
+      expect(count(block.replace('\n</untrusted>', `\n${line}\n</untrusted>`))).toBeGreaterThan(max);
+    }
+  });
+
+  it('stays within the total with a counter whose parts add up to less than the whole', () => {
+    // Every pair of lines costs extra, so a sum of separate counts is too low.
+    const superadditive = (text: string) => count(text) + Math.floor(text.split('\n').length ** 2 / 100);
+    const input: BriefRequestInput = {
+      title: 't',
+      description: 'a line of the description\n'.repeat(400),
+      files: Array.from({ length: 60 }, (_, i) => file(`src/f${i}.ts`)),
+      filesTotal: 60,
+      documents: Array.from({ length: 20 }, (_, i) => ({ path: `d${i}.md`, content: 'a rule\n'.repeat(60) })),
+    };
+    for (const total of [1_500, 3_000, 8_000]) {
+      const request = buildBriefRequest(input, superadditive, { ...BRIEF_BUDGET, total });
+      const real = request.messages.reduce((sum, m) => sum + superadditive(m.content), superadditive(SCHEMA));
+      expect(real).toBeLessThanOrEqual(total);
+      expect(request.tokens).toBe(real);
+    }
+  });
+});

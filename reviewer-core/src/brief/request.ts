@@ -123,6 +123,122 @@ function firstCodePoints(text: string, max: number): string {
 }
 
 /**
+ * Counting the same long text again after every small change is what made a
+ * hostile request block the process for seconds. So a text is counted in
+ * segments of up to `SEGMENT_CHARS`, each distinct one once. A segment ends
+ * after a newline that is followed by a visible character, where the tokenizer
+ * starts a new token anyway; a line longer than a segment is cut inside.
+ *
+ * The sum of the segments is only an estimate of the whole count, off by at most
+ * a margin: `LINE_MARGIN` tokens for each segment that starts a line (a counter
+ * may round each one) and `CUT_MARGIN` for each cut inside a line (a token, or a
+ * long run, cut in two). The estimate decides only outside that margin. Inside
+ * it, and before accepting a text with a cut line, the whole text is counted.
+ */
+const SEGMENT_CHARS = 1_024;
+const LINE_MARGIN = 1;
+const CUT_MARGIN = 32;
+
+interface Segment {
+  text: string;
+  margin: number;
+}
+
+/** Where the last line that ends in `(from, to]` ends; `from` when none does. */
+function lastLineEnd(text: string, from: number, to: number): number {
+  let newline = text.lastIndexOf('\n', to - 1);
+  while (newline >= from && /\s/.test(text.charAt(newline + 1))) {
+    newline = newline > 0 ? text.lastIndexOf('\n', newline - 1) : -1;
+  }
+  return newline >= from ? newline + 1 : from;
+}
+
+/** Lazily, so that a text far over its maximum is not read to its end. */
+function* segmentsOf(text: string): Generator<Segment> {
+  let from = 0;
+  let margin = LINE_MARGIN;
+  while (text.length - from > SEGMENT_CHARS) {
+    let to = lastLineEnd(text, from, from + SEGMENT_CHARS);
+    let next = LINE_MARGIN;
+    if (to === from) {
+      // Never between the two halves of a code point.
+      const code = text.charCodeAt(from + SEGMENT_CHARS - 1);
+      to = from + SEGMENT_CHARS - (code >= 0xd800 && code <= 0xdbff ? 1 : 0);
+      next = CUT_MARGIN;
+    }
+    yield { text: text.slice(from, to), margin };
+    from = to;
+    margin = next;
+  }
+  if (from < text.length) yield { text: text.slice(from), margin };
+}
+
+/** Whether `count(text) <= max`. */
+type Fits = (text: string, max: number) => boolean;
+
+interface Segmented {
+  segments: Map<string, { times: number; margin: number }>;
+  /** The real count of the whole text. */
+  tokens: number;
+}
+
+function createMeter(countTokens: CountTokens) {
+  const known = new Map<string, number>();
+  /** The counter, asked once per distinct text. */
+  const count = (text: string): number => {
+    let tokens = known.get(text);
+    if (tokens === undefined) known.set(text, (tokens = countTokens(text)));
+    return tokens;
+  };
+
+  /**
+   * A `Fits` for one series of similar texts. It remembers the last text it had
+   * to count whole, so that the next one is estimated from that real count and
+   * the few segments that differ, with a margin for those alone.
+   */
+  const fitter = (): Fits => {
+    let last: Segmented | null = null;
+    return (text, max) => {
+      const segments: Segmented['segments'] = new Map();
+      let sum = 0;
+      let margin = 0;
+      let cut = false;
+      for (const segment of segmentsOf(text)) {
+        sum += count(segment.text);
+        margin += segment.margin;
+        cut ||= segment.margin === CUT_MARGIN;
+        // Too long whatever follows: leave the rest unread.
+        if (sum - margin > max) return false;
+        const seen = segments.get(segment.text);
+        if (seen) seen.times += 1;
+        else segments.set(segment.text, { times: 1, margin: segment.margin });
+      }
+      if (!cut && sum + margin <= max) return true;
+
+      if (last) {
+        let estimate = last.tokens;
+        let changed = 0;
+        for (const key of new Set([...segments.keys(), ...last.segments.keys()])) {
+          const now = segments.get(key);
+          const before = last.segments.get(key);
+          const difference = (now?.times ?? 0) - (before?.times ?? 0);
+          if (difference === 0) continue;
+          estimate += difference * count(key);
+          changed += Math.abs(difference) * (now ?? before)!.margin;
+        }
+        // One more for the boundary the change leaves behind.
+        if (estimate - changed - LINE_MARGIN > max) return false;
+        if (!cut && estimate + changed + LINE_MARGIN <= max) return true;
+      }
+      last = { segments, tokens: count(text) };
+      return last.tokens <= max;
+    };
+  };
+
+  return { count, fitter };
+}
+
+/**
  * The longest prefix of `text`, cut on code points, whose rendering fits `max`
  * tokens. Null when not even one code point fits.
  */
@@ -130,13 +246,13 @@ function fitText(
   text: string,
   max: number,
   render: (prefix: string, shortened: boolean) => string,
-  count: CountTokens,
+  fits: Fits,
 ): { block: string; shortened: boolean } | null {
   if (max <= 0) return null;
   const candidate = firstCodePoints(text, max * CODE_POINTS_PER_TOKEN);
   if (candidate.length === text.length) {
     const block = render(text, false);
-    if (count(block) <= max) return { block, shortened: false };
+    if (fits(block, max)) return { block, shortened: false };
   }
   const points = Array.from(candidate);
   let low = 1;
@@ -145,7 +261,7 @@ function fitText(
   while (low <= high) {
     const middle = (low + high) >> 1;
     const block = render(points.slice(0, middle).join(''), true);
-    if (count(block) <= max) {
+    if (fits(block, max)) {
       best = block;
       low = middle + 1;
     } else high = middle - 1;
@@ -198,23 +314,23 @@ function textPart(
   label: string,
   text: string,
   max: number,
-  count: CountTokens,
+  fits: Fits,
 ): Part {
   if (!text.trim()) return EMPTY_PART;
   const fitted = fitText(
     text,
     max,
     (prefix, shortened) => section(`${heading}${shortened ? SHORTENED : ''}`, label, prefix),
-    count,
+    fits,
   );
   if (!fitted) return { block: null, cuts: [{ part, action: 'omitted', item: null, count: null }] };
   return { block: fitted.block, cuts: fitted.shortened ? [shortenedCut(part)] : [] };
 }
 
 /** The linked issue: the title is kept, the end of the text is removed. */
-function issuePart(input: BriefRequestInput, max: number, titleMax: number, count: CountTokens): Part {
+function issuePart(input: BriefRequestInput, max: number, titleMax: number, fits: Fits): Part {
   if (!input.issue) return EMPTY_PART;
-  const title = fitText(input.issue.title, titleMax, (prefix) => prefix, count);
+  const title = fitText(input.issue.title, titleMax, (prefix) => prefix, fits);
   const body = input.issue.body ?? '';
   const titleCut = title?.shortened ? [shortenedCut('issue', 'title')] : [];
   const render = (text: string, shortened: boolean) =>
@@ -223,10 +339,10 @@ function issuePart(input: BriefRequestInput, max: number, titleMax: number, coun
       'linked-issue',
       `Title: ${title?.block ?? ''}${text ? `\n\n${text}` : ''}`,
     );
-  const fitted = body ? fitText(body, max, render, count) : null;
+  const fitted = body ? fitText(body, max, render, fits) : null;
   if (fitted) return { block: fitted.block, cuts: [...titleCut, ...(fitted.shortened ? [shortenedCut('issue', 'text')] : [])] };
   const alone = render('', body !== '');
-  if (count(alone) <= max) {
+  if (fits(alone, max)) {
     return { block: alone, cuts: [...titleCut, ...(body ? [shortenedCut('issue', 'text')] : [])] };
   }
   return { block: null, cuts: [{ part: 'issue', action: 'omitted', item: null, count: null }] };
@@ -242,7 +358,7 @@ const INTENT_LISTS = [
 
 const INTENT_SHOWN = ['supported_points', 'in_scope', 'out_of_scope', 'discrepancies'] as const;
 
-function intentPart(intent: IntentAnalysis, max: number, count: CountTokens): Part {
+function intentPart(intent: IntentAnalysis, max: number, fits: Fits): Part {
   const clip = (text: string) => firstCodePoints(text, max * CODE_POINTS_PER_TOKEN);
   const lists: Record<(typeof INTENT_LISTS)[number]['item'], string[]> = {
     out_of_scope: intent.out_of_scope.map(clip),
@@ -273,13 +389,13 @@ function intentPart(intent: IntentAnalysis, max: number, count: CountTokens): Pa
   };
   const purpose = clip(intent.claimed_purpose);
   const clipped = purpose.length < intent.claimed_purpose.length;
-  const dropped = fewestToDrop(total, (n) => count(render(n, purpose, clipped)) <= max);
+  const dropped = fewestToDrop(total, (n) => fits(render(n, purpose, clipped), max));
   const cuts = kept(dropped).flatMap(({ item, removed }) => countedCut('intent', 'omitted', item, removed));
   const block = render(dropped, purpose, clipped);
-  if (count(block) <= max) {
+  if (fits(block, max)) {
     return { block, cuts: clipped ? [...cuts, shortenedCut('intent', 'purpose')] : cuts };
   }
-  const fitted = fitText(purpose, max, (prefix, shortened) => render(dropped, prefix, shortened), count);
+  const fitted = fitText(purpose, max, (prefix, shortened) => render(dropped, prefix, shortened), fits);
   return fitted
     ? { block: fitted.block, cuts: [...cuts, shortenedCut('intent', 'purpose')] }
     : { block: null, cuts: [{ part: 'intent', action: 'omitted', item: null, count: null }] };
@@ -293,7 +409,7 @@ interface BlastPart extends Part {
   files: string[];
 }
 
-function blastPart(blast: BlastRadiusResponse, max: number, count: CountTokens): BlastPart {
+function blastPart(blast: BlastRadiusResponse, max: number, fits: Fits): BlastPart {
   const name = (text: string) => firstCodePoints(text, 200);
   const downstream = new Map(blast.downstream.map((d) => [`${d.file}\0${d.symbol}`, d]));
   // Changed symbols nobody calls count as symbols with no callers.
@@ -384,7 +500,7 @@ function blastPart(blast: BlastRadiusResponse, max: number, count: CountTokens):
 
   const total = BLAST_DROP_ORDER.reduce((sum, key) => sum + sizes[key], 0);
   // The totals stay whatever the maximum is.
-  const dropped = fewestToDrop(total, (n) => count(render(n)) <= max);
+  const dropped = fewestToDrop(total, (n) => fits(render(n), max));
   const view = shown(dropped);
   const sentCallers = view.symbols.reduce((sum, s) => sum + s.callers.length, 0);
   const omitted = {
@@ -442,10 +558,10 @@ function renderFiles(lines: FileLine[], loaded: number, total: number): string {
 }
 
 /** A file that does not fit is skipped; later ones are still tried. */
-function fitFiles(input: BriefRequestInput, max: number, count: CountTokens): FileLine[] {
+function fitFiles(input: BriefRequestInput, max: number, fits: Fits): FileLine[] {
   const kept: FileLine[] = [];
   for (const line of fileLines(input.files)) {
-    if (count(renderFiles([...kept, line], input.files.length, input.filesTotal)) <= max) kept.push(line);
+    if (fits(renderFiles([...kept, line], input.files.length, input.filesTotal), max)) kept.push(line);
   }
   return kept;
 }
@@ -463,29 +579,36 @@ const documentBlock = (document: { path: string; content: string }): string =>
 
 const documentsSection = (blocks: string[]): string => `## Project documents\n${blocks.join('\n\n')}`;
 
+/** A new `Fits` per series of similar texts. */
+type Fitter = () => Fits;
+
 /**
  * Assemble the request. Title, intent and blast are fitted to their maximum;
  * then, while the total is too large, the issue text, the description and the
  * files from the end of their list are cut; documents come last, whole or not
- * at all, in the room that is left.
+ * at all, in the room that is left. `withinLimits` says whether the real counts
+ * of the parts and of the whole agree with what `fitter` decided.
  */
-export function buildBriefRequest(
+function assemble(
   input: BriefRequestInput,
-  countTokens: CountTokens,
-  budget: BriefBudget = BRIEF_BUDGET,
-): BriefRequest {
+  budget: BriefBudget,
+  count: CountTokens,
+  fitter: Fitter,
+): { request: BriefRequest; withinLimits: () => boolean } {
   const schema = JSON.stringify(toJsonSchema(PrBriefAnswer, BRIEF_SCHEMA_NAME).schema);
-  const fixed = countTokens(BRIEF_SYSTEM_PROMPT) + countTokens(schema);
+  const fixed = count(BRIEF_SYSTEM_PROMPT) + count(schema);
 
-  const title = textPart('title', '## PR title', 'pr-title', input.title, budget.title, countTokens);
+  const title = textPart('title', '## PR title', 'pr-title', input.title, budget.title, fitter());
+  const fitsDescription = fitter();
   const describe = (max: number) =>
-    textPart('description', '## PR description', 'pr-description', input.description ?? '', max, countTokens);
+    textPart('description', '## PR description', 'pr-description', input.description ?? '', max, fitsDescription);
   let description = describe(budget.description);
-  const linkIssue = (max: number) => issuePart(input, max, budget.issueTitle, countTokens);
+  const fitsIssue = fitter();
+  const linkIssue = (max: number) => issuePart(input, max, budget.issueTitle, fitsIssue);
   let issue = linkIssue(budget.issue);
-  const intent = input.intent ? intentPart(input.intent, budget.intent, countTokens) : EMPTY_PART;
-  const blast = input.blast ? blastPart(input.blast, budget.blast, countTokens) : { ...EMPTY_PART, files: [] };
-  let files = fitFiles(input, budget.files, countTokens);
+  const intent = input.intent ? intentPart(input.intent, budget.intent, fitter()) : EMPTY_PART;
+  const blast = input.blast ? blastPart(input.blast, budget.blast, fitter()) : { ...EMPTY_PART, files: [] };
+  let files = fitFiles(input, budget.files, fitter());
 
   const user = (documents: string[]) =>
     [
@@ -499,51 +622,89 @@ export function buildBriefRequest(
     ]
       .filter((block): block is string => block !== null)
       .join('\n\n');
-  const size = (documents: string[]) => fixed + countTokens(user(documents));
+  /** The real count of the whole request. */
+  const size = (documents: string[]) => fixed + count(user(documents));
+  const fitsTotal = fitter();
+  const fitsAll = (documents: string[]) => fitsTotal(user(documents), budget.total - fixed);
 
   // AC-42: the issue text, then the description, each shrunk until it fits or is gone.
-  while (issue.block !== null && size([]) > budget.total) {
-    issue = linkIssue(countTokens(issue.block) - (size([]) - budget.total));
+  while (issue.block !== null && !fitsAll([])) {
+    issue = linkIssue(count(issue.block) - (size([]) - budget.total));
   }
-  while (description.block !== null && size([]) > budget.total) {
-    description = describe(countTokens(description.block) - (size([]) - budget.total));
+  while (description.block !== null && !fitsAll([])) {
+    description = describe(count(description.block) - (size([]) - budget.total));
   }
-  while (files.length && size([]) > budget.total) files = files.slice(0, -1);
-  if (size([]) > budget.total) throw new BriefTooLargeError();
+  while (files.length && !fitsAll([])) files = files.slice(0, -1);
+  if (!fitsAll([])) throw new BriefTooLargeError();
 
   const blocks: string[] = [];
   const sent: string[] = [];
   const room = budget.total - size([]);
+  const fitsBlock = fitter();
+  const fitsSection = fitter();
   let skipped = 0;
   for (const document of input.documents ?? []) {
     const block = documentBlock(document);
-    // The block alone first, so that the whole request is not recounted for a document that cannot fit.
+    // The block alone first, so that the whole request is not rebuilt for a document that cannot fit.
     const fits =
-      countTokens(block) <= Math.min(room, budget.documents) &&
-      countTokens(documentsSection([...blocks, block])) <= budget.documents &&
-      size([...blocks, block]) <= budget.total;
+      fitsBlock(block, Math.min(room, budget.documents)) &&
+      fitsSection(documentsSection([...blocks, block]), budget.documents) &&
+      fitsAll([...blocks, block]);
     if (fits) {
       blocks.push(block);
       sent.push(document.path);
     } else skipped += 1;
   }
 
+  // AC-39: the final text is counted for real.
+  const tokens = size(blocks);
+  const parts: [string | null, number][] = [
+    [title.block, budget.title],
+    [description.block, budget.description],
+    [issue.block, budget.issue],
+    [intent.block, budget.intent],
+    [blast.block, budget.blast],
+    [renderFiles(files, input.files.length, input.filesTotal), budget.files],
+    [blocks.length ? documentsSection(blocks) : null, budget.documents],
+  ];
+
   return {
-    messages: [
-      { role: 'system', content: BRIEF_SYSTEM_PROMPT },
-      { role: 'user', content: user(blocks) },
-    ],
-    cuts: [
-      ...title.cuts,
-      ...description.cuts,
-      ...issue.cuts,
-      ...intent.cuts,
-      ...blast.cuts,
-      ...fileCuts(input, files),
-      ...countedCut('documents', 'skipped', 'documents', skipped),
-    ],
-    riskFiles: new Set([...input.files.map((f) => f.path), ...blast.files]),
-    documents: sent,
-    tokens: size(blocks),
+    withinLimits: () =>
+      tokens <= budget.total && parts.every(([block, max]) => block === null || count(block) <= max),
+    request: {
+      messages: [
+        { role: 'system', content: BRIEF_SYSTEM_PROMPT },
+        { role: 'user', content: user(blocks) },
+      ],
+      cuts: [
+        ...title.cuts,
+        ...description.cuts,
+        ...issue.cuts,
+        ...intent.cuts,
+        ...blast.cuts,
+        ...fileCuts(input, files),
+        ...countedCut('documents', 'skipped', 'documents', skipped),
+      ],
+      riskFiles: new Set([...input.files.map((f) => f.path), ...blast.files]),
+      documents: sent,
+      tokens,
+    },
   };
+}
+
+/**
+ * Build the request, deciding from estimates. Should a real count ever disagree,
+ * which a counter that adds up like a tokenizer does not cause, it is built once
+ * more counting every text whole.
+ */
+export function buildBriefRequest(
+  input: BriefRequestInput,
+  countTokens: CountTokens,
+  budget: BriefBudget = BRIEF_BUDGET,
+): BriefRequest {
+  const meter = createMeter(countTokens);
+  const estimated = assemble(input, budget, meter.count, meter.fitter);
+  if (estimated.withinLimits()) return estimated.request;
+  const exact: Fitter = () => (text, max) => meter.count(text) <= max;
+  return assemble(input, budget, meter.count, exact).request;
 }
