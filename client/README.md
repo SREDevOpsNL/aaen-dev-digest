@@ -2,9 +2,9 @@
 
 The DevDigest UI: import repos, browse pull requests, run and read AI reviews,
 and author agents. App Router + React Server/Client components, data via
-**TanStack Query** hooks over the Fastify API. (This is the starter surface;
-course lessons add the Skills, Memory, Eval, Blast/Brief, multi-agent, CI, and
-dashboard screens.)
+**TanStack Query** hooks over the Fastify API. (Course lessons add screens to
+the starter surface; Memory, Eval, multi-agent, CI and dashboard screens are not
+built.)
 
 - **Stack:** Next.js 15 (App Router), React 19, TanStack Query, `next-intl`
   (messages in `messages/<locale>/*.json`), `recharts`, `mermaid`,
@@ -34,7 +34,7 @@ flowchart TD
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)<br/>GET/POST /pulls/:id/brief · GET /pulls/:id/blast-radius"| API
   AGENTS -->|"/agents · /agents/:id"| API
   CTX -->|"GET /repos/:id/context · /repos/:id/context/file<br/>GET/PUT /(agents|skills)/:id/context<br/>POST /repos/:id/refresh"| API
   AGENT -->|"GET/PUT /agents/:id/context"| API
@@ -66,6 +66,13 @@ and is hidden when no repository is in context
 (`src/components/app-shell/hooks/useShellContext.ts`). The agent and skill tabs
 share `src/components/project-context/ContextTab`; the page and the tabs share
 `DocPreview` beside it, which treats document text as untrusted.
+
+### PR Brief on the PR page
+
+The Overview tab of a PR shows the brief, Intent, Blast Radius and Review focus,
+and a focus item or a risk's file opens Files changed at that place. The parts,
+hooks and address parameters are in
+[PR review screens](docs/pr-review-screens.md#overview-pr-brief).
 
 ## Testing
 

@@ -67,6 +67,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/repos/:id/pulls · /repos/:id/pulls/:number<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
+    brief["brief<br/>/pulls/:id/brief"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
@@ -107,6 +108,19 @@ Besides input validation, these answer `422` with a specific code:
 | `path_not_found` | a save adds a path that is not a discoverable `.md` document at `HEAD` (the 500-document listing cap does not apply) |
 | `clone_unavailable` | a save adds a path while the repository's clone cannot be read |
 
+PR Brief serves one stored brief per PR and generates it with at most one model
+request. Error codes, limits and the flow are in
+[docs/pr-brief.md](docs/pr-brief.md).
+
+| Route | What |
+|-------|------|
+| `GET /pulls/:id/brief` | the stored brief and whether it is stale; no model or GitHub call, no write |
+| `POST /pulls/:id/brief` | generate or regenerate; 10 per minute per client |
+
+`GET /pulls/:id` refreshes the stored files, commits and description from
+GitHub when it can, then answers from storage, so they and `head_sha` are of one
+commit. It does not fill `linked_issue`.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):
@@ -132,7 +146,7 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
-(`acme/payments-api`, PR #482, the built-in agents and skills). The HW2 experiment fixture PRs #501 and #502 are added only with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, and only into a disposable database (`devdigest_test`, `devdigest_e2e` or `devdigest_hw2f[_<nonce>]` holding no other repository; `src/db/disposable.ts`). The hermetic e2e runner and CI's browser workflow enable it; the plain `pnpm db:seed` never does.
+(`acme/payments-api`, PR #482 with its patches and a demo PR Brief, the built-in agents and skills). The HW2 experiment fixture PRs #501 and #502 are added only with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, and only into a disposable database (`devdigest_test`, `devdigest_e2e` or `devdigest_hw2f[_<nonce>]` holding no other repository; `src/db/disposable.ts`). The hermetic e2e runner and CI's browser workflow enable it; the plain `pnpm db:seed` never does.
 
 ## Review context (non-obvious)
 

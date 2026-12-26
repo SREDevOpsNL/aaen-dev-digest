@@ -40,18 +40,19 @@ clicking it opens the PR:
 ## PR detail: `/repos/[repoId]/pulls/[number]`
 
 [`pulls/[number]/page.tsx`](../src/app/repos/[repoId]/pulls/[number]/page.tsx)
-keeps its state in the URL: `?tab=overview | findings | diff`, and
-`?trace=<runId>` for the drawer.
+keeps its state in the URL: `?tab=overview | findings | diff`,
+`?trace=<runId>` for the drawer, and `file`, `line` and `commit` for a
+[place in Files changed](#opening-a-file-from-the-brief).
 
 - **Header** (`PrDetailHeader`): title, author, branches, `+/-`, status, and
   "View on GitHub".
   - **`RunReviewDropdown`** starts `POST /pulls/:id/review` for one agent or
     for all enabled agents, then switches to Agent runs.
-- **Overview** (`OverviewTab`): the PR description and the L03 `IntentCard`.
-  The card reads the cached intent (`usePrIntent`), generates one on first
-  open when none exists, and offers Recompute.
+- **Overview** (`OverviewTab`): the [PR Brief block](#overview-pr-brief), the
+  L03 `IntentCard`, the Blast Radius card and the PR description.
 - **Files changed** (`DiffTab`): the patch viewer. It shows GitHub
-  review-comment threads, plus a composer while the PR is open.
+  review-comment threads, plus a composer while the PR is open, and opens the
+  place the address names.
 - **Agent runs** (`FindingsTab`), from top to bottom:
   1. **Live review** (`RunStatus`): SSE logs for runs still `running`
      (`usePrActiveRuns` plus `useRunEvents`), with Cancel and Open trace.
@@ -80,6 +81,57 @@ keeps its state in the URL: `?tab=overview | findings | diff`, and
     stored in its trace but not shown in the drawer);
   - tool calls, raw output, and the full log.
 
+## Overview: PR Brief
+
+What the server does is in
+[server PR Brief](../../server/docs/pr-brief.md). Top to bottom:
+
+| Part | Component | Shows |
+| --- | --- | --- |
+| Banner | `PrBrief/BriefBanner` | Generate or Regenerate; the summary, model, time, duration, tokens and cost ("cost unknown" when `null`); stale reasons; the demo mark; the newest review's verdict and score, labelled (`LatestReview`); inputs used or missing, documents sent, cuts and removals (`BriefNotes`). |
+| Left column | `IntentCard`, then `PrBrief/RiskAreas` | The cached intent (`usePrIntent`; derived on first open when none exists, with Recompute), then each risk with severity and files. |
+| Right column | `BlastRadiusCard` | Counts and changed symbols with callers from `GET /pulls/:id/blast-radius`; missing or partial data is said with its reason. |
+| Full width | `PrBrief/ReviewFocus` | The places to read first, as `file:line` buttons. |
+| Last | `OverviewTab` | The PR description. |
+
+The two columns stack on a narrow screen. Risk areas and Review focus appear
+only with a stored brief.
+
+- **Hooks** (`src/lib/hooks/brief.ts`): `usePrBrief`, `useGenerateBrief`,
+  `usePrBlast`. Only a click starts a generation.
+- The button is disabled while a generation runs, and while an intent request
+  started from this page runs (`useIntentRunning`).
+- A failure shows the client's own message for the error code, a retry, and the
+  previous brief. Model text is rendered as plain text.
+- **A replaced snapshot:** when a generation reports that the stored files
+  changed, the page reloads the PR detail first, then the brief, blast and
+  intent (`reloadSnapshot`).
+
+## Opening a file from the brief
+
+`src/lib/diff-target.ts` reads and builds `?tab=diff&file=&line=&commit=`. A
+focus item pushes all of them, so Back returns to Overview; a risk's file has
+only `file`. Changing tabs by hand removes them.
+
+Every activation first reads the brief view and, if its `snapshot_sha` is not
+the loaded head SHA, reloads the PR detail before opening
+(`useOpenDiffTarget`). If that reload fails, nothing opens.
+
+| Case | Result |
+| --- | --- |
+| Valid line | The file opens whatever its size, is outlined, and the line is highlighted and scrolled to the middle. |
+| Risk's file, in the diff | The file opens with its header scrolled into view. |
+| Risk's file, not in the diff | "File not in this PR's diff"; the page stays on Overview. |
+| Opened link whose file is not in the diff | The same notice at the top of Files changed. |
+| Line no longer in the diff | The file header, with a notice. |
+| `commit` differs from the shown head, line still found | The line, with a notice that the link is for an older commit. |
+
+The values come from the address, so they are untrusted: file and line are only
+matched against the shown diff, and `commit` is only compared, never shown or
+sent. Row numbering and the row finder are shared with the server
+(`@devdigest/shared`, `contracts/diff-lines.ts`); a
+`\ No newline at end of file` row has no number.
+
 ## Findings panel and cards
 
 `FindingsPanel` ([`[number]/_components/FindingsPanel/`](../src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx))
@@ -106,10 +158,12 @@ The acceptance criteria for the filter live in
 ## Tests
 
 Most component folders above have their own `*.test.tsx` (including
-`IntentCard`). `FilterBar`, `DiffTab`, `FindingsTab`, `OverviewTab`, and
-`PrDetailHeader` do not yet. The
+`IntentCard`, `PrBrief`, `BlastRadiusCard`, `OverviewTab` and `DiffTab`), and
+`page.test.tsx` covers opening a place through the real page. `FilterBar`,
+`FindingsTab`, and `PrDetailHeader` do not yet. The
 seeded browser journeys are e2e flows:
 
 - `04`: Review runs and the severity filter.
 - `05`: Files changed.
 - `07a`: the Timeline findings preview.
+- `16`: the demo PR Brief and opening a Review focus line.

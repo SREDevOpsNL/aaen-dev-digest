@@ -29,6 +29,7 @@ Its current operational capabilities centre on:
 - deriving and caching each PR's intent and giving it to reviewers as context;
 - attaching a repository's Markdown documents to agents and skills and giving
   them to reviewers as project context;
+- writing a PR brief (summary, risks, lines to read first) from prepared facts;
 - executing one or all enabled AI reviewer configurations;
 - grounding findings against actual changed lines;
 - persisting reviews, findings, run status, and execution traces;
@@ -81,7 +82,8 @@ flowchart TB
 ```
 
 “Local-first” describes ownership and placement of application state. It does
-not mean inference is local or that reviewed code never leaves the machine.
+not mean inference is local or that reviewed code never leaves the machine. The
+[PR brief](#8-pr-brief) sends prepared facts and no patch text.
 
 ## Solution structure
 
@@ -114,7 +116,8 @@ The active modules are:
 - agents;
 - reviews and runs;
 - repository intelligence;
-- [project context](../../server/src/modules/project-context/README.md).
+- [project context](../../server/src/modules/project-context/README.md);
+- [PR brief](../../server/docs/pr-brief.md).
 
 ## Runtime request path
 
@@ -216,7 +219,7 @@ The PR-list endpoint is local-first:
 1. Resolve the repository in the current workspace.
 2. If a GitHub client can be constructed, fetch PR metadata and upsert it.
 3. Backfill missing file/addition/deletion statistics from PR detail, capped per
-   list request.
+   list request, only for PRs with no stored snapshot.
 4. Read persisted PR rows and latest review scores.
 5. Derive the display status.
 
@@ -234,9 +237,13 @@ a review. Although Settings stores `polling_interval_min`, the current client
 does not read it and the server has no background PR-polling scheduler; the
 60-second page refetch is hard-coded.
 
-Opening a PR refreshes its body, commits, file list, patch fragments, and stats
-from GitHub. If GitHub is unavailable, the endpoint reconstructs a response from
-persisted rows.
+Opening a PR refreshes its **snapshot** (body, commits, files, patch fragments
+and stats of one commit, `pull_requests.snapshot_sha`) and then answers from
+storage, so it also answers without GitHub. A snapshot is stored as one change,
+and only if the head SHA is the same before and after the read. The list sync
+and polling move only the known head; while the two differ, the stored files are
+known to be out of date. The rules are in
+[PR brief → snapshot](../../server/docs/pr-brief.md#the-snapshot-the-brief-stands-on).
 
 ### 5. Review dispatch
 
@@ -273,6 +280,16 @@ that fit the token budget, and records the outcome in the run trace. An
 unreadable clone means a review without them; experiment runs load none. The
 rules are in
 [review runs → project context](../../server/docs/review-runs.md#project-context).
+
+### 8. PR brief
+
+The brief is separate from review runs and starts only on a click. The server
+takes an agreeing snapshot (refreshing once if needed), gathers the cached
+intent, index-only blast data, the linked issue and attached documents, and
+`reviewer-core` turns them into one request of at most 8,000 tokens with no
+patch text. The answer's files and lines are checked, and the latest brief is
+stored in `pr_brief`. The full flow is in
+[PR brief](../../server/docs/pr-brief.md).
 
 ## Review-engine architecture
 
@@ -455,7 +472,7 @@ The primary tabs are:
 
 | View | Responsibility |
 | --- | --- |
-| Overview | PR description and high-level metadata. |
+| Overview | PR brief, Intent and Blast Radius cards, Review focus and the PR description. |
 | Findings | Review summaries, grounded findings, local accept/dismiss actions, live status, history, and trace access. |
 | Files changed | Patch rendering plus live GitHub review-comment threads and comment composer. |
 
@@ -497,6 +514,7 @@ calls GitHub and does not persist a second local comment copy.
 | Conventions | `GET /repos/:id/conventions`, `POST /repos/:id/conventions/extract`, `POST /repos/:id/conventions/skill`, `PATCH/DELETE /conventions/:id` |
 | Project context | `GET /repos/:id/context`, `GET /repos/:id/context/file`, `GET/PUT /agents/:id/context`, `GET/PUT /skills/:id/context` |
 | PR intent | `GET /pulls/:id/intent` (cache only), `POST /pulls/:id/intent` (first-open generation), `POST /pulls/:id/intent/recompute`; the POSTs are rate-limited |
+| PR brief | `GET /pulls/:id/brief` (stored only), `POST /pulls/:id/brief` (generate, rate-limited) |
 | Experiments (HW2, opt-in) | `GET /experiments/identity`, `GET /experiments/endpoints`, `POST /experiments/runs`, `GET /experiments/slots/:slotId`; 404 unless the server runs with a complete experiment configuration (disposable stack only) |
 | Reviews | `POST /pulls/:id/review`, review/finding reads and actions |
 | Runs | Active/history reads, cancel/delete, SSE events, and persisted trace |
@@ -522,6 +540,7 @@ Operational table groups include:
 | Skills and conventions | `skills`, `skill_versions`, `agent_skills`, `conventions` |
 | Project context | `agent_context_docs`, `skill_context_docs` (paths only; bodies stay in the clone and in run traces) |
 | Reviews | `reviews`, `findings`, `pr_intent` (intent cache) |
+| PR brief | `pr_brief` (latest brief per PR); `pull_requests.snapshot_sha`, `snapshot_started_at`, `head_synced_at` |
 | Execution | `agent_runs`, `run_traces`, `jobs` |
 | Repo intelligence | `repo_index_state`, `file_edges`, `file_facts`, `file_rank`, `repo_map_cache`, plus indexed symbol/reference storage |
 

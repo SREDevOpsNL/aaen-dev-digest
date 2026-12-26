@@ -34,13 +34,22 @@ feeding it — `skills` (L02), `memory` (L07), `specs` (L05), `callers` — plus
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 
+## PR Brief
+
+A second, separate path: `generateBrief` (`src/brief/`) turns facts the server
+prepared into one bounded model request and checks the answer against real files
+and lines. It never receives patch text. See
+[review engine](docs/review-engine.md#pr-brief-spec-07).
+
 ## Public API
 
 Exported from `src/index.ts`: `assemblePrompt` / `renderSkillsSection` /
 `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
-`reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
+`reduce`; for the PR Brief `generateBrief`, `buildBriefRequest`,
+`checkBriefAnswer` and their limits; and `sendSingleRequest`, the one-request
+transport the server's adapters share. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
 ## Testing

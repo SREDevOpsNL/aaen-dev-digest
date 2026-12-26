@@ -1,6 +1,6 @@
 # PR Why + Risk Brief
 
-**Spec ID:** SPEC-07 · **Status:** approved · **Supersedes:** —
+**Spec ID:** SPEC-07 · **Status:** implemented · **Supersedes:** —
 **Packages touched:** server (new brief capability, existing PR import code, model adapters, demo seed), client, shared contracts (`@devdigest/shared`, both copies, including the adapter contract), e2e. Probably reviewer-core too, for the one-request rule on OpenRouter; the plan confirms it.
 **Related:** [preparation notes](../docs/plans/L05-homework-pr-brief-prep.md) (this spec wins where they differ) · [SPEC-03 Intent](03-intent-layer.md) · [SPEC-05 Blast Radius](05-blast-radius.md) · [SPEC-06 Project Context](06-project-context.md) · [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) row "PR brief card" (Scaffolded today)
 
@@ -393,3 +393,4 @@ None.
 - 2026-12-25: First draft, from the preparation notes, the design screenshots, the 37 round-1 answers and the human's changes to them (line targets, one request, snapshot agreement, budget cuts, risk paths, demo patches).
 - 2026-12-25: Three edits from the human's review. (1) The open question is closed: Generate does not ask GitHub for the current head when the stored snapshot agrees (AC-96, known limits). (2) The page shows a snapshot that Generate refreshed (AC-108, AC-109). (3) A link carries the brief's commit and warns when the line may have moved (AC-63 extended, AC-110 to AC-112). Existing AC numbers are unchanged, so the new ones are out of order in their sections.
 - 2026-12-25: Approved by the human, with the three edits above.
+- 2026-12-26: Status set to `implemented`; no criterion changed.

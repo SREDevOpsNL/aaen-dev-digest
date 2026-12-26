@@ -61,14 +61,15 @@ flow, read
 | Finding disposition | Operational | Findings can be accepted or dismissed locally. |
 | Inline GitHub comments | Operational | Comments authored in the Files view are read from and posted directly to GitHub; they are not a local comment mirror. |
 | Offline read degradation | Partial | Persisted repositories, PRs, and review history remain viewable, but cloning, fresh GitHub sync, comments, and LLM review require their external services. |
-| Blast Radius | Operational | API and MCP only; there is no UI. `GET /pulls/:id/blast-radius` and the `devdigest-mcp` tool `get_blast_radius` report a PR's changed symbols, direct callers, endpoints and unindexed files from the `repo-intel` index only, with no LLM call. Reviews still use only caller signatures, repo map and a high-rank note. Evidence: [`docs/plans/L04-homework-evidence.md`](../plans/L04-homework-evidence.md). |
+| PR Why + Risk Brief | Operational | The PR Overview tab generates on click, stores and shows one brief per PR: summary, up to 5 risks with files, and up to 8 Review focus items that open the line in Files changed. One generation sends at most one request to the `risk_brief` model, at most 8,000 input tokens, written from prepared facts and never from diff code; unknown files and lines in the answer are removed or moved. Staleness, missing and cut inputs are shown. Limits: only the stored files (at most 100); OpenAI and Anthropic briefs show cost unknown; a fenced or invalid answer fails with no second request. The quality of its advice has not been evaluated. Details and further limits: [PR Brief](../../server/docs/pr-brief.md). |
+| Blast Radius | Operational | A card on the PR Overview tab, the API and MCP. `GET /pulls/:id/blast-radius` and the `devdigest-mcp` tool `get_blast_radius` report a PR's changed symbols, direct callers, endpoints and unindexed files from the `repo-intel` index only, with no LLM call. Reviews still use only caller signatures, repo map and a high-rank note. Evidence: [`docs/plans/L04-homework-evidence.md`](../plans/L04-homework-evidence.md). |
 
 ## Partially wired or scaffolded capabilities
 
 | Capability | Verified implementation state | Boundary conclusion |
 | --- | --- | --- |
 | Persistent memory / RAG | Tables, vector-oriented schema, embedder wiring, trace fields, and a prompt slot exist. The studio executor does not retrieve memory or pass it to `reviewer-core`. | Not operational. `EMBEDDINGS_ENABLED=true` alone does not make it operational. |
-| PR brief card (blast radius, risks, history, smart diff) | Schema/contracts exist, but no registered brief module participates in the current review flow. The Intent part is operational (see above), and Blast Radius is operational on its own over API and MCP; the combined brief card (L05) is not built. | Scaffolded. |
+| Smart Diff and PR history | Contracts exist (`SmartDiff`, `PrHistory`), but no module, route or UI produces them. The PR Brief does not include them. | Scaffolded. |
 | Onboarding generator | Schema and a system prompt exist, but no registered onboarding service/route/UI was verified. | Scaffolded. |
 | Evaluation and conformance | Schema and contracts exist without a registered eval module or current UI workflow. | Scaffolded. |
 | CI export / GitHub Action | CI tables and `reviewer-core` payload helpers exist, but this repository has no active CI runner/export product workflow. | Scaffolded. |
@@ -78,7 +79,7 @@ flow, read
 | Plugins | Installed-plugin schema exists without registered plugin import/export modules or UI. | Scaffolded. |
 | Agent performance dashboard | Trace and run metrics provide raw inputs, but no performance dashboard route or primary UI is registered. | Not operational. |
 | Weekly digest | A `digests` table exists, but no scheduler, digest module, generator, delivery path, or primary UI is registered. | Not operational. |
-| Feature-model settings | Settings can store model choices for system features. Conventions and the PR Intent Layer consume their configured models; the presence of choices for onboarding, risk brief, or conformance does not make those features operational. | Operational configuration surface for two operational and several scaffolded consumers. |
+| Feature-model settings | Settings can store model choices for system features. Conventions, the PR Intent Layer and the PR Brief consume their configured models; the presence of choices for onboarding or conformance does not make those features operational. | Operational configuration surface for three operational and two scaffolded consumers. |
 
 ## Important boundaries and constraints
 
@@ -107,6 +108,11 @@ flow, read
 - GitHub-bound: repository/PR reads, clone authentication, and inline comments.
 - LLM-bound during review: diff, PR description, agent prompt, enabled linked
   skill text, attached project documents, and enabled repository-derived context.
+- LLM-bound during a PR Brief generation: PR title and description, the linked
+  issue's title and text, the cached intent, blast-radius data (symbol, file,
+  endpoint and cron names, caller lines), changed file paths with line counts
+  and usable line numbers, and the documents attached to enabled agents and
+  their skills. No patch text and no review finding is sent.
 
 ### Runtime topology
 
@@ -129,7 +135,6 @@ features without registered modules and an end-to-end path:
 
 - `memory`;
 - `code_chunks`, general `symbols`/`references`, `onboarding`;
-- `pr_brief`;
 - `eval_*`, `conformance_checks`, `composed_reviews`;
 - `ci_installations`, `ci_runs`;
 - `multi_agent_runs`;
