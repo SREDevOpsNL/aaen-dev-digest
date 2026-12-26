@@ -201,6 +201,16 @@ correction. Genuinely cross-package findings belong in
   (`DEFAULT_INTENT_REASONING`), `reviewer-core/src/llm/openrouter.ts`
   (`OpenRouterProvider.completeStructured`).
 
+- **2026-12-26** — Correction to the 2026-10-14 entry on reasoning models:
+  `reasoning: { effort: 'low' }` does not protect every model. OpenRouter lists
+  only `xhigh`, `high` and `none` for `deepseek/deepseek-v4-flash`. Its PR Brief
+  answer on PR #91 stopped at exactly 4,000 output tokens and failed as
+  `invalid_answer`; that reasoning used them up is inferred, not measured.
+  `anthropic/claude-haiku-5.5` lists `low` and answered twice in about 6 s, for
+  $0.0012 each. Before choosing a model for a feature, check both
+  `structured_outputs` and `reasoning.supported_efforts` in
+  https://openrouter.ai/api/v1/models.
+
 ## Session Notes
 
 ## Open Questions
