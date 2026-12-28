@@ -29,10 +29,10 @@ export function readStoredBrief(json: unknown): PrBrief | null {
 /** Why a brief no longer matches the PR; empty when fresh (AC-90). */
 export function briefStaleReasons(
   meta: PrBrief['meta'],
-  current: { snapshotSha: string | null; headSha: string; promptVersion: number; fingerprint: string },
+  current: { filesHeadSha: string | null; headSha: string; promptVersion: number; fingerprint: string },
 ): BriefStaleReason[] {
   const reasons: BriefStaleReason[] = [];
-  if (meta.snapshot_sha !== current.snapshotSha) reasons.push('snapshot_changed');
+  if (meta.snapshot_sha !== current.filesHeadSha) reasons.push('snapshot_changed');
   if (meta.snapshot_sha !== current.headSha) reasons.push('head_changed');
   if (meta.prompt_version !== current.promptVersion) reasons.push('prompt_changed');
   if (meta.fingerprint !== current.fingerprint) reasons.push('context_changed');

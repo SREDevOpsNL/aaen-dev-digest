@@ -1,5 +1,5 @@
 {
-  "id": "eb03fd68-327c-406a-9444-42595fe67fd0",
+  "id": "36c9e9fa-c89a-4227-b245-1a56aef73920",
   "prevId": "57a92b6f-7610-4bba-bb04-4104cbe6c1bf",
   "version": "7",
   "dialect": "postgresql",
@@ -571,6 +571,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "files_head_sha": {
+          "name": "files_head_sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_reviewed_sha": {
           "name": "last_reviewed_sha",
           "type": "text",
@@ -619,24 +625,6 @@
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "snapshot_sha": {
-          "name": "snapshot_sha",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "snapshot_started_at": {
-          "name": "snapshot_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "head_synced_at": {
-          "name": "head_synced_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

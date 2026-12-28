@@ -25,7 +25,7 @@ function renderTab(beside?: React.ReactNode) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ brief, blast, prReview }}>
       <Providers>
-        <OverviewTab prId="p1" prBody="Body" reviews={[]} onOpenTarget={onOpenTarget} openProblem={null} />
+        <OverviewTab headSha="aaa111" prId="p1" prBody="Body" reviews={[]} onOpenTarget={onOpenTarget} openProblem={null} />
         {beside}
       </Providers>
     </NextIntlClientProvider>,

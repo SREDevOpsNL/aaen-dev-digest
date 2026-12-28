@@ -419,7 +419,7 @@ correction. Repo-intel remains server-scoped;
   adapter now calls `encode(text, [], [])`, so special-token text is ordinary
   text, never throws, and never switches the process to estimates; only a failed
   encoder load does. (2) A detail refresh now replaces files, commits,
-  description, statistics, `snapshot_sha` and the head in one transaction, and
+  description, statistics, `files_head_sha` and the head in one transaction, and
   only when GitHub reports the same head before and after the read. Evidence:
   `server/src/adapters/tokenizer/index.ts`, `server/src/modules/pulls/snapshot.ts`,
   `server/src/modules/pulls/repository.ts` (`saveSnapshot`).
@@ -445,6 +445,13 @@ correction. Repo-intel remains server-scoped;
   candidate took 6.5 s of blocked event loop for a hostile PR, and 0.8 s with
   segments. Evidence: `createMeter` in `reviewer-core/src/brief/request.ts`,
   `server/test/brief-request.test.ts` (the additivity and work-bound tests).
+
+- **2026-12-25** — A PR list sync can call GitHub's detail endpoint to fill
+  missing diff stats while leaving the stored file paths at an earlier head.
+  A matching file count cannot establish freshness. In tests, measure GitHub
+  calls around the read under test, since setup may perform this extra fetch.
+  Evidence: `server/src/modules/pulls/routes.ts:120` (stats backfill) and
+  `server/test/blast-route.it.test.ts:175` (same-count head change).
 
 ## Decisions
 

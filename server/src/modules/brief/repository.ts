@@ -47,11 +47,11 @@ export class BriefRepository {
       const pull = await lockPullWithDeadline(tx, prId, deadline);
       if (!pull) return { kind: 'gone' };
       const startSha = brief.meta.snapshot_sha;
-      if (pull.headSha === startSha && pull.snapshotSha !== startSha) return { kind: 'unconfirmed' };
+      if (pull.headSha === startSha && pull.filesHeadSha !== startSha) return { kind: 'unconfirmed' };
       const stored = readStoredBrief(await storedJson(tx, prId));
       // The stamp is taken just after the snapshot is read, so a generation of an
       // older snapshot can hold the later one: the current snapshot's brief stays.
-      const storedIsCurrent = stored?.meta.snapshot_sha === pull.snapshotSha && startSha !== pull.snapshotSha;
+      const storedIsCurrent = stored?.meta.snapshot_sha === pull.filesHeadSha && startSha !== pull.filesHeadSha;
       if (stored && (storedIsCurrent || Date.parse(stored.meta.started_at) > Date.parse(brief.meta.started_at))) {
         return { kind: 'superseded', brief: stored, pull };
       }

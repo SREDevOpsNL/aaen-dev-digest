@@ -18,6 +18,11 @@ export const pullRequests = pgTable(
     branch: text('branch').notNull(),
     base: text('base').notNull(),
     headSha: text('head_sha').notNull(),
+    /**
+     * Head SHA the stored snapshot (files, commits, description, statistics)
+     * belongs to; null = unknown, until a detail refresh.
+     */
+    filesHeadSha: text('files_head_sha'),
     lastReviewedSha: text('last_reviewed_sha'),
     additions: integer('additions').notNull().default(0),
     deletions: integer('deletions').notNull().default(0),
@@ -26,8 +31,6 @@ export const pullRequests = pgTable(
     body: text('body'),
     openedAt: timestamp('opened_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
-    /** Head SHA the stored files and commits belong to; null = unknown. */
-    snapshotSha: text('snapshot_sha'),
     /** Start of the detail refresh that stored the snapshot. */
     snapshotStartedAt: timestamp('snapshot_started_at', { withTimezone: true }),
     /** When the list sync or polling last stored a different head SHA. */

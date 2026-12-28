@@ -137,7 +137,7 @@ export class BriefService {
       });
       let running = inflight.get(this.container);
       if (!running) inflight.set(this.container, (running = new Map()));
-      const key = `${prId}:${capture.pull.snapshotSha}:${fingerprint}`;
+      const key = `${prId}:${capture.pull.filesHeadSha}:${fingerprint}`;
       // No `await` from the lookup to the registration.
       const joined = running.get(key);
       ownsRecord = false;
@@ -218,12 +218,12 @@ export class BriefService {
         stale: false,
         stale_reasons: [],
         intent_available: false,
-        snapshot_sha: pr.snapshotSha,
+        snapshot_sha: pr.filesHeadSha,
         snapshot_refreshed: refreshed,
       };
     }
     const reasons = briefStaleReasons(brief.meta, {
-      snapshotSha: pr.snapshotSha,
+      filesHeadSha: pr.filesHeadSha,
       headSha: pr.headSha,
       promptVersion: BRIEF_PROMPT_VERSION,
       fingerprint: briefFingerprint({ title: pr.title, body: pr.body, files }),
@@ -241,7 +241,7 @@ export class BriefService {
       stale: reasons.length > 0,
       stale_reasons: reasons,
       intent_available: intentAvailable,
-      snapshot_sha: pr.snapshotSha,
+      snapshot_sha: pr.filesHeadSha,
       snapshot_refreshed: refreshed,
     };
   }
@@ -361,7 +361,7 @@ export class BriefService {
       risks: answer.risks,
       review_focus: answer.review_focus,
       meta: {
-        snapshot_sha: pull.snapshotSha!,
+        snapshot_sha: pull.filesHeadSha!,
         prompt_version: answer.promptVersion,
         fingerprint,
         started_at: capture.startedAt.toISOString(),
@@ -420,7 +420,7 @@ function toFailure(err: unknown, deadline: RefreshDeadline): BriefFailure {
 /** The view from what the save saw, for when it cannot be read again. */
 function fromOutcome({ brief, pull }: Outcome, refreshed: boolean): PrBriefView {
   const reasons = briefStaleReasons(brief.meta, {
-    snapshotSha: pull.snapshotSha,
+    filesHeadSha: pull.filesHeadSha,
     headSha: pull.headSha,
     promptVersion: BRIEF_PROMPT_VERSION,
     fingerprint: brief.meta.fingerprint,
@@ -431,7 +431,7 @@ function fromOutcome({ brief, pull }: Outcome, refreshed: boolean): PrBriefView 
     stale: reasons.length > 0,
     stale_reasons: reasons,
     intent_available: false,
-    snapshot_sha: pull.snapshotSha,
+    snapshot_sha: pull.filesHeadSha,
     snapshot_refreshed: refreshed,
   };
 }

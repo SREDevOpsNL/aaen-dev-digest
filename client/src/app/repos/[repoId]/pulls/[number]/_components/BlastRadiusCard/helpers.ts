@@ -1,6 +1,6 @@
 import type { BlastRadiusResponse, ChangedSymbol } from "@devdigest/shared";
 
-const REASONS = ["flag_off", "no_data", "index_failed", "index_partial", "no_pr_files"];
+const REASONS = ["flag_off", "no_data", "index_failed", "index_partial", "no_pr_files", "stale_pr_files"];
 
 export function blastReason(reason: string | null): string {
   return reason && REASONS.includes(reason) ? reason : "unknown";

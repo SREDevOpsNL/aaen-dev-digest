@@ -90,7 +90,7 @@ What the server does is in
 | --- | --- | --- |
 | Banner | `PrBrief/BriefBanner` | Generate or Regenerate; the summary, model, time, duration, tokens and cost ("cost unknown" when `null`); stale reasons; the demo mark; the newest review's verdict and score, labelled (`LatestReview`); inputs used or missing, documents sent, cuts and removals (`BriefNotes`). |
 | Left column | `IntentCard`, then `PrBrief/RiskAreas` | The cached intent (`usePrIntent`; derived on first open when none exists, with Recompute), then each risk with severity and files. |
-| Right column | `BlastRadiusCard` | Counts and changed symbols with callers from `GET /pulls/:id/blast-radius`; missing or partial data is said with its reason. |
+| Right column | `BlastRadiusCard` | Counts and changed symbols with callers from `GET /pulls/:id/blast-radius`; missing or partial data is said with its reason. Asked again when the commit on screen changes. |
 | Full width | `PrBrief/ReviewFocus` | The places to read first, as `file:line` buttons. |
 | Last | `OverviewTab` | The PR description. |
 

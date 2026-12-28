@@ -113,7 +113,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       const needStats = rows
         .filter(
           (r) =>
-            r.snapshotSha === null && r.additions === 0 && r.deletions === 0 && r.filesCount === 0,
+            r.filesHeadSha === null && r.additions === 0 && r.deletions === 0 && r.filesCount === 0,
         )
         .slice(0, BACKFILL_LIMIT);
       for (const r of needStats) {
@@ -354,7 +354,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       opened_at: live ? live.opened_at : (row.openedAt?.toISOString() ?? null),
       updated_at: live ? live.updated_at : (row.updatedAt?.toISOString() ?? null),
       // The snapshot: the known head stands in while its origin is unknown.
-      head_sha: row.snapshotSha ?? row.headSha,
+      head_sha: row.filesHeadSha ?? row.headSha,
       additions: row.additions,
       deletions: row.deletions,
       files_count: row.filesCount,

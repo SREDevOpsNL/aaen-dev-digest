@@ -238,7 +238,7 @@ does not read it and the server has no background PR-polling scheduler; the
 60-second page refetch is hard-coded.
 
 Opening a PR refreshes its **snapshot** (body, commits, files, patch fragments
-and stats of one commit, `pull_requests.snapshot_sha`) and then answers from
+and stats of one commit, `pull_requests.files_head_sha`) and then answers from
 storage, so it also answers without GitHub. A snapshot is stored as one change,
 and only if the head SHA is the same before and after the read. The list sync
 and polling move only the known head; while the two differ, the stored files are
@@ -540,7 +540,7 @@ Operational table groups include:
 | Skills and conventions | `skills`, `skill_versions`, `agent_skills`, `conventions` |
 | Project context | `agent_context_docs`, `skill_context_docs` (paths only; bodies stay in the clone and in run traces) |
 | Reviews | `reviews`, `findings`, `pr_intent` (intent cache) |
-| PR brief | `pr_brief` (latest brief per PR); `pull_requests.snapshot_sha`, `snapshot_started_at`, `head_synced_at` |
+| PR brief | `pr_brief` (latest brief per PR); `pull_requests.files_head_sha`, `snapshot_started_at`, `head_synced_at` |
 | Execution | `agent_runs`, `run_traces`, `jobs` |
 | Repo intelligence | `repo_index_state`, `file_edges`, `file_facts`, `file_rank`, `repo_map_cache`, plus indexed symbol/reference storage |
 

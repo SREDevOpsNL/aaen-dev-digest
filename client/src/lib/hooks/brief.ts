@@ -31,9 +31,13 @@ export function usePrBrief(prId: string | null | undefined) {
   });
 }
 
-export function usePrBlast(prId: string | null | undefined) {
+/**
+ * Blast data of the commit on screen. A detail refresh can replace the stored
+ * files just after this was read, so another head asks again.
+ */
+export function usePrBlast(prId: string | null | undefined, headSha: string) {
   return useQuery({
-    queryKey: blastKey(prId),
+    queryKey: [...blastKey(prId), headSha],
     queryFn: () => api.get<BlastRadiusResponse>(`/pulls/${prId}/blast-radius`),
     enabled: !!prId,
   });

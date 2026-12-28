@@ -168,7 +168,7 @@ export function saveSnapshot(
         additions: detail.additions,
         deletions: detail.deletions,
         filesCount: detail.files_count,
-        snapshotSha: headSha,
+        filesHeadSha: headSha,
         snapshotStartedAt: startedAt,
         ...(syncedSince ? {} : { headSha }),
       })
@@ -248,7 +248,7 @@ export async function backfillStats(
   const updated = await db
     .update(t.pullRequests)
     .set(stats)
-    .where(and(eq(t.pullRequests.id, prId), isNull(t.pullRequests.snapshotSha)))
+    .where(and(eq(t.pullRequests.id, prId), isNull(t.pullRequests.filesHeadSha)))
     .returning({ id: t.pullRequests.id });
   return updated.length > 0;
 }

@@ -21,7 +21,7 @@ function renderCard(data: BlastRadiusResponse) {
   render(
     <NextIntlClientProvider locale="en" messages={{ blast }}>
       <Providers>
-        <BlastRadiusCard prId="p1" />
+        <BlastRadiusCard prId="p1" headSha="aaa111" />
       </Providers>
     </NextIntlClientProvider>,
   );
@@ -31,6 +31,30 @@ const counts = () =>
   screen.getAllByRole("definition").map((d, i) => `${d.textContent} ${screen.getAllByRole("term")[i]!.textContent}`);
 
 describe("BlastRadiusCard", () => {
+  it("asks again when a detail refresh brings another commit", async () => {
+    let refreshed = false;
+    fakeApi({
+      "GET /pulls/p1/blast-radius": () =>
+        refreshed
+          ? makeBlast()
+          : makeBlast({ degraded: true, reason: "stale_pr_files", index: null, pr_files_incomplete: true }),
+    });
+    const card = (headSha: string) => (
+      <NextIntlClientProvider locale="en" messages={{ blast }}>
+        <Providers>
+          <BlastRadiusCard prId="p1" headSha={headSha} />
+        </Providers>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(card("aaa111"));
+    expect(await screen.findByText(/not from the PR's current commit/)).toBeInTheDocument();
+
+    refreshed = true;
+    rerender(card("bbb222"));
+    expect(await screen.findByRole("button", { name: "Show changed symbols" })).toBeInTheDocument();
+    expect(screen.queryByText(/not from the PR's current commit/)).not.toBeInTheDocument();
+  });
+
   it("counts symbols, callers, endpoints and distinct cron jobs, and expands to callers as text", async () => {
     renderCard(makeBlast());
     await screen.findByRole("button", { name: "Show changed symbols" });
@@ -50,6 +74,7 @@ describe("BlastRadiusCard", () => {
     ["no_data", "the repository is not indexed"],
     ["index_failed", "the last index run did not complete"],
     ["no_pr_files", "the PR's files are not loaded"],
+    ["stale_pr_files", "the stored files are not from the PR's current commit"],
   ] as const)("says why the data is missing (%s) and shows no zero counts", async (reason, text) => {
     renderCard(
       makeBlast({

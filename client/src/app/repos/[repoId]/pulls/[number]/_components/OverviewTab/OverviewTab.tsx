@@ -12,6 +12,7 @@ import { s } from "./styles";
 
 interface OverviewTabProps {
   prId: string | null | undefined;
+  headSha: string;
   prBody: string | null | undefined;
   reviews: readonly ReviewRecord[];
   onOpenTarget: (target: DiffTarget) => void;
@@ -19,7 +20,7 @@ interface OverviewTabProps {
 }
 
 /** The brief banner; Intent with Risk areas beside Blast Radius; Review focus; description. */
-export function OverviewTab({ prId, prBody, reviews, onOpenTarget, openProblem }: OverviewTabProps) {
+export function OverviewTab({ prId, headSha, prBody, reviews, onOpenTarget, openProblem }: OverviewTabProps) {
   const query = usePrBrief(prId);
   const brief = query.data?.state === "ready" ? query.data.brief : null;
 
@@ -34,7 +35,7 @@ export function OverviewTab({ prId, prBody, reviews, onOpenTarget, openProblem }
               {brief && <RiskAreas risks={brief.risks} onOpenTarget={onOpenTarget} problem={openProblem} />}
             </div>
             <div style={s.column}>
-              <BlastRadiusCard prId={prId} />
+              <BlastRadiusCard prId={prId} headSha={headSha} />
             </div>
           </div>
           {brief && (

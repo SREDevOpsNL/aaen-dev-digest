@@ -299,7 +299,7 @@ d('PR Brief (Testcontainers pg)', () => {
         branch: 'feat/x',
         base: 'main',
         headSha: HEAD,
-        snapshotSha: opts.snapshot === undefined ? HEAD : opts.snapshot,
+        filesHeadSha: opts.snapshot === undefined ? HEAD : opts.snapshot,
         filesCount: opts.filesCount ?? files.length,
         body: opts.body === undefined ? 'Limits requests.' : opts.body,
       })

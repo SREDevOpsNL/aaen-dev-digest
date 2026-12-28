@@ -9,9 +9,9 @@ import { blastReason, blastUnavailable, cronJobCount, downstreamOf, isPartial } 
 import { s } from "./styles";
 
 /** What the changed code reaches, from the repository index. No model call. */
-export function BlastRadiusCard({ prId }: { prId: string }) {
+export function BlastRadiusCard({ prId, headSha }: { prId: string; headSha: string }) {
   const t = useTranslations("blast");
-  const query = usePrBlast(prId);
+  const query = usePrBlast(prId, headSha);
 
   let body: React.ReactNode;
   if (query.data) body = <Blast blast={query.data} />;

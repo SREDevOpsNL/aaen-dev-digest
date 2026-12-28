@@ -7,7 +7,8 @@
  * assert they stay at zero; the positive controls at the end show that each
  * recorder is really the one the app uses, so "zero" is not vacuous.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { MockGitHubClient } from "../src/adapters/mocks.js";
+import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { BlastRadiusResponse, type CodeIndex, type Embedder, type GitHubClient, type LLMProvider } from '@devdigest/shared';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
@@ -92,6 +93,7 @@ d('GET /pulls/:id/blast-radius (Testcontainers pg)', () => {
         branch: `feat/${number}`,
         base: 'main',
         headSha: `head${number}`,
+        filesHeadSha: files.length ? `head${number}` : null,
         filesCount: opts.filesCount ?? files.length,
         status: 'open',
       })
@@ -159,6 +161,74 @@ d('GET /pulls/:id/blast-radius (Testcontainers pg)', () => {
     expect(body.summary).toContain('Impact unknown for 1 changed source file not in the index');
     expect(body.elapsed_ms).toBeGreaterThanOrEqual(0);
     expect(calls.slice(before)).toEqual([]);
+  });
+
+  it('requires a detail refresh for legacy files with no recorded head', async () => {
+    const repo = await newRepo();
+    const pr = await newPr(repo.id, [], { filesCount: 1 });
+    await pg.handle.db.insert(t.prFiles).values({ prId: pr.id, path: 'src/legacy.ts' });
+
+    const body = BlastRadiusResponse.parse((await get(pr.id)).json());
+    expect(body).toMatchObject({ degraded: true, reason: 'stale_pr_files', index: null, files_not_indexed: [] });
+  });
+
+  it('rejects a previous head with the same file count until PR detail refreshes the paths', async () => {
+    const repo = await newRepo();
+    const pr = await newPr(repo.id, [], { filesCount: 1 });
+    const github = new MockGitHubClient();
+    const detail = await github.getPullRequest(repo, pr.number);
+    const list = vi.spyOn(github, 'listPullRequests');
+    const load = vi.spyOn(github, 'getPullRequest');
+    const client = vi.spyOn(app.container, 'github').mockResolvedValue(github);
+    const radius = vi.spyOn(app.container.repoIntel, 'getBlastRadius');
+    const readBlast = async () => {
+      const before = calls.length;
+      const githubCalls = client.mock.calls.length;
+      const result = BlastRadiusResponse.parse((await get(pr.id)).json());
+      expect(client).toHaveBeenCalledTimes(githubCalls);
+      expect(calls.slice(before)).toEqual([]);
+      return result;
+    };
+    const sync = async (head: string, path: string) => {
+      const current = {
+        ...detail, head_sha: head, files_count: 1, commits: [],
+        files: [{ path, additions: 1, deletions: 0, patch: null }],
+      };
+      list.mockResolvedValue([current]);
+      load.mockResolvedValue(current);
+      const synced = await app.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` });
+      expect(synced.statusCode).toBe(200);
+    };
+    const open = async () => {
+      const res = await app.inject({ method: 'GET', url: `/pulls/${pr.id}` });
+      expect(res.statusCode).toBe(200);
+    };
+    try {
+      await sync('first', 'src/old.ts');
+      await open();
+      expect((await readBlast()).files_not_indexed).toEqual(['src/old.ts']);
+
+      await sync('second', 'src/new.ts');
+      const stale = await readBlast();
+      expect(stale).toMatchObject({
+        degraded: true, reason: 'stale_pr_files', pr_files_incomplete: true,
+        index: null, changed_symbols: [], downstream: [], files_not_indexed: [],
+      });
+      expect(stale.summary).toMatch(/refresh/i);
+      expect(radius).toHaveBeenCalledTimes(1);
+
+      await open();
+      const fresh = await readBlast();
+      expect(fresh).toMatchObject({
+        degraded: false, reason: null, pr_files_incomplete: false, files_not_indexed: ['src/new.ts'],
+      });
+      expect(radius).toHaveBeenLastCalledWith(repo.id, ['src/new.ts'], { indexOnly: true });
+    } finally {
+      list.mockRestore();
+      load.mockRestore();
+      client.mockRestore();
+      radius.mockRestore();
+    }
   });
 
   it("answers 404 for another workspace's PR", async () => {

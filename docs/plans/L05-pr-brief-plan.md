@@ -832,3 +832,11 @@ On 2026-12-26 the human approved one extra round, beyond the two fix rounds, to 
 
 - **D6 and AC-97:** a finished brief also does not replace a stored brief that belongs to the current snapshot. The spec wording was changed to match.
 - **"No timing assertion in a default test":** one exception, the linear-time test of the closing-keyword expression in `server/test/intent-helpers.test.ts`. Its limit is 2 s; the old expression took about 11 s and the new one takes under 1 ms.
+
+### Amendment after merging `main` (2026-12-28)
+
+[#111](https://github.com/SREDevOpsNL/aaen-dev-digest/pull/111) merged first and added the same fact under another name. The human approved bringing the branch up to date.
+
+- **D1:** the column is `pull_requests.files_head_sha`, from migration `0014_pr_files_head_sha`, instead of `snapshot_sha`. Wherever this plan names the column `snapshot_sha`, read `files_head_sha`. The API field `snapshot_sha` keeps its name. T1's migration is now `0015` and adds only `snapshot_started_at` and `head_synced_at`.
+- **D2:** `refreshSnapshot` replaces the detail refresh of #111. It stores the files and their head in one transaction too, and also orders overlapping refreshes and syncs.
+- **Blast route:** it keeps the new reason `stale_pr_files` when the stored files are not of the known head, and the Blast Radius card shows it (AC-21). A generation reads blast data only for a snapshot that agrees, so the brief never stores this reason. The card asks again when the commit on screen changes: otherwise a request that ran just before a detail refresh would keep saying "stale".

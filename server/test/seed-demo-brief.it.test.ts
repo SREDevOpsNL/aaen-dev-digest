@@ -85,7 +85,7 @@ d('seed: the demo PR brief (Testcontainers pg)', () => {
     const parsed = PrBrief.parse(brief);
     expect(parsed.meta).toMatchObject({
       demo: true,
-      snapshot_sha: pr.snapshotSha,
+      snapshot_sha: pr.filesHeadSha,
       prompt_version: BRIEF_PROMPT_VERSION,
       cost_usd: null,
       inputs: {
@@ -147,7 +147,7 @@ d('seed: the demo PR brief (Testcontainers pg)', () => {
     });
 
     it.each([
-      ['the files are of unknown origin', { snapshotSha: null }],
+      ['the files are of unknown origin', { filesHeadSha: null }],
       ['the head has moved', { headSha: 'moved' }],
     ])('adds none when %s', async (_label, set) => {
       await removeBrief();
@@ -155,7 +155,7 @@ d('seed: the demo PR brief (Testcontainers pg)', () => {
       await setPr(set);
       await seed(db());
       expect((await demo()).brief).toBeUndefined();
-      await setPr({ headSha: pr.headSha, snapshotSha: pr.snapshotSha });
+      await setPr({ headSha: pr.headSha, filesHeadSha: pr.filesHeadSha });
     });
 
     it('adds none when a line of it is not in the stored files, and leaves them without patches', async () => {

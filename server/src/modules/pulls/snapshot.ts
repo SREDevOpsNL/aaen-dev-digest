@@ -5,7 +5,7 @@ import { saveSnapshot, takeRefreshStart, type RefreshDeadline } from './reposito
 
 /**
  * A PR's snapshot is its stored files, patches, commits, description and
- * statistics, all of one commit (`snapshot_sha`). This is the one way GitHub's
+ * statistics, all of one commit (`files_head_sha`). This is the one way GitHub's
  * detail replaces it.
  */
 
@@ -27,8 +27,8 @@ export interface SnapshotRefresh {
 }
 
 /** Whether the stored files are known to belong to the known head. */
-export function snapshotAgrees(pr: { snapshotSha: string | null; headSha: string }): boolean {
-  return pr.snapshotSha !== null && pr.snapshotSha === pr.headSha;
+export function snapshotAgrees(pr: { filesHeadSha: string | null; headSha: string }): boolean {
+  return pr.filesHeadSha !== null && pr.filesHeadSha === pr.headSha;
 }
 
 /** Reads of one refresh: the first one, and one more if the head moved. */

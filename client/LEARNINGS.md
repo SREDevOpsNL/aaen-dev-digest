@@ -91,6 +91,15 @@ correction. Genuinely cross-package findings belong in
   `client/src/app/repos/[repoId]/pulls/[number]/page.tsx`,
   `client/node_modules/@tanstack/query-core/src/queryClient.ts` (`refetchQueries`).
 
+- **2026-12-28** — `GET /pulls/:id` replaces the stored files, while the blast
+  route only reads them. When a cached PR is opened again after its head moved,
+  both requests run at once, and the blast answer is `stale_pr_files` although
+  the refresh ends a moment later. A query that depends on what another request
+  refreshes needs the head SHA in its key; invalidating by the shorter prefix
+  still works. Evidence: `usePrBlast` in `client/src/lib/hooks/brief.ts` and
+  "asks again when a detail refresh brings another commit" in
+  `BlastRadiusCard.test.tsx`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes

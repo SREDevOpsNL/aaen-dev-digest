@@ -96,6 +96,12 @@ describe('toBlastResponse', () => {
     expect(out.reason).toBe('index_failed');
   });
 
+  it('marks a stale snapshot incomplete even when the file counts agree', () => {
+    const out = BlastRadiusResponse.parse(noPrFilesResponse(ctx, 'stale_pr_files'));
+    expect(out).toMatchObject({ degraded: true, reason: 'stale_pr_files', pr_files_incomplete: true });
+    expect(out.summary).toMatch(/refresh/i);
+  });
+
   it('no_pr_files: degraded, and tells the user to open the PR once', () => {
     const out = noPrFilesResponse({ storedFiles: 0, prFilesCount: 4, elapsedMs: 0.4 });
     expect(BlastRadiusResponse.parse(out)).toEqual(out);

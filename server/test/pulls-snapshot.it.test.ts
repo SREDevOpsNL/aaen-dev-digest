@@ -204,7 +204,7 @@ d('PR snapshot (Testcontainers pg)', () => {
         branch: 'feat/x',
         base: 'main',
         headSha: 'sha-a',
-        snapshotSha: opts.snapshot === undefined ? 'sha-a' : opts.snapshot,
+        filesHeadSha: opts.snapshot === undefined ? 'sha-a' : opts.snapshot,
         body: old.body,
         additions: stats ? old.additions : 0,
         deletions: stats ? old.deletions : 0,
@@ -232,7 +232,7 @@ d('PR snapshot (Testcontainers pg)', () => {
     const snapshot = (await readSnapshot(pg.handle.db, prId))!;
     return {
       head: snapshot.pr.headSha,
-      snapshot: snapshot.pr.snapshotSha,
+      snapshot: snapshot.pr.filesHeadSha,
       body: snapshot.pr.body,
       additions: snapshot.pr.additions,
       deletions: snapshot.pr.deletions,
@@ -342,7 +342,7 @@ d('PR snapshot (Testcontainers pg)', () => {
     const reading = detailRequest(app, pr.id).then((res) => res.json());
     await waitForBlocked(1); // the PR row is read, the files are not yet
     await write.conn`update pull_requests
-      set head_sha = 'sha-bb', snapshot_sha = 'sha-bb', body = 'body sha-bb' where id = ${pr.id}`;
+      set head_sha = 'sha-bb', files_head_sha = 'sha-bb', body = 'body sha-bb' where id = ${pr.id}`;
     await write.conn`update pr_files set path = 'sha-bb.ts' where pr_id = ${pr.id}`;
     await write.conn`update pr_commits set sha = 'sha-bb' where pr_id = ${pr.id}`;
     await write.commit();
@@ -381,7 +381,7 @@ d('PR snapshot (Testcontainers pg)', () => {
     await expect(refresh(target, github)).resolves.toMatchObject({ status: 'stored' });
 
     const snapshot = (await readSnapshot(pg.handle.db, target.pr.id))!;
-    expect(snapshot.pr).toMatchObject({ snapshotSha: 'sha-bb', body: 'bo\uFFFDdy' });
+    expect(snapshot.pr).toMatchObject({ filesHeadSha: 'sha-bb', body: 'bo\uFFFDdy' });
     expect(snapshot.files[0]!.path).toBe('a\uFFFD.ts');
     expect(snapshot.files[0]!.patch!.split('\n')).toEqual([
       '@@ -0,0 +1,2 @@',
@@ -440,7 +440,7 @@ d('PR snapshot (Testcontainers pg)', () => {
       const after = await stored(pr.id);
       expect(after).toMatchObject(snapshotOf('sha-a', 'sha-bb'));
       expect(after.headSyncedAt).not.toBeNull();
-      expect(snapshotAgrees({ headSha: after.head, snapshotSha: after.snapshot })).toBe(false);
+      expect(snapshotAgrees({ headSha: after.head, filesHeadSha: after.snapshot })).toBe(false);
 
       // The same head again is not a new head.
       await syncBy[writer](app, repo.id);
@@ -578,7 +578,7 @@ d('PR snapshot (Testcontainers pg)', () => {
         .from(t.pullRequests)
         .where(eq(t.pullRequests.repoId, repo.id));
       const added = rows.find((r) => r.number === 8)!;
-      expect(added).toMatchObject({ headSha: 'sha-new', snapshotSha: null, headSyncedAt: null });
+      expect(added).toMatchObject({ headSha: 'sha-new', filesHeadSha: null, headSyncedAt: null });
       expect(added.openedAt === null).toBe(writer === 'polling');
     }
   });
@@ -784,7 +784,7 @@ d('PR snapshot (Testcontainers pg)', () => {
     const target = await makePr({ snapshot: null });
     const agrees = async () => {
       const s = await stored(target.pr.id);
-      return snapshotAgrees({ headSha: s.head, snapshotSha: s.snapshot });
+      return snapshotAgrees({ headSha: s.head, filesHeadSha: s.snapshot });
     };
     const offline = await makeApp();
 
@@ -850,6 +850,6 @@ d('PR snapshot (Testcontainers pg)', () => {
       .select()
       .from(t.pullRequests)
       .where(eq(t.pullRequests.number, 482));
-    expect(pr!.snapshotSha).toBe(pr!.headSha);
+    expect(pr!.filesHeadSha).toBe(pr!.headSha);
   });
 });

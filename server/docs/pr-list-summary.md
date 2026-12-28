@@ -19,7 +19,7 @@ The acceptance criteria are in
      PRs are still served offline.
 3. **Diff-stat backfill:** GitHub's list payload has no diff stats, so freshly
    imported PRs read 0/0/0. Up to 10 of them per request, only those without a
-   stored snapshot (`snapshot_sha IS NULL`), are backfilled from
+   stored snapshot (`files_head_sha IS NULL`), are backfilled from
    the PR detail endpoint (`BACKFILL_LIMIT`, `routes.ts:103`). Later polls
    chip away at the remainder.
 

@@ -27,6 +27,7 @@
     "index_failed": "the last index run did not complete",
     "index_partial": "the index is partial",
     "no_pr_files": "the PR's files are not loaded",
+    "stale_pr_files": "the stored files are not from the PR's current commit",
     "unknown": "reason not known"
   },
   "truncated": "Some callers are not listed because of a limit.",

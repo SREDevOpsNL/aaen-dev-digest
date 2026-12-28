@@ -83,6 +83,17 @@ describe('get_blast_radius', () => {
     expect(body.downstream[0].callers[4]).toMatchObject({ is_test: true });
   });
 
+  it('preserves the stale snapshot warning and refresh instruction', async () => {
+    const { body } = await call(ok(response({
+      degraded: true, reason: 'stale_pr_files', index: null, pr_files_incomplete: true,
+      summary: 'Refresh PR detail before retrying.', downstream: [], changed_symbols: [],
+      totals: { symbols: 0, callers: 0, test_callers: 0, caller_files: 0, endpoints: 0 },
+      endpoints_affected: [], endpoints_in_changed_files: [], truncated: false,
+    })));
+    expect(body).toMatchObject({ degraded: true, reason: 'stale_pr_files', pr_files_incomplete: true });
+    expect(body.summary).toMatch(/refresh/i);
+  });
+
   it('passes a degraded answer through as "could not tell"', async () => {
     const { body } = await call(
       ok(response({

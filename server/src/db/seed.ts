@@ -153,7 +153,7 @@ export async function seed(
         base: 'main',
         headSha: 'a1b2c3d4e5f6',
         // The files seeded below belong to this head.
-        snapshotSha: 'a1b2c3d4e5f6',
+        filesHeadSha: 'a1b2c3d4e5f6',
         additions: 247,
         deletions: 38,
         filesCount: 9,
@@ -460,7 +460,7 @@ export async function seed(
  */
 async function seedDemoBrief(db: Db, prId: string): Promise<void> {
   const [pr] = await db.select().from(t.pullRequests).where(eq(t.pullRequests.id, prId));
-  if (!pr?.snapshotSha || !snapshotAgrees(pr)) return;
+  if (!pr?.filesHeadSha || !snapshotAgrees(pr)) return;
   const files = await db.select().from(t.prFiles).where(eq(t.prFiles.prId, prId));
   const patches = new Map(files.map((file) => [file.path, file.patch]));
   const linesExist = DEMO_BRIEF.review_focus.every(({ file, line }) => {
@@ -474,7 +474,7 @@ async function seedDemoBrief(db: Db, prId: string): Promise<void> {
   const brief: PrBrief = {
     ...DEMO_BRIEF,
     meta: {
-      snapshot_sha: pr.snapshotSha,
+      snapshot_sha: pr.filesHeadSha,
       prompt_version: BRIEF_PROMPT_VERSION,
       fingerprint: briefFingerprint({ title: pr.title, body: pr.body, files }),
       started_at: at,
@@ -525,6 +525,7 @@ async function seedExperimentFixtures(db: Db, workspaceId: string, repoId: strin
           branch: fixture.branch,
           base: 'main',
           headSha: fixture.headSha,
+          filesHeadSha: fixture.headSha,
           additions: stats.reduce((sum, f) => sum + f.additions, 0),
           deletions: stats.reduce((sum, f) => sum + f.deletions, 0),
           filesCount: fixture.files.length,

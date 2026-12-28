@@ -46,7 +46,7 @@ when a key is missing:
 ## The snapshot the brief stands on
 
 A PR's **snapshot** is its stored files, patches, commits, description and
-statistics, all of one commit, `pull_requests.snapshot_sha`. It **agrees** when
+statistics, all of one commit, `pull_requests.files_head_sha`. It **agrees** when
 that SHA is known and equals the known head
 (`snapshotAgrees`, [`pulls/snapshot.ts`](../src/modules/pulls/snapshot.ts)).
 
@@ -133,8 +133,8 @@ flowchart TD
   `meta` holds the snapshot SHA, prompt version, fingerprint, times, provider,
   model, tokens, cost, inputs, cuts, omissions and the `demo` mark. No prompt,
   document or issue text is stored.
-- `pull_requests.snapshot_sha`, `snapshot_started_at`, `head_synced_at`: added
-  by migration `0014`. Apply it with `pnpm db:migrate`; boot does not.
+- `pull_requests.files_head_sha`, `snapshot_started_at`, `head_synced_at`: added
+  by migrations `0014` and `0015`. Apply them with `pnpm db:migrate`; boot does not.
 - **Cost** is the provider-reported one or `null`, and is not part of run or
   PR-list totals.
 - **Demo data:** the seed stores a brief for PR #482, marked `demo`, when none

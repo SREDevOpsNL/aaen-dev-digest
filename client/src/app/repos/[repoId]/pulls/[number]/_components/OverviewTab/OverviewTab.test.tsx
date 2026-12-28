@@ -22,7 +22,7 @@ async function renderTab(reviews: ReviewRecord[]) {
   render(
     <NextIntlClientProvider locale="en" messages={{ brief, blast, prReview }}>
       <Providers>
-        <OverviewTab prId="p1" prBody="The description" reviews={reviews} onOpenTarget={vi.fn()} openProblem={null} />
+        <OverviewTab headSha="aaa111" prId="p1" prBody="The description" reviews={reviews} onOpenTarget={vi.fn()} openProblem={null} />
       </Providers>
     </NextIntlClientProvider>,
   );

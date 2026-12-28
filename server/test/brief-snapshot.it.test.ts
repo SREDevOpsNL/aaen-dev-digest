@@ -234,7 +234,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
         branch: 'feat/x',
         base: 'main',
         headSha: opts.head ?? 'sha-a',
-        snapshotSha: opts.snapshot === undefined ? 'sha-a' : opts.snapshot,
+        filesHeadSha: opts.snapshot === undefined ? 'sha-a' : opts.snapshot,
         filesCount: 1,
         body: old.body,
       })
@@ -279,7 +279,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       await syncHead(id, 'sha-b');
       expect(await app.get(id)).toMatchObject({ stale: true, stale_reasons: ['head_changed'], snapshot_sha: 'sha-a' });
 
-      await patchPr(id, { snapshotSha: 'sha-b', title: 'Renamed' });
+      await patchPr(id, { filesHeadSha: 'sha-b', title: 'Renamed' });
       const brief = (await stored(id))!;
       await pg.handle.db
         .update(t.prBrief)
@@ -408,7 +408,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       expect(res.statusCode).toBe(504);
       expect(res.json().error).toMatchObject({ code: 'timeout', details: { snapshot_refreshed: false } });
       expect(app.llm.requests).toEqual([]);
-      expect((await pull(id)).snapshotSha).toBe('sha-a');
+      expect((await pull(id)).filesHeadSha).toBe('sha-a');
     });
 
     it('says the snapshot was refreshed when the generation then fails or times out (AC-108)', async () => {
@@ -510,7 +510,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       const pending = app.post(id);
       await gate.reached.promise;
       await syncHead(id, 'sha-b');
-      await patchPr(id, { snapshotSha: 'sha-b' });
+      await patchPr(id, { filesHeadSha: 'sha-b' });
       gate.release.resolve();
 
       expect((await pending).json()).toMatchObject({ stale: true, brief: { summary: 'Answer 2.' } });
@@ -528,10 +528,10 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       const gate = app.llm.hold();
       const pending = app.post(id);
       await gate.reached.promise;
-      expect((await pull(id)).snapshotSha).toBe('sha-b');
+      expect((await pull(id)).filesHeadSha).toBe('sha-b');
       // Back to S1, with files that belong to it.
       await syncHead(id, 'sha-a');
-      await patchPr(id, { snapshotSha: 'sha-a' });
+      await patchPr(id, { filesHeadSha: 'sha-a' });
       gate.release.resolve();
       const res = await pending;
 
@@ -566,7 +566,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
     it.each([
       ['gone', null],
       ['of another commit', 'sha-other'],
-    ])('keeps the old brief when the snapshot is %s under an unmoved head (AC-99)', async (_label, snapshotSha) => {
+    ])('keeps the old brief when the snapshot is %s under an unmoved head (AC-99)', async (_label, filesHeadSha) => {
       const { id } = await makePr();
       const app = await start();
       await app.post(id);
@@ -574,7 +574,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
       const gate = app.llm.hold();
       const pending = app.post(id);
       await gate.reached.promise;
-      await patchPr(id, { snapshotSha });
+      await patchPr(id, { filesHeadSha });
       gate.release.resolve();
       const res = await pending;
 
@@ -604,7 +604,7 @@ d('PR Brief and the snapshot (Testcontainers pg)', () => {
     vi.spyOn(Container.prototype, 'llm').mockImplementationOnce(async function (this: Container, providerId) {
       await pg.handle.db.delete(t.prFiles).where(eq(t.prFiles.prId, id));
       await pg.handle.db.insert(t.prFiles).values({ prId: id, ...file('src/new.ts') });
-      await patchPr(id, { title: 'Renamed', headSha: 'sha-b', snapshotSha: 'sha-b', filesCount: 1 });
+      await patchPr(id, { title: 'Renamed', headSha: 'sha-b', filesHeadSha: 'sha-b', filesCount: 1 });
       return llm.call(this, providerId);
     });
     const res = await app.post(id);
