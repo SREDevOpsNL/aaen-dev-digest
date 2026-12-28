@@ -100,6 +100,27 @@ correction. Repo-intel remains server-scoped;
   (`rateLimit` registration), `server/test/experiment-rate-limit.test.ts`, and
   the simulation logs in `~/.devdigest/hw2-experiments/integration-20261024b/sim/`.
 
+- **2026-12-28** — The `mkdir` command is not a portable lock; only the
+  `mkdir(2)` call is. In uutils coreutils (Ubuntu 26.04 ships 0.8.0 to 0.10.0,
+  and `ubuntu-latest` runners now use 26.04), `mkdir` without `-p` checks
+  `exists()`, calls `mkdir(2)`, and then treats any error as success if the
+  path is a directory. Two callers that both pass the first check both exit 0.
+  Upstream 0.12.0 has the fix (`Err(_) if config.recursive && path.is_dir()`).
+  - **Effect:** two X3 lifecycles held `authorization.lock` at once. It showed
+    as a rare CI failure of both "two concurrent lifecycles" tests (runs
+    51944114572 and 52378537186, first attempts), never on GNU coreutils.
+  - **Reproduced:** with a stand-in `mkdir` that does the same three steps,
+    the old block fails both tests with CI's `rmdir: failed to remove
+    .../authorization.lock`.
+  - **Fix:** the guide's block calls `os.mkdir` through `python3 -I`.
+
+  A rerun that passes hides this kind of failure: a run's conclusion shows
+  only its last attempt, so check the attempt count too. Evidence:
+  `src/uu/mkdir/src/mkdir.rs` in uutils/coreutils at 0.10.0 and 0.12.0, the X3
+  lifecycle in `docs/plans/HW2-experiment-operator-guide.md`, and
+  `server/test/hw2-settlement-runbook.test.ts` ("the lock holds even where the
+  mkdir command reports success").
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-09-17** — `run-executor` fills only three of `assemblePrompt`'s optional

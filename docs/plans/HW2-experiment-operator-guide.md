@@ -1015,11 +1015,13 @@ python3 -I -c 'import re, sys; from decimal import Decimal; a, n, m = sys.argv[1
 6. **Authorize, check, run once and revoke: one guarded, locked block.** It is
    X2's step 6, with three changes:
    - **Lock.** It first takes the authorization lock that every stack shares,
-     `~/.devdigest/hw2-experiments/authorization.lock` (an atomic `mkdir`),
-     and gives it back on every exit. A second lifecycle run with this block,
-     on this stack or on any other, stops before it checks or authorizes
-     anything, so two such lifecycles can never both be sized against the
-     same remaining envelope.
+     `~/.devdigest/hw2-experiments/authorization.lock` (one `mkdir(2)` call,
+     made by Python), and gives it back on every exit. Do not replace it with
+     the `mkdir` command: the uutils `mkdir` of Ubuntu 26.04 can exit 0 for
+     both of two callers that race for the same directory. A second lifecycle
+     run with this block, on this stack or on any other, stops before it checks
+     or authorizes anything, so two such lifecycles can never both be sized
+     against the same remaining envelope.
    - **What the lock does not cover.** Only this block takes
      `authorization.lock`. The other `authorize` commands in this guide do not:
      - the example in [Authorizing a paid phase](#authorizing-a-paid-phase-server-side-capability);
@@ -1046,7 +1048,7 @@ python3 -I -c 'import re, sys; from decimal import Decimal; a, n, m = sys.argv[1
   revoke() { if [ -L "$CAP" ]; then echo "FAILED: $CAP is a symlink; revoke it by hand and investigate"; return 1; elif [ -f "$CAP" ]; then if rm -- "$CAP" && [ ! -e "$CAP" ]; then date -u +"capability revoked %FT%TZ"; else echo "FAILED: could not revoke $CAP"; return 1; fi; else echo "no capability to revoke"; fi; }
   finish() { status=$?; trap - EXIT INT TERM HUP; if [ -n "$OWN" ]; then revoke || status=1; fi; if [ -n "$LOCKED" ]; then rmdir -- "$LOCK" || status=1; fi; echo "lifecycle finished with status $status: judge any slot from the ledger and the trace"; exit "$status"; }
   trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
-  if [ ! -d "$DIR" ] || ! mkdir -- "$LOCK" 2>/dev/null; then echo "FAILED: another lifecycle holds $LOCK (or $DIR is missing): nothing was authorized"; exit 1; fi
+  if [ ! -d "$DIR" ] || ! python3 -I -c 'import os, sys; os.mkdir(sys.argv[1])' "$LOCK" 2>/dev/null; then echo "FAILED: another lifecycle holds $LOCK (or $DIR is missing): nothing was authorized"; exit 1; fi
   LOCKED=1
   if [ -e "$CAP" ] || [ -L "$CAP" ]; then echo "FAILED: a capability already exists for $ID; it is not replaced: stop and investigate"; exit 1; fi
   if [ -e "${CAP%.json}.token" ] || [ -L "${CAP%.json}.token" ]; then echo "FAILED: an old capability.token is still in place: run step 4 first"; exit 1; fi
