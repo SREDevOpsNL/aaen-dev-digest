@@ -171,3 +171,6 @@ Neither record holds prompt, model output, document or issue text.
   case for one 256 KiB document is about 0.9 s
   ([`tokens.ts`](../src/modules/project-context/tokens.ts)).
 - An already open page may not show "stale" until it reads the brief again.
+- For a PR whose files were stored without a commit SHA, the Blast Radius card
+  can keep saying the files are not current after the refresh that confirms them,
+  if both requests ran together. Reloading the page corrects it.

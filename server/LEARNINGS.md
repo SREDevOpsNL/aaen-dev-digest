@@ -453,6 +453,15 @@ correction. Repo-intel remains server-scoped;
   Evidence: `server/src/modules/pulls/routes.ts:120` (stats backfill) and
   `server/test/blast-route.it.test.ts:175` (same-count head change).
 
+- **2026-12-28** — Regenerating a branch's migration after a merge strands every
+  database that ran the earlier version. Drizzle compares only the last applied
+  `created_at` with each journal `when`, so the renamed migration runs again,
+  fails on the existing columns and rolls the whole batch back. Fix the database
+  by hand (drop the columns, delete the row in `drizzle.__drizzle_migrations`),
+  and never by resetting the volume. Evidence:
+  `server/src/db/migrations/0015_grey_true_believers.sql` and the last amendment
+  in `docs/plans/L05-pr-brief-plan.md`.
+
 ## Decisions
 
 ## Recurring Errors & Fixes
