@@ -64,7 +64,7 @@ component → hook (src/lib/hooks/*) → api.get/post (src/lib/api.ts) → fetch
     server restart.
 - **Hooks** are grouped by domain: `core.ts` (settings, repos, pulls),
   `reviews.ts`, `trace.ts`, `agents.ts`, `repo-intel.ts`, `skills.ts`,
-  `conventions.ts`, `intent.ts`, and `project-context.ts`. All of them are
+  `conventions.ts`, `intent.ts`, `brief.ts`, and `project-context.ts`. All of them are
   re-exported from `src/lib/hooks/index.ts`. Server state stays in TanStack
   Query and is never copied into `useState`.
 - **Defaults** ([`src/lib/providers.tsx`](../src/lib/providers.tsx)):

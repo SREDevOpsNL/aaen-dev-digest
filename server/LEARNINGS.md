@@ -415,12 +415,73 @@ correction. Repo-intel remains server-scoped;
   `server/src/modules/repos/service.ts:113-120`, and
   `server/src/modules/project-context/service.ts` (`repoStatus`).
 
+- **2026-12-25** — `maxRetries: 0` on `completeStructured` does not mean one HTTP
+  request: it only turns off the JSON reprompt. The OpenAI and Anthropic adapters
+  also wrap each call in `withRetry` (3 retries), and every provider's SDK client
+  resends up to 2 more times by itself. `StructuredResult.attempts` counts
+  reprompts only, so it can say 1 after several requests. On OpenRouter a
+  per-request `timeoutMs` is retried by the SDK too, so only an overall `signal`
+  bounds the total time. To prove "one request", count at the HTTP layer.
+  Evidence: `server/src/adapters/llm/openai.ts`, `server/src/platform/resilience.ts`,
+  `reviewer-core/src/llm/openrouter.ts` (`completeExperiment` is the one
+  single-request path), `openai` 4.104.0 `core.js` (`makeRequest`).
+
+- **2026-12-25** — Opening a PR (`GET /pulls/:id`) replaces its stored files,
+  patches and description but not `pull_requests.head_sha`; only the list sync and
+  polling write that. The stored files can therefore be newer than the stored SHA.
+  The intent `contextHash` covers paths and +/- counts, not patch text, so a commit
+  that keeps the counts goes unnoticed until the next list sync. The refresh is
+  also a delete followed by an insert outside a transaction, so a concurrent
+  reader can see no files. Evidence: `server/src/modules/pulls/routes.ts`,
+  `server/src/modules/intent/helpers.ts`.
+
+- **2026-12-26** — Correction to the 2026-12-24 tokenizer entry and to the
+  2026-12-25 entry on `GET /pulls/:id`, both fixed by SPEC-07. (1) The tokenizer
+  adapter now calls `encode(text, [], [])`, so special-token text is ordinary
+  text, never throws, and never switches the process to estimates; only a failed
+  encoder load does. (2) A detail refresh now replaces files, commits,
+  description, statistics, `files_head_sha` and the head in one transaction, and
+  only when GitHub reports the same head before and after the read. Evidence:
+  `server/src/adapters/tokenizer/index.ts`, `server/src/modules/pulls/snapshot.ts`,
+  `server/src/modules/pulls/repository.ts` (`saveSnapshot`).
+
+- **2026-12-26** — Octokit runs its own retry plugin under our `withRetry`. An
+  aborted request surfaces there as a retryable status-500 error, and the
+  plugin's backoff (1, 4 and 9 s) ignores the signal. A cancellable read needs
+  `request: { signal, retries: 0 }`, and a retry loop must check the signal
+  before the error's status. Reads without a signal still nest both retry
+  layers. Evidence: `cancellable` in `server/src/adapters/github/octokit.ts`;
+  `server/test/github-pull.test.ts` (6 tests fail without `retries: 0`).
+
+- **2026-12-26** — Text from GitHub or a model can hold characters Postgres
+  refuses: `text` rejects NUL, and `jsonb` also rejects lone surrogates. One NUL
+  in a patch made every refresh of that PR fail, which kept an old snapshot that
+  looked current. Replace them one for one before the write, so line numbers
+  stay. Evidence: `storableText` in `server/src/modules/pulls/repository.ts`,
+  `storableJson` in `server/src/modules/brief/helpers.ts`.
+
+- **2026-12-26** — `cl100k_base` counts add up exactly across a cut that comes
+  after a newline and before a visible character. A budget fitter can therefore
+  count segments once and reuse them. Counting the whole text again for each
+  candidate took 6.5 s of blocked event loop for a hostile PR, and 0.8 s with
+  segments. Evidence: `createMeter` in `reviewer-core/src/brief/request.ts`,
+  `server/test/brief-request.test.ts` (the additivity and work-bound tests).
+
 - **2026-12-25** — A PR list sync can call GitHub's detail endpoint to fill
   missing diff stats while leaving the stored file paths at an earlier head.
   A matching file count cannot establish freshness. In tests, measure GitHub
   calls around the read under test, since setup may perform this extra fetch.
   Evidence: `server/src/modules/pulls/routes.ts:120` (stats backfill) and
   `server/test/blast-route.it.test.ts:175` (same-count head change).
+
+- **2026-12-28** — Regenerating a branch's migration after a merge strands every
+  database that ran the earlier version. Drizzle compares only the last applied
+  `created_at` with each journal `when`, so the renamed migration runs again,
+  fails on the existing columns and rolls the whole batch back. Fix the database
+  by hand (drop the columns, delete the row in `drizzle.__drizzle_migrations`),
+  and never by resetting the volume. Evidence:
+  `server/src/db/migrations/0015_grey_true_believers.sql` and the last amendment
+  in `docs/plans/L05-pr-brief-plan.md`.
 
 ## Decisions
 
@@ -686,6 +747,14 @@ correction. Repo-intel remains server-scoped;
   passes. The env var passes through `test/setup/isolate-database.ts`, which
   removes only secret keys. Run it with
   `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
+
+- **2026-12-26** — Two adjacent whitespace quantifiers around an optional
+  character (`\s*:?\s+`) backtrack quadratically: the closing-keyword expression
+  took 11 s on `fix`, 65,000 spaces and `x`, on every intent read. Write
+  `(?:\s*:)?\s+`. Vitest 2.1.9 does not fail a synchronous test that passes its
+  time limit, so a guard for this must yield before and after the call.
+  Evidence: `CLOSING_REF` in `server/src/modules/intent/helpers.ts`,
+  `server/test/intent-helpers.test.ts`.
 
 - **2026-12-29** — Correction to the 2026-12-24 `loadDiff` entry ("Not fixed
   yet"): it is fixed. `loadDiff` calls `fetchPullHead` before the local diff. In

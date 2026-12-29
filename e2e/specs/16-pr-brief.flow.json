@@ -1,0 +1,58 @@
+{
+  "name": "PR Brief: the demo brief is read, and a Review focus item opens its exact line",
+  "description": "From PR #482, the Overview tab shows the seeded demo brief, labelled as demo data and not stale. Activating the Review focus item for src/api/users.ts line 48 opens Files changed with that file outlined and that row highlighted, scrolled into view and not covered by the sticky PR header. Back returns to Overview, and a reload shows the brief again. Generate is never pressed. That nothing was generated is checked in agent-browser's own request log, which survives navigation and reload: it is cleared before each of the two visits, must hold that visit's GET of /brief (the positive control: an unrecorded visit fails instead of passing on an empty log), and must hold no POST, PUT, PATCH or DELETE. One method per step, because a comma list matches nothing. The log keeps a few hundred requests reliably, so keep each visit short. Read-only seeded data, no model call. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["network", "requests", "--clear"], "label": "record requests from before the first visit" },
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "seeded PR row is visible" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--text", "The payment configuration changes too"], "label": "the stored brief shows its summary" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    {
+      "cmd": ["eval", "(() => { const block = document.querySelector('section[aria-label=\"PR Brief\"]'); const text = block.innerText; const buttons = [...block.querySelectorAll('button')].map((b) => b.textContent); return 'demo label ' + text.includes('Demo data') + ', stale ' + text.includes('This brief may be out of date') + ', buttons ' + buttons.filter((b) => /generat/i.test(b)).join('|'); })()"],
+      "label": "the brief is labelled as demo data, is not stale, and offers Regenerate (never pressed)",
+      "assert": { "stdoutIncludes": "demo label true, stale false, buttons Regenerate" }
+    },
+
+    {
+      "cmd": ["eval", "(() => { document.querySelector('[aria-label=\"Open src/api/users.ts at line 48\"]').scrollIntoView({ block: 'center' }); return true; })()"],
+      "label": "bring the Review focus item into view (a click below the viewport does nothing)"
+    },
+    { "cmd": ["find", "role", "button", "click", "--name", "Open src/api/users.ts at line 48"], "label": "activate the Review focus item for src/api/users.ts line 48" },
+    { "cmd": ["wait", "--url", "line=48"], "label": "the address holds the target line" },
+    {
+      "cmd": ["wait", "--fn", "(() => { const rows = document.querySelectorAll('[data-target-row]'); if (rows.length !== 1) return false; const row = rows[0]; const card = row.closest('[data-target-file]'); return location.search.includes('tab=diff') && !!card && card.firstElementChild.textContent.includes('src/api/users.ts') && getComputedStyle(card).boxShadow !== 'none' && row.firstElementChild.textContent === '48' && row.lastElementChild.textContent === '    const orders = await db.orders.forUser(user.id);' && row.getAttribute('aria-current') === 'location' && getComputedStyle(row).outlineStyle === 'solid'; })()"],
+      "label": "Files changed shows src/api/users.ts expanded and outlined, with exactly line 48 highlighted"
+    },
+    {
+      "cmd": ["wait", "--fn", "(() => { const row = document.querySelector('[data-target-row]'); if (!row) return false; const r = row.getBoundingClientRect(); const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.top + 3], [r.right - 4, r.top + 3], [r.left + 4, r.bottom - 3], [r.right - 4, r.bottom - 3]]; return r.width > 0 && r.height > 0 && points.every(([x, y]) => row.contains(document.elementFromPoint(x, y))); })()"],
+      "label": "the highlighted row is really visible: in the viewport and not under the sticky header"
+    },
+
+    { "cmd": ["back"], "label": "go Back" },
+    {
+      "cmd": ["wait", "--fn", "location.pathname.endsWith('/pulls/482') && location.search === '' && !!document.querySelector('section[aria-label=\"PR Brief\"]')?.innerText.includes('The payment configuration changes too')"],
+      "label": "Back returns to the Overview tab with the brief"
+    },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "requests after Back settle" },
+
+    { "cmd": ["network", "requests", "--filter", "/brief", "--method", "GET"], "label": "first visit: the brief was read, so the log did record", "assert": { "stdoutIncludes": "/brief (Fetch) 200" } },
+    { "cmd": ["network", "requests", "--method", "POST"], "label": "first visit: no POST", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "PUT"], "label": "first visit: no PUT", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "PATCH"], "label": "first visit: no PATCH", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "DELETE"], "label": "first visit: no DELETE", "assert": { "stdoutIncludes": "No requests captured" } },
+
+    { "cmd": ["network", "requests", "--clear"], "label": "start a new record for the reload" },
+    { "cmd": ["reload"], "label": "reload the page" },
+    { "cmd": ["wait", "--fn", "!!document.querySelector('section[aria-label=\"PR Brief\"]')?.innerText.includes('The payment configuration changes too')"], "label": "the stored brief shows again after the reload" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "reloaded data settles" },
+
+    { "cmd": ["network", "requests", "--filter", "/brief", "--method", "GET"], "label": "after reload: the brief was read again", "assert": { "stdoutIncludes": "/brief (Fetch) 200" } },
+    { "cmd": ["network", "requests", "--method", "POST"], "label": "after reload: no POST", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "PUT"], "label": "after reload: no PUT", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "PATCH"], "label": "after reload: no PATCH", "assert": { "stdoutIncludes": "No requests captured" } },
+    { "cmd": ["network", "requests", "--method", "DELETE"], "label": "after reload: no DELETE", "assert": { "stdoutIncludes": "No requests captured" } }
+  ]
+}

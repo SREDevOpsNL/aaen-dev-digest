@@ -7,8 +7,8 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > The API holds the starter modules plus the ones this fork added: skills and
-> conventions (L02), intent (L03), blast (L04), project-context (L05), and the
-> opt-in HW2 experiments. Later lessons add more (onboarding, brief, eval, CI,
+> conventions (L02), intent (L03), blast (L04), project-context and brief (L05), and the
+> opt-in HW2 experiments. Later lessons add more (onboarding, eval, CI,
 > memory, plugins, …), each as a self-contained `modules/<name>/` plugin. The DB
 > schema already contains most of their tables; the unused ones sit empty until a
 > lesson fills them. The [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md)
@@ -68,6 +68,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/repos/:id/pulls · /repos/:id/pulls/:number<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
+    brief["brief<br/>/pulls/:id/brief"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/(review|reviews|runs) · /reviews/:id<br/>/findings/:id/(accept|dismiss) · /runs/:id/(events|trace|cancel)"]
@@ -112,6 +113,19 @@ Besides input validation, these answer `422` with a specific code:
 | `path_not_found` | a save adds a path that is not a discoverable `.md` document at `HEAD` (the 500-document listing cap does not apply) |
 | `clone_unavailable` | a save adds a path while the repository's clone cannot be read |
 
+PR Brief serves one stored brief per PR and generates it with at most one model
+request. Error codes, limits and the flow are in
+[docs/pr-brief.md](docs/pr-brief.md).
+
+| Route | What |
+|-------|------|
+| `GET /pulls/:id/brief` | the stored brief and whether it is stale; no model or GitHub call, no write |
+| `POST /pulls/:id/brief` | generate or regenerate; 10 per minute per client |
+
+`GET /pulls/:id` refreshes the stored files, commits and description from
+GitHub when it can, then answers from storage, so they and `head_sha` are of one
+commit. It does not fill `linked_issue`.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):
@@ -137,7 +151,7 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
-(`acme/payments-api`, PR #482, the built-in agents and skills). The HW2 experiment fixture PRs #501 and #502 are added only with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, and only into a disposable database (`devdigest_test`, `devdigest_e2e` or `devdigest_hw2f[_<nonce>]` holding no other repository; `src/db/disposable.ts`). The hermetic e2e runner and CI's browser workflow enable it; the plain `pnpm db:seed` never does.
+(`acme/payments-api`, PR #482 with its patches and a demo PR Brief, the built-in agents and skills). The HW2 experiment fixture PRs #501 and #502 are added only with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, and only into a disposable database (`devdigest_test`, `devdigest_e2e` or `devdigest_hw2f[_<nonce>]` holding no other repository; `src/db/disposable.ts`). The hermetic e2e runner and CI's browser workflow enable it; the plain `pnpm db:seed` never does.
 
 ## Review context (non-obvious)
 

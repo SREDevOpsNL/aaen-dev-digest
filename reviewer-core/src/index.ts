@@ -67,9 +67,14 @@ export {
   METADATA_TIMEOUT_MS,
   OPENROUTER_DEFAULT_TIMEOUT_MS,
   OpenRouterProvider,
+  ProviderRequestError,
   experimentRequestBody,
   generationLookupDeadlineMs,
+  sendSingleRequest,
+  strictAnswer,
   type OpenRouterProviderOptions,
+  type SingleRequestPlan,
+  type SingleRequestTransport,
 } from './llm/openrouter.js';
 // Pure parsers of OpenRouter's provenance metadata (HW2 experiment mode).
 export {
@@ -115,3 +120,35 @@ export {
   type DeriveIntentOutcome,
 } from './intent/derive.js';
 export { INTENT_SCOPE_POLICY } from './prompt.js';
+
+// PR Brief (SPEC-07): prepared facts → one bounded request → an answer checked
+// against real files and lines. generateBrief calls the injected LLMProvider;
+// the rest is pure. File facts are counts and line ranges, never patch text.
+export { BRIEF_PROMPT_VERSION, BRIEF_SCHEMA_NAME, BRIEF_SYSTEM_PROMPT } from './brief/prompt.js';
+export {
+  buildBriefRequest,
+  BriefTooLargeError,
+  BRIEF_BUDGET,
+  BRIEF_MAX_CALLERS,
+  BRIEF_MAX_RANGES,
+  BRIEF_MAX_SYMBOLS,
+  type BriefBudget,
+  type BriefFileFact,
+  type BriefRequest,
+  type BriefRequestInput,
+  type CountTokens,
+} from './brief/request.js';
+export {
+  checkBriefAnswer,
+  BRIEF_MAX_FOCUS,
+  BRIEF_MAX_RISKS,
+  BRIEF_TEXT_LIMITS,
+  type CheckedBrief,
+} from './brief/check.js';
+export {
+  generateBrief,
+  BRIEF_MAX_OUTPUT_TOKENS,
+  BRIEF_REASONING,
+  type GenerateBriefInput,
+  type GenerateBriefOutcome,
+} from './brief/generate.js';

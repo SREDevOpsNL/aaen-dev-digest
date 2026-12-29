@@ -4,7 +4,8 @@ Local-first AI pull-request review. DevDigest started as the **course starter
 template**: a minimal-but-working tool that does one thing end to end — **import
 a PR and run an agent review on it** — and every course lesson adds one feature
 back (see [_What you build in the course_](#what-you-build-in-the-course)). This
-fork has built L01, L02, the Intent half of L03, and L04 on top of the starter. The
+fork has built L01, L02, the Intent half of L03, L04, and L05's Project Context
+and PR Brief on top of the starter. The
 [product boundary](docs/ai-context/01_PRODUCT_BOUNDARY.md) is the authority on
 what is operational and what is only scaffolded.
 
@@ -94,7 +95,7 @@ Starter baseline:
   token (kept in `~/.devdigest/secrets.json`, never in the database or returned
   by the API), and choose models for system features under **Feature Models**.
 - **Add repository** — paste a repo URL; the server clones and indexes it.
-- **Import pull requests** — pull open PRs and their diff, commits, body, and linked issue.
+- **Import pull requests** — pull open PRs and their diff, commits and body.
 - **View diff** — GitHub-like diff in the browser, with inline comments posted
   directly to GitHub.
 - **Agents** — five built-in reviewers (General, Security, Performance, Test
@@ -124,7 +125,7 @@ Added in this fork:
   the agents, run a review, and read findings, conventions and the blast radius
   ([setup](mcp/README.md)); and **Blast Radius**, a PR's direct callers and
   affected endpoints from the repository index, with no LLM call. Blast Radius
-  has an API route and an MCP tool, but no screen in the studio.
+  has an API route, an MCP tool and a card on the PR Overview tab.
 
 Not operational: automatic reviews (reviews are started manually) and
 publishing the AI review to GitHub as a review event. The
@@ -145,8 +146,8 @@ status column shows this fork's progress.
 | L01 | Run cost badge · severity filter on findings | Done |
 | L02 | Skills in the product · Conventions extractor | Done |
 | L03 | Intent layer · Smart Diff | Intent done · Smart Diff not built |
-| L04 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) | Done (Blast Radius via API and MCP, no UI) |
-| L05 | Project Context Folder · Onboarding generator · PR Brief card | Lab done: Project Context ([evidence](docs/plans/L05-lab-evidence.md)) · Onboarding and PR Brief not built |
+| L04 | `devdigest-mcp` server · Blast Radius (reads `repo-intel`) | Done (Blast Radius via API and MCP; its Overview card came with the PR Brief in L05) |
+| L05 | Project Context Folder · Onboarding generator · PR Brief card | Project Context done ([evidence](docs/plans/L05-lab-evidence.md)) · PR Why + Risk Brief done ([spec](specs/07-pr-brief.md)) · Onboarding not built |
 | L06 | Eval pipeline · Secret/Phantom gates · Plan Verifier · Export to CI | Not started |
 | L07 | Multi-agent review · Run Trace / Live Log · Persistent memory · per-agent stats | Not started |
 | L08 | Plugin export/import · Agent performance dashboard · weekly digest | Not started |

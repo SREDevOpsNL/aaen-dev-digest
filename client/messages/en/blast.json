@@ -14,5 +14,28 @@
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"
-  }
+  },
+  "title": "Blast radius",
+  "loading": "Loading the blast radius…",
+  "loadError": "Couldn’t load the blast radius.",
+  "unavailable": "Blast radius is unavailable: {reason}.",
+  "unavailableNote": "This does not mean the change has no impact.",
+  "partial": "Partial data: {reason}. Some impact may be missing.",
+  "reason": {
+    "flag_off": "indexing is turned off",
+    "no_data": "the repository is not indexed",
+    "index_failed": "the last index run did not complete",
+    "index_partial": "the index is partial",
+    "no_pr_files": "the PR's files are not loaded",
+    "stale_pr_files": "the stored files are not from the PR's current commit",
+    "unknown": "reason not known"
+  },
+  "truncated": "Some callers are not listed because of a limit.",
+  "notIndexed": "{count, plural, one {# changed file is} other {# changed files are}} not indexed, so its impact is unknown.",
+  "filesIncomplete": "Only some of the PR's files are loaded, so impact may be missing.",
+  "showSymbols": "Show changed symbols",
+  "hideSymbols": "Hide changed symbols",
+  "noSymbols": "No changed symbols were found in the index.",
+  "noCallers": "No callers found in the index.",
+  "moreCallers": "{count} more not listed"
 }

@@ -52,7 +52,8 @@ statically (no filesystem autoload, so tsx, the bundler, and vitest share one
 code path). Registered today: `settings`, `repos`, `pulls`, `polling`,
 `workspace`, `agents`, `reviews`, and `repoIntel` (the starter set), plus
 `skills` and `conventions` (L02), `intent` (L03), `blast` (L04),
-`projectContext` (L05), and `experiments` (the gated HW2 experiment runner).
+`projectContext` and `brief` (L05, [PR Brief](pr-brief.md)), and `experiments`
+(the gated HW2 experiment runner).
 
 A module is a Fastify plugin in `modules/<name>/routes.ts`. Larger modules
 split by role; `reviews` is the fullest example:
@@ -65,10 +66,13 @@ split by role; `reviews` is the fullest example:
 | `repository.ts`, `repository/*.repo.ts` | Drizzle queries, grouped by aggregate (pull, review, run). |
 | `helpers.ts`, `findings.ts` | Row → DTO mapping and finding accept/dismiss. |
 
-Small modules stay flat. `pulls` keeps its queries in `routes.ts` and its pure
-derivations in `status.ts`, which `test/pulls-status.test.ts` covers without a
-database (see [PR list summary](pr-list-summary.md)). Shared helpers live in
-`modules/_shared/` (`context.ts`, `schemas.ts`).
+Small modules stay flat. `pulls` keeps its pure derivations in `status.ts`,
+which `test/pulls-status.test.ts` covers without a database (see
+[PR list summary](pr-list-summary.md)). Its writes of synced PRs and of the PR
+snapshot are in `repository.ts` and `snapshot.ts` (see
+[PR Brief](pr-brief.md#the-snapshot-the-brief-stands-on)); some reads stay in
+`routes.ts`. Shared helpers live in `modules/_shared/` (`context.ts`,
+`schemas.ts`, `start-stamp.ts`).
 
 ## Composition root
 
@@ -162,7 +166,8 @@ There are two mechanisms, and they are not interchangeable:
 - **Seed** (`pnpm db:seed`, idempotent; [`src/db/seed.ts`](../src/db/seed.ts)):
   - The default workspace, system user, membership, and settings.
   - The repository `acme/payments-api`.
-  - PR #482 with four files, one commit, and a fresh cached intent.
+  - PR #482 with four files and their patches, one commit, a fresh cached
+    intent and a demo [PR Brief](pr-brief.md#storage).
   - One sample review with two findings (Critical and Warning) and **no
     `run_id`**.
   - The skills catalog with versions, and five enabled agents with their

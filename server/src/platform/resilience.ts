@@ -63,6 +63,24 @@ export interface RetryOptions {
   /** Decide whether an error is retryable (rate-limit / 5xx by default). */
   isRetryable?: (err: unknown) => boolean;
   onRetry?: (attempt: number, err: unknown) => void;
+  /** When it fires, no further attempt starts and the backoff wait ends. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Stop awaiting `work` when `signal` fires: rejects with the signal's reason.
+ * The work itself is not cancelled here. Without a signal, returns `work`.
+ */
+export function untilAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    void work
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', onAbort));
+  });
 }
 
 function defaultIsRetryable(err: unknown): boolean {
@@ -83,15 +101,24 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}
   const isRetryable = opts.isRetryable ?? defaultIsRetryable;
 
   let lastErr: unknown;
+  const signal = opts.signal;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    signal?.throwIfAborted();
     try {
       return await fn();
     } catch (err) {
+      // Before the status: an aborted request can carry a retryable one (500).
+      signal?.throwIfAborted();
       lastErr = err;
       if (attempt === retries || !isRetryable(err)) break;
       opts.onRetry?.(attempt + 1, err);
       const delay = Math.min(max, base * 2 ** attempt) + Math.random() * base;
-      await new Promise((r) => setTimeout(r, delay));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await untilAborted(new Promise<void>((r) => (timer = setTimeout(r, delay))), signal);
+      } finally {
+        clearTimeout(timer);
+      }
     }
   }
   throw lastErr;

@@ -109,7 +109,7 @@ describe("Context tab", () => {
     expect(within(region).getByText("from skill Rules (read only)")).toBeInTheDocument();
     expect(within(region).queryByRole("button", { name: "Remove rules.md" })).not.toBeInTheDocument();
     expect(
-      screen.getByText("Attached documents are sent to the model provider on every run and are stored in the run trace."),
+      screen.getByText("Attached documents are sent to the model provider on every run and are stored in the run trace. They are also sent to the model that writes PR briefs."),
     ).toBeInTheDocument();
     // Inherited rows are read only: previewable, but not movable.
     expect(within(region).queryByRole("button", { name: "Move rules.md up" })).not.toBeInTheDocument();

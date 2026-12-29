@@ -30,8 +30,9 @@ is how the suite works **today**.
 | `13-api-contract.flow.json`      | API Contract Reviewer, its seeded skills and the experiment fixture PRs render |
 | `14-agent-skill-count.flow.json` | Agent cards show each agent's linked-skill count from the API  |
 | `15-project-context.flow.json`   | Project Context lists the clone's documents and attaches one to an agent |
+| `16-pr-brief.flow.json`          | PR Brief: the demo brief is read, and a Review focus item opens its exact line |
 
-Flows `01`, `02`, `04`, `05`, `07a`, `09`, `10` and `15` enter at `{BASE}/` and
+Flows `01`, `02`, `04`, `05`, `07a`, `09`, `10`, `15` and `16` enter at `{BASE}/` and
 follow the home redirect to the **first** repo, so they assume the seeded demo repo
 is the only one. [Seed and flows](../docs/seed-and-flows.md) lists what each flow
 needs.

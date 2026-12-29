@@ -15,7 +15,8 @@ import { OverviewTab } from "./_components/OverviewTab";
 import { FindingsTab } from "./_components/FindingsTab";
 import { DiffTab } from "./_components/DiffTab";
 import RunTraceDrawer from "./_components/RunTraceDrawer";
-import { usePullDetail, usePulls } from "../../../../../lib/hooks";
+import { useOpenDiffTarget, usePullDetail, usePulls } from "../../../../../lib/hooks";
+import { diffTargetQuery, readDiffTarget, removeDiffTarget } from "@/lib/diff-target";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } from "../../../../../lib/hooks/reviews";
 import { useActiveRepo, useRepoNotFound } from "../../../../../lib/repo-context";
@@ -34,7 +35,7 @@ export default function PRDetailPage() {
   // uuid — resolve number → uuid via the (cached) pulls list before fetching.
   const { data: pulls, isLoading: pullsLoading } = usePulls(repoId);
   const prId = pulls?.find((p) => p.number === Number(number))?.id ?? null;
-  const { data: pr, isLoading: detailLoading, isError, error, refetch } = usePullDetail(prId);
+  const { data: pr, isLoading: detailLoading, error, refetch } = usePullDetail(prId);
 
   const isLoading = pullsLoading || (prId != null && detailLoading);
   const { data: reviews, refetch: refetchReviews } = usePrReviews(prId);
@@ -59,13 +60,27 @@ export default function PRDetailPage() {
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
+  const path = `/repos/${repoId}/pulls/${number}`;
+  const replaceQuery = (sp: URLSearchParams) =>
+    router.replace(`${path}${sp.toString() ? `?${sp.toString()}` : ""}`);
   const setParam = (key: string, val: string | null) => {
     const sp = new URLSearchParams(search.toString());
     if (val == null) sp.delete(key);
     else sp.set(key, val);
-    router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
+    replaceQuery(sp);
   };
-  const setTab = (t: string) => setParam("tab", t);
+  // One push, so Back returns to where the item was activated. No scroll reset:
+  // the diff scrolls to the target itself.
+  const opener = useOpenDiffTarget(prId, search.toString(), (target) =>
+    router.push(`${path}?${diffTargetQuery(search.toString(), target)}`, { scroll: false }),
+  );
+  const setTab = (t: string) => {
+    opener.cancel();
+    const sp = new URLSearchParams(search.toString());
+    removeDiffTarget(sp);
+    sp.set("tab", t);
+    replaceQuery(sp);
+  };
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -107,7 +122,8 @@ export default function PRDetailPage() {
     );
   }
 
-  if (isError || !pr) {
+  // A failed reload keeps the loaded PR on screen; only a first load has nothing to show.
+  if (!pr) {
     return (
       <AppShell crumb={crumb}>
         <ErrorState
@@ -134,7 +150,16 @@ export default function PRDetailPage() {
       />
 
       <div style={{ padding: "24px 32px 44px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1080, margin: "0 auto" }}>
-        {tab === "overview" && <OverviewTab prId={pr.id} prBody={pr.body} />}
+        {tab === "overview" && (
+          <OverviewTab
+            headSha={pr.head_sha}
+            prId={pr.id}
+            prBody={pr.body}
+            reviews={runs}
+            onOpenTarget={opener.open}
+            openProblem={opener.problem}
+          />
+        )}
 
         {tab === "findings" && (
           <FindingsTab
@@ -167,6 +192,8 @@ export default function PRDetailPage() {
             filesCount={pr.files_count}
             files={pr.files}
             canComment={pr.status === "open"}
+            target={readDiffTarget(search)}
+            headSha={pr.head_sha}
           />
         )}
       </div>

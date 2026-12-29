@@ -40,7 +40,7 @@ seeded agents), and nothing triggers a model call. They are read-only except flo
 > the *first* repo, so it assumes the seeded demo repo is the only one. CI
 > guarantees this — `e2e-web.yml` brings up an empty Postgres and seeds it.
 > Your local dev DB usually has other imported repos, so running `npm test`
-> straight against it makes flows 02/04/05/07a/09/10/15 land on the wrong repo and fail.
+> straight against it makes flows 02/04/05/07a/09/10/15/16 land on the wrong repo and fail.
 > **Use the hermetic runner below** — it spins up its own isolated, freshly-seeded
 > stack and leaves your dev DB untouched.
 >
@@ -67,7 +67,7 @@ npm i -g agent-browser@0.45.1 && agent-browser install
 
 The isolated Postgres is ephemeral (no persistent volume), so it's empty every
 run and the seeded demo repo `acme/payments-api` is the only one — which is
-exactly what flows 02/04/05/07a/09/10/15 need. The script also builds the fixture
+exactly what flows 02/04/05/07a/09/10/15/16 need. The script also builds the fixture
 clone that flow `15` reads, in a temporary `DEVDIGEST_CLONE_DIR` that it removes
 afterwards.
 
@@ -75,6 +75,16 @@ The isolation covers the database, the ports and the clone directory, not your
 credentials: the API still reads `server/.env`, `~/.devdigest/secrets.json` and your
 shell environment, so page loads can call GitHub, and the agent editor lists LLM
 provider models, with your keys. No model is called.
+
+The web app runs under `next dev`. `E2E_WEB_PRODUCTION=1` runs the flows on a
+production build (`next build`, then `next start`) instead, as CI does:
+
+```sh
+E2E_WEB_PRODUCTION=1 ./scripts/e2e.sh
+```
+
+The build writes `client/.next`, which `next dev` also uses, so do not build
+while a dev server runs from the same checkout.
 
 ### Against your own running stack
 
@@ -94,7 +104,7 @@ Env knobs:
   `E2E_STEP_TIMEOUT` (ms, default 60000).
 - Hermetic stack (`scripts/e2e.sh`): `E2E_PG_PORT` (5433), `E2E_API_PORT` (3101),
   `E2E_WEB_PORT` (3100), `E2E_PG_CONTAINER` (`devdigest-e2e-postgres`),
-  `E2E_PG_IMAGE` (`pgvector/pgvector:pg16`).
+  `E2E_PG_IMAGE` (`pgvector/pgvector:pg16`), `E2E_WEB_PRODUCTION` (unset).
 
 Failure screenshots are written to `e2e/test-results/` (git-ignored; uploaded as
 a CI artifact by `.github/workflows/e2e-web.yml`).
@@ -119,3 +129,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `13-api-contract` | API Contract Reviewer with its three seeded skills in order (3 / 4), the skills on the Skills page without `deprecation-policy` (import-only), and fixture PRs #501 / #502 in the PR list (nothing is linked, imported or reviewed). Needs the opt-in experiment-fixture seed, which the hermetic runner and CI enable in their disposable `devdigest_e2e` database |
 | `14-agent-skill-count` | Agents page and the agent editor's agent list: every seeded agent card shows its linked-skill count from `GET /agents` (Test Quality Reviewer 4, API Contract Reviewer 3, others 0) |
 | `15-project-context` | sidebar → Project Context → the fixture clone's two documents, token counts and footer → attach one to General Reviewer → "Used by" popover → the agent's Context tab → remove it again |
+| `16-pr-brief` | PR #482 → the seeded demo PR Brief, not stale → Review focus item opens `src/api/users.ts` line 48 → Back → reload; agent-browser's request log shows no write request |

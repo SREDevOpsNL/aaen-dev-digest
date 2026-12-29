@@ -10,7 +10,7 @@ export type PrIntentRow = typeof t.prIntent.$inferSelect;
  * it never counts as the PR's linked issue.
  */
 const CLOSING_REF =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?:\s*:)?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)\b/gi;
 
 export type LinkedIssueRef =
   | { status: 'identified'; number: number }
@@ -70,20 +70,12 @@ export function contextHash(input: {
   );
 }
 
-let lastStartMs = 0;
-
 /**
  * Start time of a derivation attempt, strictly increasing within this process.
  * The cache keeps the derivation that started last (the repository's
- * `started_at` guard), so this must not follow the wall clock backwards: an
- * NTP step, a VM resume or WSL2's periodic clock jumps would otherwise let an
- * older derivation overwrite a newer one, and a review batch inject it. Two
- * attempts never share a stamp either.
+ * `started_at` guard); see `nextStartStamp`.
  */
-export function derivationStartedAt(): Date {
-  lastStartMs = Math.max(Date.now(), lastStartMs + 1);
-  return new Date(lastStartMs);
-}
+export { nextStartStamp as derivationStartedAt } from '../_shared/start-stamp.js';
 
 /** Fingerprint of the linked-issue content the classifier saw ('' when none). */
 export function issueHash(

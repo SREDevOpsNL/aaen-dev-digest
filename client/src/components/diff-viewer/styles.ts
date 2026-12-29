@@ -11,6 +11,24 @@ export const s = {
     overflow: "hidden",
     background: "var(--bg-elevated)",
   } satisfies CSSProperties,
+  /** The card an opened address points at. */
+  fileCardTarget: {
+    border: "1px solid var(--accent)",
+    boxShadow: "0 0 0 2px var(--accent)",
+    borderRadius: 7,
+    overflow: "hidden",
+    background: "var(--bg-elevated)",
+  } satisfies CSSProperties,
+  targetRow: {
+    outline: "2px solid var(--accent)",
+    outlineOffset: -2,
+  } satisfies CSSProperties,
+  targetNotice: {
+    fontSize: 13,
+    color: "var(--warn)",
+    background: "var(--warn-bg)",
+    padding: "8px 14px",
+  } satisfies CSSProperties,
   fileHeader: {
     display: "flex",
     alignItems: "center",
@@ -48,6 +66,14 @@ export const s = {
     color: "var(--accent-text)",
     background: "var(--accent-bg)",
     padding: "0 14px",
+  } satisfies CSSProperties,
+  /** A row without a number, e.g. "\ No newline at end of file". */
+  note: {
+    fontSize: 12,
+    lineHeight: "20px",
+    color: "var(--text-muted)",
+    fontStyle: "italic",
+    padding: "0 14px 0 58px",
   } satisfies CSSProperties,
   lineNo: {
     width: 44,

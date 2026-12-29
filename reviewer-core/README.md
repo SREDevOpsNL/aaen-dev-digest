@@ -39,6 +39,13 @@ large multi-file diff. The `toReviewPayload()` helper formats a GitHub review
 for the CI runner planned for L06; today only tests call it. The engine also
 derives the PR intent itself (`src/intent/`, `deriveIntent`).
 
+## PR Brief
+
+A second, separate path: `generateBrief` (`src/brief/`) turns facts the server
+prepared into one bounded model request and checks the answer against real files
+and lines. It never receives patch text. See
+[review engine](docs/review-engine.md#pr-brief-spec-07).
+
 ## Public API
 
 Exported from `src/index.ts`: `assemblePrompt` / `renderSkillsSection` /
@@ -46,7 +53,10 @@ Exported from `src/index.ts`: `assemblePrompt` / `renderSkillsSection` /
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), `reviewPullRequest` (the entry point),
 `reduceReviews` / `sliceDiff` (map-reduce), `toReviewPayload` / `countBlockers`
-(output), `deriveIntent` and its helpers (PR intent), and `OpenRouterProvider`.
+(output), `deriveIntent` and its helpers (PR intent), `generateBrief`,
+`buildBriefRequest`, `checkBriefAnswer` and their limits (PR Brief),
+`OpenRouterProvider`, and
+`sendSingleRequest`, the one-request transport the server's adapters share.
 The file is the full list. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 

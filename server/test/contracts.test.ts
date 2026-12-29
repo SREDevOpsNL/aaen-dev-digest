@@ -5,6 +5,9 @@ import {
   Intent,
   BlastRadius,
   Risks,
+  BriefErrorCode,
+  PrBrief,
+  PrBriefView,
   PrHistory,
   SmartDiff,
   Conformance,
@@ -105,6 +108,60 @@ describe('AI contracts parse fixtures', () => {
         ],
       }),
     ).not.toThrow();
+  });
+
+  it('stored PR brief: every focus item needs a file, a line and a reason (SPEC-07 AC-56)', () => {
+    const brief = {
+      summary: 'Adds rate limiting.',
+      risks: [{ kind: 'security', title: 't', explanation: 'e', severity: 'high', file_refs: ['a.ts'] }],
+      review_focus: [{ file: 'a.ts', line: 4, reason: 'why' }],
+      meta: {
+        snapshot_sha: 'sha',
+        prompt_version: 1,
+        fingerprint: 'f',
+        started_at: '2026-12-25T00:00:00Z',
+        finished_at: '2026-12-25T00:00:01Z',
+        provider: 'openrouter',
+        model: 'm',
+        tokens_in: 10,
+        tokens_out: 5,
+        cost_usd: null,
+        inputs: {
+          files: { loaded: 1, total: 1 },
+          intent: { status: 'used', reason: null },
+          blast: { status: 'partial', reason: 'index_partial' },
+          issue: { status: 'none', reason: null },
+          documents: { status: 'missing', reason: 'clone_unreadable', sent: [] },
+        },
+        cuts: [{ part: 'blast', action: 'omitted', item: 'callers', count: 2 }],
+        omitted: [{ target: 'focus', reason: 'ambiguous_line', count: 1 }],
+        demo: false,
+      },
+    };
+    expect(PrBrief.parse(brief)).toEqual(brief);
+    for (const item of [
+      { line: 4, reason: 'why' },
+      { file: 'a.ts', reason: 'why' },
+      { file: 'a.ts', line: 4 },
+      { file: '', line: 4, reason: 'why' },
+      { file: 'a.ts', line: 0, reason: 'why' },
+      { file: 'a.ts', line: 4, reason: '' },
+    ]) {
+      expect(PrBrief.safeParse({ ...brief, review_focus: [item] }).success).toBe(false);
+    }
+    expect(PrBriefView.safeParse({
+      state: 'missing',
+      brief: null,
+      stale: false,
+      stale_reasons: [],
+      intent_available: false,
+      snapshot_sha: null,
+      snapshot_refreshed: false,
+    }).success).toBe(true);
+  });
+
+  it('every code of a failed brief generation is in the contract', () => {
+    expect(BriefErrorCode.parse('internal_error')).toBe('internal_error');
   });
 
   it('SmartDiff (data.jsx DIFF)', () => {

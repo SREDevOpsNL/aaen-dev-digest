@@ -12,7 +12,13 @@ import type {
 import type { Tx } from '../../db/client.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { buildCandidates, type AttachedDoc, type ContextCandidate } from './candidates.js';
+import {
+  buildCandidates,
+  byNameThenId,
+  mergeCandidates,
+  type AttachedDoc,
+  type ContextCandidate,
+} from './candidates.js';
 import { READ_CONCURRENCY, TOKEN_CACHE_SIZE } from './constants.js';
 import { decodeDocument, documentEntries, listDocuments, type DocumentEntry } from './discovery.js';
 import { githubBlobUrl } from './github-url.js';
@@ -243,6 +249,17 @@ export class ProjectContextService {
     const own = await this.repository.docs(workspaceId, 'agent', agentId);
     const skills = await this.enabledSkillDocs(workspaceId, agentId);
     return buildCandidates(repoId, own, skills);
+  }
+
+  /**
+   * What a PR Brief of a PR of `repoId` considers: the documents of every enabled
+   * agent of the workspace and of its enabled skills (SPEC-07 AC-33).
+   */
+  async candidatesForEnabledAgents(workspaceId: string, repoId: string): Promise<ContextCandidate[]> {
+    const agents = (await this.container.agentsRepo.listEnabled(workspaceId)).sort(byNameThenId);
+    const lists: ContextCandidate[][] = [];
+    for (const agent of agents) lists.push(await this.candidatesForRun(workspaceId, agent.id, repoId));
+    return mergeCandidates(lists);
   }
 
   // ---- internals ------------------------------------------------------------

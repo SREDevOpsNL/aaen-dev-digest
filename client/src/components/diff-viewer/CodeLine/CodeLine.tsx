@@ -14,11 +14,14 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  rowRef,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Set on the row an opened address points at; it is highlighted. */
+  rowRef?: React.Ref<HTMLDivElement>;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
@@ -26,6 +29,14 @@ export function CodeLine({
   if (ln.kind === "hunk") {
     return (
       <div className="mono" style={s.hunk}>
+        {ln.text}
+      </div>
+    );
+  }
+
+  if (ln.kind === "meta") {
+    return (
+      <div className="mono" style={s.note}>
         {ln.text}
       </div>
     );
@@ -41,7 +52,12 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div
+        ref={rowRef}
+        style={rowRef ? { ...lineRowFor(ln.kind), ...s.targetRow } : lineRowFor(ln.kind)}
+        data-target-row={rowRef ? "true" : undefined}
+        aria-current={rowRef ? "location" : undefined}
+      >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button

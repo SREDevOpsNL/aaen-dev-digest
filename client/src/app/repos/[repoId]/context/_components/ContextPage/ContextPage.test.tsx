@@ -187,7 +187,7 @@ describe("Project Context page", () => {
     renderPage();
     await user.click(await screen.findByRole("button", { name: "Attach docs/z.md to…" }));
     expect(
-      screen.getByText("Attached documents are sent to the model provider on every run and are stored in the run trace."),
+      screen.getByText("Attached documents are sent to the model provider on every run and are stored in the run trace. They are also sent to the model that writes PR briefs."),
     ).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Rules (disabled)" }));
     expect(await screen.findByText("Attached docs/z.md to Rules")).toBeInTheDocument();
