@@ -10,6 +10,7 @@ import { reloadSnapshot, useGenerateBrief, useIntentRunning, useSnapshotReload }
 import { ApiError } from "@/lib/api";
 import { formatUsdCost } from "@/lib/format-cost";
 import { BriefNotes } from "./BriefNotes";
+import { SkeletonLines } from "./BriefSkeleton";
 import { LatestReview } from "./LatestReview";
 import { ERROR_CODES, STALE_REASONS } from "./constants";
 import { knownCode } from "./helpers";
@@ -92,6 +93,7 @@ export function BriefBanner({
         )}
         {view && !brief && !isGenerating && <div>{t("empty")}</div>}
 
+        {isGenerating && !brief && <SkeletonLines widths={["95%", "88%", "55%"]} />}
         {view && brief && <Ready view={view} brief={brief} />}
         <LatestReview reviews={reviews} />
         {brief && <BriefNotes meta={brief.meta} />}

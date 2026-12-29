@@ -3,11 +3,11 @@
 import React from "react";
 import { SectionLabel } from "@devdigest/ui";
 import type { ReviewRecord } from "@devdigest/shared";
-import { usePrBrief, type OpenProblem } from "@/lib/hooks";
+import { useBriefGenerating, usePrBrief, type OpenProblem } from "@/lib/hooks";
 import type { DiffTarget } from "@/lib/diff-target";
 import { IntentCard } from "../IntentCard";
 import { BlastRadiusCard } from "../BlastRadiusCard";
-import { BriefBanner, ReviewFocus, RiskAreas } from "../PrBrief";
+import { BriefBanner, ReviewFocus, ReviewFocusSkeleton, RiskAreas, RiskAreasSkeleton } from "../PrBrief";
 import { s } from "./styles";
 
 interface OverviewTabProps {
@@ -23,6 +23,8 @@ interface OverviewTabProps {
 export function OverviewTab({ prId, headSha, prBody, reviews, onOpenTarget, openProblem }: OverviewTabProps) {
   const query = usePrBrief(prId);
   const brief = query.data?.state === "ready" ? query.data.brief : null;
+  // A regeneration keeps the previous brief on screen instead.
+  const firstGeneration = useBriefGenerating(prId) && !brief;
 
   return (
     <>
@@ -33,6 +35,7 @@ export function OverviewTab({ prId, headSha, prBody, reviews, onOpenTarget, open
             <div style={s.column}>
               <IntentCard prId={prId} />
               {brief && <RiskAreas risks={brief.risks} onOpenTarget={onOpenTarget} problem={openProblem} />}
+              {firstGeneration && <RiskAreasSkeleton />}
             </div>
             <div style={s.column}>
               <BlastRadiusCard prId={prId} headSha={headSha} />
@@ -46,6 +49,7 @@ export function OverviewTab({ prId, headSha, prBody, reviews, onOpenTarget, open
               problem={openProblem}
             />
           )}
+          {firstGeneration && <ReviewFocusSkeleton />}
         </>
       )}
       {prBody && (

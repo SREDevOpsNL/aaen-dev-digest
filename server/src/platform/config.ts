@@ -94,7 +94,6 @@ export interface ProjectContextBudget {
 
 /** Project Context budgets when no valid override is set (SPEC-06 AC-44). */
 export const PROJECT_CONTEXT_DEFAULTS: Readonly<ProjectContextBudget> = { totalTokens: 8000, perDocumentTokens: 4000 };
-/** Room kept for the model's answer when a context length bounds the budget (AC-43). */
 /** Default global API rate limit, requests per client per minute. */
 export const RATE_LIMIT_MAX_DEFAULT = 120;
 
@@ -109,6 +108,7 @@ function loadRateLimitMax(raw: string | undefined): { max: number; warning: stri
   };
 }
 
+/** Room kept for the model's answer when a context length bounds the budget (AC-43). */
 export const PROJECT_CONTEXT_OUTPUT_CAP_TOKENS = 8000;
 /** Safety margin for the same calculation (AC-43). */
 export const PROJECT_CONTEXT_MARGIN_TOKENS = 1000;

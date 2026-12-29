@@ -23,25 +23,25 @@ server and for every `app.inject()` test. In order, it:
 3. Builds the DI `Container` (`new Container`) and decorates the app with it
    (`app.decorate('container', ...)`, `src/app.ts:86-87`).
 4. **Reaps orphaned runs before listening**, awaited ahead of every plugin
-   registration (`ReviewService.reapStaleRuns`, `src/app.ts:99-104`): any
+   registration (`ReviewService.reapStaleRuns`, `src/app.ts:101-106`): any
    `agent_runs` row still `running` belongs to a dead process and becomes
    `failed` (`reapStaleRunningRuns`,
    `src/modules/reviews/repository/run.repo.ts:136`). A failure here is logged
    and does not stop boot. This assumes one API instance per database.
 5. Registers helmet, CORS (origin = `http://localhost:${WEB_PORT}`), the SSE
    plugin, and the global 120/min rate limit, which is skipped when
-   `NODE_ENV=test` (`app.register(rateLimit, ...)`, `src/app.ts:118-124`). In experiment mode
+   `NODE_ENV=test` (`app.register(rateLimit, ...)`, `src/app.ts:120-126`). In experiment mode
    (`config.experiment`, from the `DEVDIGEST_EXPERIMENT_*` variables) loopback
    clients (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`) are exempt from this global
    limit, only on routes with no `config.rateLimit` of their own; route-level
    limits still apply, for example `POST /experiments/runs` at 10/min (see
    `loopbackOnGlobalLimit`).
 6. Adds `/health` and `/health/ready` (`SELECT 1`, 503 when the DB is down;
-   `src/app.ts:126-139`).
+   `src/app.ts:128-141`).
 7. Installs the error handler (`app.setErrorHandler`) before the modules, so
-   every encapsulated module inherits it (`src/app.ts:143-191`).
+   every encapsulated module inherits it (`src/app.ts:145-193`).
 8. Registers every feature module from the static registry
-   (`for (const plugin of Object.values(modules))`, `src/app.ts:195-197`).
+   (`for (const plugin of Object.values(modules))`, `src/app.ts:197-199`).
 
 Migrations do **not** run on boot (see [Data](#data-migrations-and-seed)).
 
@@ -138,7 +138,7 @@ API keys and the GitHub token go through `SecretsProvider`
 enter `AppConfig`, the database, or git.
 
 In experiment mode, the `DEVDIGEST_EXPERIMENT_*` variables freeze an
-`ExperimentConfig` (`config.ts:70`). The secrets provider then reads only its
+`ExperimentConfig` (`config.ts:144`). The secrets provider then reads only its
 dedicated key file and gets **no** `process.env` fallback (`container.ts:87`).
 
 ## Background work
@@ -149,7 +149,7 @@ There are two mechanisms, and they are not interchangeable:
   concurrency-limited p-queue mirrored into the `jobs` table, with timeouts and
   retry/backoff. Handlers register by kind: repository clone
   (`modules/repos/service.ts:46`) and repo-intel index, refresh, and resync
-  (`modules/repo-intel/service.ts:173-179`).
+  (`modules/repo-intel/service.ts:177-183`).
 - **Review runs** do not use `JobRunner`. `ReviewService.runReview` creates the
   `agent_runs` rows, returns immediately, and executes the batch
   fire-and-forget in the same process. That is why a restart can orphan a

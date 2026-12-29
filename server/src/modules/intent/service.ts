@@ -20,7 +20,16 @@ import {
   type LinkedIssueRef,
   type PrIntentRow,
 } from './helpers.js';
-import { INTENT_MAX_RETRIES, INTENT_TIMEOUT_MARGIN_MS, INTENT_TIMEOUT_MS } from './constants.js';
+import {
+  INTENT_GIT_TIMEOUT_MS,
+  INTENT_ISSUE_TIMEOUT_MS,
+  INTENT_MAX_RETRIES,
+  INTENT_TIMEOUT_MARGIN_MS,
+  INTENT_TIMEOUT_MS,
+} from './constants.js';
+
+/** Why no intent is derived when only patches of an older PR head can be read. */
+const OLDER_PATCHES = "the PR's latest changes could not be loaded; only files of an older commit are stored";
 
 type RepoRow = typeof schema.repos.$inferSelect;
 type PrFileRow = typeof schema.prFiles.$inferSelect;
@@ -143,7 +152,7 @@ export class IntentService {
     repo: RepoRow,
     diff: UnifiedDiff,
     log?: IntentLog,
-    options: { derive?: boolean } = {},
+    options: { derive?: boolean; olderPatches?: boolean } = {},
   ): Promise<IntentRunSnapshot> {
     try {
       const ctx = await this.contextFor(workspaceId, pull, repo);
@@ -170,6 +179,11 @@ export class IntentService {
       if (options.derive === false) {
         log?.warn('PR intent: no fresh cached intent and derivation is disabled for this batch');
         return noneSnapshot('not_started', 'derivation disabled (experiment run)');
+      }
+      // `diff` is of an older head: its intent would be cached as the current one.
+      if (options.olderPatches) {
+        log?.warn(`PR intent: ${OLDER_PATCHES} — reviewing without intent`);
+        return noneSnapshot('not_started', OLDER_PATCHES);
       }
       const result = await this.derive(ctx, diff, issue);
       if (result.ok) {
@@ -246,8 +260,11 @@ export class IntentService {
 
   private async fetchIssue(ctx: PrContext, n: number): Promise<LinkedIssue | null> {
     try {
-      const gh = await this.container.github();
-      const issue = await gh.getIssue({ owner: ctx.repo.owner, name: ctx.repo.name }, n);
+      const ref = { owner: ctx.repo.owner, name: ctx.repo.name };
+      const issue = await withAbortableTimeout(
+        async (signal) => (await this.container.github()).getIssue(ref, n, { signal }),
+        INTENT_ISSUE_TIMEOUT_MS,
+      );
       return { number: issue.number, title: issue.title, body: issue.body ?? null };
     } catch {
       return null; // GitHub unavailable: degrade to no issue context
@@ -339,17 +356,29 @@ export class IntentService {
 
     let called = false;
     try {
-      const d = diff ?? (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo));
-      const inDiff = new Set(d.files.map((f) => f.path));
-      const extraFiles = ctx.files
-        .filter((f) => !inDiff.has(f.path))
-        .map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
-      called = true;
-      // The deadline aborts the classifier request itself (no orphaned call
-      // keeps running, and possibly billing, after the derivation has failed).
+      // The deadline covers loading the diff too. It aborts the classifier
+      // request itself (no orphaned call keeps running, and possibly billing,
+      // after the derivation has failed).
       const out = await withAbortableTimeout(
-        (signal) =>
-          deriveIntent({
+        async (signal) => {
+          let olderPatches = false;
+          const d =
+            diff ??
+            (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo, {
+              gitTimeoutMs: INTENT_GIT_TIMEOUT_MS,
+              onOlderPatches: () => {
+                olderPatches = true;
+              },
+            }));
+          // Fails before any paid call, so the previous intent stays.
+          if (olderPatches) throw new Error(OLDER_PATCHES);
+          const inDiff = new Set(d.files.map((f) => f.path));
+          const extraFiles = ctx.files
+            .filter((f) => !inDiff.has(f.path))
+            .map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
+          signal.throwIfAborted();
+          called = true;
+          return deriveIntent({
             llm,
             model: choice.model,
             diff: d,
@@ -361,7 +390,8 @@ export class IntentService {
             maxRetries: INTENT_MAX_RETRIES,
             sessionId: `${ctx.repo.owner}/${ctx.repo.name}#${ctx.pull.number}:intent`,
             signal,
-          }),
+          });
+        },
         INTENT_TIMEOUT_MS + INTENT_TIMEOUT_MARGIN_MS,
       );
       const derivationId = randomUUID();

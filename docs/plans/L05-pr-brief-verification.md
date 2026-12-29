@@ -13,6 +13,47 @@ This report is valid only for that commit. It replaces the report on `f9b469a`. 
 
 **Tests:** all test results come from new runs on the merge commit `2447c08`. The commit after it, `aa5d4fc`, is reported to change only Markdown.
 
+## Final update of 2026-12-29: PASS on `f6213f6`
+
+- **verified_sha:** `f6213f64be35261fabad6118d91cbc1ca8b772bf` (branch `feat/l05-brief-skeleton`). Only Markdown changed after it.
+- **Scope:** everything since `4fde6ab`: the intent derivation's time limits, no intent from patches of an older head, and 38 corrected line references in documents.
+- **Counts:** 112 of 112 acceptance criteria met; 137 of 141 plan rows met, 4 not verifiable (45, 103, 130, 135), as before.
+
+The verifier judged again the criteria on the intent, the snapshot and the "no diff code" rule (AC-8, 24 to 26, 36, 75, 80 to 99). All are met. The brief module did not change.
+
+**Supplied results** on `f6213f6`: server typecheck clean, 605 unit tests passed, 340 tests with Postgres passed (1 skipped). On `7459a50`, after which no client file changed: client lint clean and 283 tests passed. Browser flows were not run locally on this commit; CI runs them.
+
+**Architecture review** of the whole branch, skeleton included: three rounds. Its findings (abandoned git fetches, intents from older patches) are fixed, and nothing above a suggestion is open. No separate security review was run.
+
+**Closed:** both findings of the update below. **Known and accepted:**
+
+- If GitHub cannot be reached on the first opening of a PR whose head has moved, the intent shows as failed until Recompute or a review.
+- Stored patches with no recorded commit (PRs stored before that column existed) still count as current.
+
+## Update of 2026-12-29: PASS on `4fde6ab`
+
+- **verified_sha:** `4fde6ab5c4721c6d1f6e137c9e976aba580bf5a9` (branch `feat/l05-brief-skeleton`)
+- **Scope:** everything changed since `aa5d4fc`: the last merge of `main` into #112 (#100, #113, #114, #115), #116, and the loading skeleton for the first generation.
+- **Counts:** 112 of 112 acceptance criteria met; 137 of 141 plan rows met, 4 not verifiable (45, 103, 130, 135), as before.
+
+The verifier read the diff again and judged 52 criteria and 27 plan rows whose files it touches. The other rows are carried over from the report below, which describes `aa5d4fc`; its line numbers can have moved.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| AC-7 | met | The skeleton shows only without a stored brief: `BriefBanner.tsx:96`, `OverviewTab.tsx:27,38,52`. Tests in `PrBrief.test.tsx`: first generation, regeneration keeps the brief, gone after a failure. |
+| AC-9 | met | Sharing is unchanged on the server; `useLastGeneration` in `hooks/brief.ts` is the old query, moved. |
+| AC-36 | met | No file in `modules/brief/` uses the new `fetchPullHead` or `loadDiff` from #115. |
+| AC-80 to 99 | met | #115 only reads `filesHeadSha`, to log a warning. |
+| Plan row 94 | met | Was partial on `558bf97`: `client/docs/pr-review-screens.md` said the two lists appear only with a stored brief. Fixed in `4fde6ab`. |
+
+**Supplied results** on `558bf97` (`4fde6ab` changes one Markdown file): client typecheck and lint clean, 283 client tests passed, 17 of 17 browser flows passed on a production build without keys. The other packages equal the last commit of #112, on which all CI checks passed.
+
+**Not done:** no separate architecture or security review of the skeleton.
+
+**Findings, not blocking:** since #115, deriving an intent on first open fetches from GitHub before its own time limit starts, so "Waiting for intent…" can last longer on a slow network. `server/docs/review-runs.md` cites line numbers in `run-executor.ts` that #115 moved.
+
+Below this update is the report on `aa5d4fc`.
+
 ## 1. Verdict
 
 **PASS.** All 112 acceptance criteria are met. No plan requirement is partial or missing.

@@ -51,14 +51,20 @@ describe("PR Brief block", () => {
     const generate = await screen.findByRole("button", { name: "Generate brief" });
     expect(within(block()).getByText("Written from facts about the PR, not from its code. Lines show where to look.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Risk areas" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("brief-skeleton")).not.toBeInTheDocument();
     expect(api.count(POST)).toBe(0);
 
     await user.click(generate);
     expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
     expect(within(block()).getByRole("status")).toHaveTextContent("Generating the brief");
+    // Placeholders stand where the summary and the two lists will be.
+    for (const name of ["PR Brief", "Risk areas", "Review focus"]) {
+      expect(within(screen.getByRole("region", { name })).getByTestId("brief-skeleton")).toBeInTheDocument();
+    }
 
     await act(async () => running.release());
     expect(await screen.findByText("Adds a limiter to the public API.")).toBeInTheDocument();
+    expect(screen.queryByTestId("brief-skeleton")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Risk areas" })).toHaveTextContent("Payment settings change");
     expect(screen.getByRole("region", { name: "Review focus" })).toHaveTextContent("src/big.ts:120");
     expect(screen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
@@ -100,6 +106,7 @@ describe("PR Brief block", () => {
     await user.click(await screen.findByRole("button", { name: "Regenerate" }));
     expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
     expect(screen.getByText("Adds a limiter to the public API.")).toBeInTheDocument();
+    expect(screen.queryByTestId("brief-skeleton")).not.toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
     expect(api.count(POST)).toBe(1);
     await act(async () => running.release());
@@ -139,6 +146,7 @@ describe("PR Brief block", () => {
     await user.click(await screen.findByRole("button", { name: "Generate brief" }));
     const alert = await within(block()).findByRole("alert");
     expect(alert).toHaveTextContent("No API key is set for openrouter.");
+    expect(screen.queryByTestId("brief-skeleton")).not.toBeInTheDocument();
     expect(within(alert).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings/api-keys");
   });
 

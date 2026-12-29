@@ -36,7 +36,12 @@ from an intended one.
   derivation, so a request after the PR or its issue changes starts its own
   derivation instead of joining the older one.
 - Each classifier HTTP request has a 30 s timeout, and the whole derivation
-  (retries included) a 35 s deadline. At either limit the request is aborted,
+  (loading the diff and retries included) a 35 s deadline. Loading the diff
+  waits at most 10 s for git, which fetches from GitHub, and then uses the
+  stored patches. If those are known to be of an older commit
+  than the PR's head, no intent is derived, by a review either: the previous one
+  stays and no model is called. The linked issue is
+  read before the deadline starts, for at most 10 s. At either request limit the request is aborted,
   not abandoned; an interrupted request marks the PR's classifier cost as
   incomplete, since the provider may have billed it without reporting usage.
 - A result is written only if its derivation started no earlier than the stored
