@@ -1,7 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type { UnifiedDiff } from '@devdigest/shared';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
-import { withTimeout } from '../../platform/resilience.js';
+import { withAbortableTimeout } from '../../platform/resilience.js';
 import * as schema from '../../db/schema.js';
 import type { ReviewRepository, PullRow } from './repository.js';
 
@@ -17,10 +17,12 @@ export interface LoadDiffOptions {
    */
   experiment?: boolean;
   /**
-   * Stop waiting for git after this long and use the stored patches. The git
-   * work is not cancelled; it ends by its own limits. No limit when unset.
+   * Stop waiting for git after this long and use the stored patches. A fetch
+   * that still runs or waits for its turn is cancelled. No limit when unset.
    */
   gitTimeoutMs?: number;
+  /** Called when the diff comes from the stored patches. */
+  onStoredPatches?: () => void;
 }
 
 /**
@@ -35,12 +37,12 @@ export async function loadDiff(
   workspaceId: string,
   pull: PullRow,
   repoRow: typeof schema.repos.$inferSelect,
-  { log = () => {}, experiment = false, gitTimeoutMs = 0 }: LoadDiffOptions = {},
+  { log = () => {}, experiment = false, gitTimeoutMs = 0, onStoredPatches }: LoadDiffOptions = {},
 ): Promise<UnifiedDiff> {
   let reason = 'experiment run';
   if (!experiment) {
     try {
-      const diff = await withTimeout(localDiff(container, pull, repoRow), gitTimeoutMs);
+      const diff = await withAbortableTimeout((signal) => localDiff(container, pull, repoRow, signal), gitTimeoutMs);
       if (diff.files.length > 0) {
         log(`Diff source: local git (${pull.base}...${pull.headSha.slice(0, 7)})`);
         logLeftOut(log, filesWithoutText(diff), 'no text patch');
@@ -52,6 +54,7 @@ export async function loadDiff(
     }
   }
   log(`Diff source: stored GitHub patches (pr_files) — ${reason}`);
+  onStoredPatches?.();
   return diffFromPrFiles(repo, pull.id, { log, pull });
 }
 
@@ -59,12 +62,15 @@ async function localDiff(
   container: Container,
   pull: PullRow,
   repoRow: typeof schema.repos.$inferSelect,
+  signal: AbortSignal,
 ): Promise<UnifiedDiff> {
   const ref = { owner: repoRow.owner, name: repoRow.name };
   const { baseSha } = await container.git.fetchPullHead(ref, pull.number, {
     baseBranch: pull.base,
     headSha: pull.headSha,
+    signal,
   });
+  signal.throwIfAborted();
   return container.git.diff(ref, baseSha, pull.headSha);
 }
 

@@ -172,6 +172,28 @@ describe('loadDiff with a real clone', () => {
     expect((await load(client, { number: 9, headSha: rewritten })).paths).toEqual(['rewritten.txt']);
   });
 
+  it('cancels a hanging fetch and skips a queued one, and the next fetch works', async () => {
+    const { client, ref, path } = await cloned();
+    const origin = git(path, 'remote', 'get-url', 'origin');
+    git(path, 'config', 'protocol.ext.allow', 'always');
+    git(path, 'remote', 'set-url', 'origin', 'ext::sleep 5');
+    const target = { baseBranch: 'main', headSha: head };
+    const running = new AbortController();
+    const queued = new AbortController();
+    const first = expect(client.fetchPullHead(ref, 7, { ...target, signal: running.signal })).rejects.toThrow(/abort/i);
+    const second = expect(client.fetchPullHead(ref, 7, { ...target, signal: queued.signal })).rejects.toThrow('gave up');
+
+    queued.abort(new Error('gave up'));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    running.abort();
+    await first;
+    await second;
+    expect(git(path, 'for-each-ref', 'refs/devdigest')).toBe('');
+
+    git(path, 'remote', 'set-url', 'origin', origin);
+    expect((await load(client)).paths).toEqual(PR_FILES);
+  }, 20_000);
+
   it('falls back when there is no clone, without fetching into a parent repository', async () => {
     const outer = join(root, 'outer');
     execFileSync('git', ['clone', '-q', upstream, outer]);
@@ -255,6 +277,7 @@ describe('loadDiff with a failing or unused git client', () => {
     vi.spyOn(client, 'fetchPullHead').mockReturnValue(new Promise((_, reject) => (fail = reject)));
 
     expectFallback(await load(client, {}, { gitTimeoutMs: 20 }), /timed out after 20ms/);
+    expect(vi.mocked(client.fetchPullHead).mock.calls[0]![2].signal?.aborted).toBe(true);
     // An unhandled rejection would fail the test run.
     fail(new Error('killed'));
     await new Promise((resolve) => setImmediate(resolve));

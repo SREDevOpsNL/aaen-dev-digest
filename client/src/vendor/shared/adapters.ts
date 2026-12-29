@@ -397,12 +397,13 @@ export interface GitClient {
    * Fetch PR `n`'s head and the tip of its base branch, with enough history that
    * `diff(repo, baseSha, headSha)` compares against the true merge base. Never
    * moves HEAD or the working tree. Rejects when the clone, the remote, the PR
-   * ref or `headSha` (a full commit id) is not available.
+   * ref or `headSha` (a full commit id) is not available. `signal` stops a running
+   * fetch and skips one that has not started.
    */
   fetchPullHead(
     repo: RepoRef,
     n: number,
-    target: { baseBranch: string; headSha: string },
+    target: { baseBranch: string; headSha: string; signal?: AbortSignal },
   ): Promise<{ baseSha: string }>;
   currentHead(repo: RepoRef): Promise<string>;
   diff(repo: RepoRef, base: string, head: string): Promise<UnifiedDiff>;

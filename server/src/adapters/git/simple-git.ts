@@ -108,7 +108,7 @@ export class SimpleGitClient implements GitClient {
   async fetchPullHead(
     repo: RepoRef,
     n: number,
-    { baseBranch, headSha }: { baseBranch: string; headSha: string },
+    { baseBranch, headSha, signal }: { baseBranch: string; headSha: string; signal?: AbortSignal },
   ): Promise<{ baseSha: string }> {
     assertFullSha(headSha);
     if (!Number.isInteger(n) || n <= 0) throw new Error('Expected a PR number');
@@ -119,7 +119,9 @@ export class SimpleGitClient implements GitClient {
     if (!(await this.exists(join(path, '.git')))) throw new Error('No local clone of the repository');
 
     return this.locked(repo, async () => {
-      const g = simpleGit(path, { timeout: { block: PULL_FETCH_TIMEOUT_MS } });
+      // It may have waited for the lock longer than its caller did.
+      signal?.throwIfAborted();
+      const g = simpleGit(path, { timeout: { block: PULL_FETCH_TIMEOUT_MS }, ...(signal ? { abort: signal } : {}) });
       const git = (...args: string[]) => g.raw([`--git-dir=${join(path, '.git')}`, ...args]);
       const baseRef = `refs/devdigest/pull/${n}/base`;
       // `+`: a force-pushed PR (or a rewritten base) must still update the ref.

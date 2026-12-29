@@ -784,7 +784,9 @@ correction. Repo-intel remains server-scoped;
   gives that limit to the whole derivation. "Waiting for intent…" could then
   last minutes on a slow network, and no test failed. Put the loading inside
   the deadline, and give a loader that has a fallback its own shorter limit, or
-  a slow source uses up the time of the work after it. Evidence:
+  a slow source uses up the time of the work after it. That limit must cancel
+  the work, not only stop waiting: an abandoned fetch kept the per-clone lock, and
+  each retry queued another one behind it. Evidence:
   `runDerivation` in `server/src/modules/intent/service.ts`,
   `gitTimeoutMs` in `server/src/modules/reviews/diff-loader.ts`,
   `server/test/intent-timeout.it.test.ts` ("derives from the stored patches").

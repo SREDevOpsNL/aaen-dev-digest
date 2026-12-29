@@ -22,6 +22,7 @@ import {
 } from './helpers.js';
 import {
   INTENT_GIT_TIMEOUT_MS,
+  INTENT_ISSUE_TIMEOUT_MS,
   INTENT_MAX_RETRIES,
   INTENT_TIMEOUT_MARGIN_MS,
   INTENT_TIMEOUT_MS,
@@ -251,8 +252,11 @@ export class IntentService {
 
   private async fetchIssue(ctx: PrContext, n: number): Promise<LinkedIssue | null> {
     try {
-      const gh = await this.container.github();
-      const issue = await gh.getIssue({ owner: ctx.repo.owner, name: ctx.repo.name }, n);
+      const ref = { owner: ctx.repo.owner, name: ctx.repo.name };
+      const issue = await withAbortableTimeout(
+        async (signal) => (await this.container.github()).getIssue(ref, n, { signal }),
+        INTENT_ISSUE_TIMEOUT_MS,
+      );
       return { number: issue.number, title: issue.title, body: issue.body ?? null };
     } catch {
       return null; // GitHub unavailable: degrade to no issue context
@@ -343,6 +347,9 @@ export class IntentService {
     }
 
     let called = false;
+    // The commit the diff was taken from. Stored patches can be of an older head
+    // than the known one; the intent is then stored, and shown, as stale.
+    let diffSha = ctx.pull.headSha;
     try {
       // The deadline covers loading the diff too. It aborts the classifier
       // request itself (no orphaned call keeps running, and possibly billing,
@@ -353,6 +360,9 @@ export class IntentService {
             diff ??
             (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo, {
               gitTimeoutMs: INTENT_GIT_TIMEOUT_MS,
+              onStoredPatches: () => {
+                diffSha = ctx.pull.filesHeadSha ?? ctx.pull.headSha;
+              },
             }));
           const inDiff = new Set(d.files.map((f) => f.path));
           const extraFiles = ctx.files
@@ -384,7 +394,7 @@ export class IntentService {
         startedAt,
         analysis: out.analysis,
         evidence: out.evidence,
-        headSha: ctx.pull.headSha,
+        headSha: diffSha,
         contextHash: ctx.contextHash,
         issueHash: derivedIssueHash,
         promptVersion: out.promptVersion,
@@ -404,7 +414,7 @@ export class IntentService {
         ok: true,
         derivationId,
         analysis: out.analysis,
-        headSha: ctx.pull.headSha,
+        headSha: diffSha,
         contextHash: ctx.contextHash,
         issueHash: derivedIssueHash,
         provider: choice.provider,

@@ -310,7 +310,9 @@ not prevent later agents from running.
 2. A unified diff rebuilt from the persisted GitHub patch fragments in
    `pr_files`, used when the fetch or the Git diff fails or the diff is empty:
    for example offline, without a clone, for a seeded demo PR, for a deleted PR
-   ref, or after a force-push that the stored PR does not yet reflect.
+   ref, or after a force-push that the stored PR does not yet reflect. An intent
+   derived on its own, outside a review, waits at most 10 s for git before it
+   uses this source, and the fetch is then cancelled.
 
 The fetch uses the clone's `origin`, so a private repository is reached with the
 token that was stored there at clone time.

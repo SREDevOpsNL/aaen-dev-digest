@@ -134,7 +134,10 @@ d('Intent derivation deadline (Testcontainers pg)', () => {
     await app.close();
   });
 
-  it('derives from the stored patches when git does not answer in time', async () => {
+  it.each([
+    ['of the known head', 'head-1', []],
+    ['of an older head, as stale', 'head-0', ['head_changed']],
+  ])('derives from the stored patches %s when git does not answer in time', async (_name, filesHeadSha, staleReasons) => {
     const llm = new HangingIntentLLM(false);
     const git = new MockGitClient({ diff: DIFF });
     vi.spyOn(git, 'fetchPullHead').mockReturnValue(new Promise(() => {}));
@@ -145,13 +148,13 @@ d('Intent derivation deadline (Testcontainers pg)', () => {
     });
     const [repo] = await pg.handle.db
       .insert(t.repos)
-      .values({ workspaceId, owner: 'acme', name: 'slow-git', fullName: 'acme/slow-git' })
+      .values({ workspaceId, owner: 'acme', name: `slow-git-${filesHeadSha}`, fullName: `acme/slow-git-${filesHeadSha}` })
       .returning();
     const [pr] = await pg.handle.db
       .insert(t.pullRequests)
       .values({
         workspaceId, repoId: repo!.id, number: 10, title: 'Add Stripe config', author: 'dev',
-        branch: 'feat/stripe', base: 'main', headSha: 'head-1', body: 'Adds payment config.',
+        branch: 'feat/stripe', base: 'main', headSha: 'head-1', filesHeadSha, body: 'Adds payment config.',
       })
       .returning();
     const patch = DIFF.split('\n').slice(3).join('\n');
@@ -159,7 +162,7 @@ d('Intent derivation deadline (Testcontainers pg)', () => {
 
     const view = (await app.inject({ method: 'POST', url: `/pulls/${pr!.id}/intent` })).json();
     expect(git.fetchPullHead).toHaveBeenCalledTimes(1);
-    expect(view).toMatchObject({ state: 'ready', last_error: null });
+    expect(view).toMatchObject({ state: 'ready', last_error: null, stale: staleReasons.length > 0, stale_reasons: staleReasons });
     // The citation is checked against the excerpts, so the stored patch was read.
     expect(view.analysis.supported_points).toHaveLength(1);
     expect(llm.events).toEqual(['start:1', 'end:1']);

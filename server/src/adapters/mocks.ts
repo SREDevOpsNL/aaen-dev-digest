@@ -293,9 +293,9 @@ export class MockGitClient implements GitClient {
   async fetchPullHead(
     repo: RepoRef,
     n: number,
-    target: { baseBranch: string; headSha: string },
+    { baseBranch, headSha }: { baseBranch: string; headSha: string; signal?: AbortSignal },
   ): Promise<{ baseSha: string }> {
-    this.pullFetches.push({ repo, n, ...target });
+    this.pullFetches.push({ repo, n, baseBranch, headSha });
     return { baseSha: 'a1b2c3d4' };
   }
   async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
