@@ -38,10 +38,11 @@ rate-limited to 10 per minute.
    patches. The run log says which source was used, why it fell back, and which
    files have no patch text. Experiment runs use `pr_files` only; see
    [diff acquisition](../../docs/architecture/00_ARCHITECTURE_OVERVIEW.md#6-diff-acquisition).
-2. **Resolve one PR intent for the whole batch** (`run-executor.ts:178`). A
+2. **Resolve one PR intent for the whole batch** (`run-executor.ts:180`). A
    fresh cached intent is reused; a missing or stale one is derived once. If
    derivation fails, the batch reviews without intent; this step never throws.
-   Experiment runs never derive, because derivation is a paid call.
+   Experiment runs never derive, because derivation is a paid call. Nor does a
+   batch whose diff comes from stored patches of an older head.
 
 If the diff cannot be loaded, **every** queued run is marked `failed` and keeps
 its buffered log (`failAll`).
@@ -52,9 +53,9 @@ The agents of a batch run **sequentially**, not in parallel. One agent's
 failure is isolated and does not stop the others. For each agent:
 
 1. **Resolve the provider.** A missing provider key surfaces as a failed run.
-2. **Build the prompt input** (`buildPromptInput`, `run-executor.ts:486`):
+2. **Build the prompt input** (`buildPromptInput`, `run-executor.ts:488`):
    - The agent's **enabled linked skills**, in link order
-     (`buildSkillBlocks`, `run-executor.ts:667`). A lookup failure degrades to
+     (`buildSkillBlocks`, `run-executor.ts:669`). A lookup failure degrades to
      no skills.
    - Optional **repo-intel context**: the callers digest, the repo map, and the
      rank note. These are skipped when the agent's `repo_intel` toggle is off,
@@ -62,13 +63,13 @@ failure is isolated and does not stop the others. For each agent:
    - The **PR body** and the batch's **intent**, both of which reviewer-core
      treats as untrusted.
 3. **Load project context**, except in experiment runs
-   (`run-executor.ts:285`). See [Project context](#project-context).
+   (`run-executor.ts:287`). See [Project context](#project-context).
 4. **Call the engine.** `reviewPullRequest` runs with the agent's model and
    strategy, and with `checkCancelled` wired to `checkpoint(runId)`.
 5. **Count blockers** deterministically: findings at or above the agent's
    `ci_fail_on` gate. This count, not the model's verdict, colors the
    Timeline.
-6. **Persist atomically.** `finalizeRunSuccess` (`run-executor.ts:322`) writes,
+6. **Persist atomically.** `finalizeRunSuccess` (`run-executor.ts:324`) writes,
    in **one transaction guarded on `status = 'running'`**:
    - the run moves to `done` with its duration, tokens, provider-reported cost,
      finding count, grounding, score, and blockers;
@@ -85,7 +86,7 @@ failure is isolated and does not stop the others. For each agent:
 
 ## Project context
 
-`buildContextDocs` (`run-executor.ts:573`) puts the repository documents
+`buildContextDocs` (`run-executor.ts:575`) puts the repository documents
 attached to the agent into the prompt. The attachments, the routes and the
 loading operation belong to the
 [project-context module](../src/modules/project-context/README.md); the
@@ -116,7 +117,7 @@ flowchart TD
   source (`agent` or `skill:<id>`).
 
 **Commit pin.** `git.currentHead` is read once per agent run, only when there is
-at least one candidate (`run-executor.ts:597-604`). Every document is read at
+at least one candidate (`run-executor.ts:599-606`). Every document is read at
 that commit, so a resync during the run does not change the text. The run does
 not look at clone job state: it reads whatever `HEAD` the clone has.
 
@@ -150,34 +151,34 @@ smaller documents.
 
 Any other failure while loading (for example a database error) also lets the
 review continue, but leaves **no record**; the log says
-`project context: skipped` with the error name (`run-executor.ts:660-662`).
+`project context: skipped` with the error name (`run-executor.ts:662-664`).
 
 **Trace.** `project_context` (contract `ProjectContextRecord`) holds the two
 budgets, the included and skipped token sums, `model_calls`, and one entry per
 candidate: repository, path, commit, content SHA-256, tokens, source, status and
 skip reason. SHA-256 and tokens are null for a document that was never read or
 counted, and the commit is null when `HEAD` could not be pinned
-(`run-executor.ts:618-646`). `specs_read` lists the included paths, and
+(`run-executor.ts:620-648`). `specs_read` lists the included paths, and
 `prompt_assembly.specs` holds the fenced text as sent.
 
 - `model_calls` counts the engine's per-chunk `tool` events, one before each
-  model call (`run-executor.ts:296-300`). In map-reduce every call gets the same
+  model call (`run-executor.ts:298-302`). In map-reduce every call gets the same
   documents. Repair retries inside one call are not counted.
 - A run that fails or is cancelled after loading keeps the record. Its
   `prompt_assembly.specs` is filled only if at least one call was dispatched
-  (`traceFromBuffer`, `run-executor.ts:772`). A pre-work failure has no record.
+  (`traceFromBuffer`, `run-executor.ts:774`). A pre-work failure has no record.
 - A run with nothing attached still has a record, with no documents.
 
 **Experiment runs** never load context, so their prompt is the same with or
-without attachments and their trace has no record (`run-executor.ts:283-285`).
+without attachments and their trace has no record (`run-executor.ts:285-287`).
 
 **Logs** carry counts, paths, skip reasons and content hashes, never document
-bodies (`run-executor.ts:648-657`). The bodies are sent to the model provider
+bodies (`run-executor.ts:650-659`). The bodies are sent to the model provider
 and stored in the run trace.
 
 **Known limitation.** The studio knows no model context length on this path: it
 passes `contextLength = null` to `effectiveTotalBudget`
-(`run-executor.ts:582-592`, `project-context/budget.ts:10`), so the configured
+(`run-executor.ts:584-594`, `project-context/budget.ts:10`), so the configured
 total always applies. Nothing shrinks the budget for a model with a small
 context window.
 
@@ -204,7 +205,7 @@ stateDiagram-v2
   4. It completes the stream.
 
   Cancelling therefore also works for an orphaned run.
-- **Checkpoints** (`checkpoint`, `run-executor.ts:561`) run before every model
+- **Checkpoints** (`checkpoint`, `run-executor.ts:563`) run before every model
   call and before persisting. The bus flag is only a fast path: completing the
   stream clears it. The durable `agent_runs.status = 'cancelled'` is the
   authoritative signal.

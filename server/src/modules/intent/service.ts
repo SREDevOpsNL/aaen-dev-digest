@@ -28,6 +28,9 @@ import {
   INTENT_TIMEOUT_MS,
 } from './constants.js';
 
+/** Why no intent is derived when only patches of an older PR head can be read. */
+const OLDER_PATCHES = "the PR's latest changes could not be loaded; only files of an older commit are stored";
+
 type RepoRow = typeof schema.repos.$inferSelect;
 type PrFileRow = typeof schema.prFiles.$inferSelect;
 type LinkedIssue = { number: number; title: string; body: string | null };
@@ -149,7 +152,7 @@ export class IntentService {
     repo: RepoRow,
     diff: UnifiedDiff,
     log?: IntentLog,
-    options: { derive?: boolean } = {},
+    options: { derive?: boolean; olderPatches?: boolean } = {},
   ): Promise<IntentRunSnapshot> {
     try {
       const ctx = await this.contextFor(workspaceId, pull, repo);
@@ -176,6 +179,11 @@ export class IntentService {
       if (options.derive === false) {
         log?.warn('PR intent: no fresh cached intent and derivation is disabled for this batch');
         return noneSnapshot('not_started', 'derivation disabled (experiment run)');
+      }
+      // `diff` is of an older head: its intent would be cached as the current one.
+      if (options.olderPatches) {
+        log?.warn(`PR intent: ${OLDER_PATCHES} — reviewing without intent`);
+        return noneSnapshot('not_started', OLDER_PATCHES);
       }
       const result = await this.derive(ctx, diff, issue);
       if (result.ok) {
@@ -347,23 +355,23 @@ export class IntentService {
     }
 
     let called = false;
-    // The commit the diff was taken from. Stored patches can be of an older head
-    // than the known one; the intent is then stored, and shown, as stale.
-    let diffSha = ctx.pull.headSha;
     try {
       // The deadline covers loading the diff too. It aborts the classifier
       // request itself (no orphaned call keeps running, and possibly billing,
       // after the derivation has failed).
       const out = await withAbortableTimeout(
         async (signal) => {
+          let olderPatches = false;
           const d =
             diff ??
             (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo, {
               gitTimeoutMs: INTENT_GIT_TIMEOUT_MS,
-              onStoredPatches: () => {
-                diffSha = ctx.pull.filesHeadSha ?? ctx.pull.headSha;
+              onOlderPatches: () => {
+                olderPatches = true;
               },
             }));
+          // Fails before any paid call, so the previous intent stays.
+          if (olderPatches) throw new Error(OLDER_PATCHES);
           const inDiff = new Set(d.files.map((f) => f.path));
           const extraFiles = ctx.files
             .filter((f) => !inDiff.has(f.path))
@@ -394,7 +402,7 @@ export class IntentService {
         startedAt,
         analysis: out.analysis,
         evidence: out.evidence,
-        headSha: diffSha,
+        headSha: ctx.pull.headSha,
         contextHash: ctx.contextHash,
         issueHash: derivedIssueHash,
         promptVersion: out.promptVersion,
@@ -414,7 +422,7 @@ export class IntentService {
         ok: true,
         derivationId,
         analysis: out.analysis,
-        headSha: diffSha,
+        headSha: ctx.pull.headSha,
         contextHash: ctx.contextHash,
         issueHash: derivedIssueHash,
         provider: choice.provider,

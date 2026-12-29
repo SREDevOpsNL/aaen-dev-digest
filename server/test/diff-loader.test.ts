@@ -285,7 +285,12 @@ describe('loadDiff with a failing or unused git client', () => {
 
   it('reports files that are not stored and patches from an older head', async () => {
     const client = new MockGitClient({ diff: '' });
-    const { log } = await load(client, { filesCount: 5, filesHeadSha: 'e'.repeat(40) });
+    const onOlderPatches = vi.fn();
+    const { log } = await load(client, { filesCount: 5, filesHeadSha: 'e'.repeat(40) }, { onOlderPatches });
+    expect(onOlderPatches).toHaveBeenCalledTimes(1);
+    await load(client, { filesHeadSha: head }, { onOlderPatches });
+    await load(client, { filesHeadSha: null as never }, { onOlderPatches });
+    expect(onOlderPatches).toHaveBeenCalledTimes(1);
     expect(log).toContain('3 of 5 PR files are not stored');
     expect(log).toContain('older PR head');
   });

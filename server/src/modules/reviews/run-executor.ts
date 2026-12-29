@@ -145,6 +145,7 @@ export class ReviewRunExecutor {
     };
 
     let diff: UnifiedDiff;
+    let olderPatches = false;
     try {
       diff = await runLog.step(
         'Loading PR diff',
@@ -152,6 +153,7 @@ export class ReviewRunExecutor {
           loadDiff(this.container, this.repo, workspaceId, pull, repo, {
             log: (message) => runLog.info(message),
             experiment: Boolean(experiment),
+            onOlderPatches: () => (olderPatches = true),
           }),
         { kind: 'tool' },
       );
@@ -185,7 +187,7 @@ export class ReviewRunExecutor {
             warn: (msg) => runLog.info(msg),
           },
           // Experiment runs never derive (a paid call): a cached intent or none.
-          { derive: !experiment },
+          { derive: !experiment, olderPatches },
         )
       : noneSnapshot('not_started', 'all runs were cancelled before intent derivation');
     if (!anyActive) runLog.info('All runs were cancelled before PR intent — skipping it');

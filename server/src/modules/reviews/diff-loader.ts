@@ -21,8 +21,8 @@ export interface LoadDiffOptions {
    * that still runs or waits for its turn is cancelled. No limit when unset.
    */
   gitTimeoutMs?: number;
-  /** Called when the diff comes from the stored patches. */
-  onStoredPatches?: () => void;
+  /** Called when the diff comes from stored patches known to be of an older PR head. */
+  onOlderPatches?: () => void;
 }
 
 /**
@@ -37,7 +37,7 @@ export async function loadDiff(
   workspaceId: string,
   pull: PullRow,
   repoRow: typeof schema.repos.$inferSelect,
-  { log = () => {}, experiment = false, gitTimeoutMs = 0, onStoredPatches }: LoadDiffOptions = {},
+  { log = () => {}, experiment = false, gitTimeoutMs = 0, onOlderPatches }: LoadDiffOptions = {},
 ): Promise<UnifiedDiff> {
   let reason = 'experiment run';
   if (!experiment) {
@@ -54,8 +54,13 @@ export async function loadDiff(
     }
   }
   log(`Diff source: stored GitHub patches (pr_files) — ${reason}`);
-  onStoredPatches?.();
+  if (patchesAreOlder(pull)) onOlderPatches?.();
   return diffFromPrFiles(repo, pull.id, { log, pull });
+}
+
+/** An unknown snapshot commit (PRs stored before it was recorded) does not count. */
+function patchesAreOlder(pull: PullRow): boolean {
+  return Boolean(pull.filesHeadSha) && pull.filesHeadSha !== pull.headSha;
 }
 
 async function localDiff(
@@ -125,7 +130,7 @@ export async function diffFromPrFiles(
     if (pull.filesCount > files.length) {
       log(`Left out of the review: ${pull.filesCount - files.length} of ${pull.filesCount} PR files are not stored`);
     }
-    if (pull.filesHeadSha && pull.filesHeadSha !== pull.headSha) {
+    if (patchesAreOlder(pull)) {
       log('The stored patches are from an older PR head; refresh the PR to update them');
     }
   }
