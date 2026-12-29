@@ -64,7 +64,7 @@ flow, read
 | Finding disposition | Operational | Findings can be accepted or dismissed locally. |
 | Inline GitHub comments | Operational | Comments authored in the Files view are read from and posted directly to GitHub; they are not a local comment mirror. |
 | Offline read degradation | Partial | Persisted repositories, PRs, and review history remain viewable, but cloning, fresh GitHub sync, comments, and LLM review require their external services. |
-| Blast Radius | Operational | API and MCP only; there is no UI. `GET /pulls/:id/blast-radius` and the `devdigest-mcp` tool `get_blast_radius` report a PR's changed symbols, direct callers, endpoints and unindexed files from the `repo-intel` index only, with no LLM call. Reviews still use only caller signatures, repo map and a high-rank note. Evidence: [`docs/plans/L04-homework-evidence.md`](../plans/L04-homework-evidence.md). |
+| Blast Radius | Operational | API and MCP only; there is no UI. `GET /pulls/:id/blast-radius` and the `devdigest-mcp` tool `get_blast_radius` report a PR's changed symbols, direct callers, endpoints and unindexed files from the `repo-intel` index only, with no LLM call. If the stored PR files do not match the PR's current head, it answers "could not tell" until the PR is refreshed from GitHub. Reviews still use only caller signatures, repo map and a high-rank note. Evidence: [`docs/plans/L04-homework-evidence.md`](../plans/L04-homework-evidence.md). |
 
 ## Partially wired or scaffolded capabilities
 

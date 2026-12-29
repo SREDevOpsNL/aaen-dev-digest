@@ -227,8 +227,16 @@ and searches the clone's source for each symbol during the review. It uses the
 index only to order the callers by file rank.
 
 Two other features read the index: the Conventions Extractor takes its code
-sample from the top-ranked files, and Blast Radius is computed from the index
-alone.
+sample from the top-ranked files, and Blast Radius looks up the PR's stored file
+list in the index.
+
+Blast Radius first checks that this file list belongs to the PR's current head.
+`pull_requests.files_head_sha` records the commit that supplied `pr_files`. If it
+differs from `head_sha`, or is empty (a PR stored before the column existed), the
+index is not asked: the answer is "could not tell", with reason `stale_pr_files`.
+Opening the PR in the studio refreshes the detail from GitHub, which replaces the
+files and records their commit in one transaction. The PR row and its file paths
+are read in one query, so a refresh in progress cannot mix two versions.
 
 Enrichment is best-effort. An unindexed, partial, disabled, or failed index does
 not block review; the prompt degrades toward diff-only review. Repo intelligence
