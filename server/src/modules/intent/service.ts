@@ -20,7 +20,12 @@ import {
   type LinkedIssueRef,
   type PrIntentRow,
 } from './helpers.js';
-import { INTENT_MAX_RETRIES, INTENT_TIMEOUT_MARGIN_MS, INTENT_TIMEOUT_MS } from './constants.js';
+import {
+  INTENT_GIT_TIMEOUT_MS,
+  INTENT_MAX_RETRIES,
+  INTENT_TIMEOUT_MARGIN_MS,
+  INTENT_TIMEOUT_MS,
+} from './constants.js';
 
 type RepoRow = typeof schema.repos.$inferSelect;
 type PrFileRow = typeof schema.prFiles.$inferSelect;
@@ -339,17 +344,23 @@ export class IntentService {
 
     let called = false;
     try {
-      const d = diff ?? (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo));
-      const inDiff = new Set(d.files.map((f) => f.path));
-      const extraFiles = ctx.files
-        .filter((f) => !inDiff.has(f.path))
-        .map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
-      called = true;
-      // The deadline aborts the classifier request itself (no orphaned call
-      // keeps running, and possibly billing, after the derivation has failed).
+      // The deadline covers loading the diff too. It aborts the classifier
+      // request itself (no orphaned call keeps running, and possibly billing,
+      // after the derivation has failed).
       const out = await withAbortableTimeout(
-        (signal) =>
-          deriveIntent({
+        async (signal) => {
+          const d =
+            diff ??
+            (await loadDiff(this.container, this.reviews, ctx.workspaceId, ctx.pull, ctx.repo, {
+              gitTimeoutMs: INTENT_GIT_TIMEOUT_MS,
+            }));
+          const inDiff = new Set(d.files.map((f) => f.path));
+          const extraFiles = ctx.files
+            .filter((f) => !inDiff.has(f.path))
+            .map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }));
+          signal.throwIfAborted();
+          called = true;
+          return deriveIntent({
             llm,
             model: choice.model,
             diff: d,
@@ -361,7 +372,8 @@ export class IntentService {
             maxRetries: INTENT_MAX_RETRIES,
             sessionId: `${ctx.repo.owner}/${ctx.repo.name}#${ctx.pull.number}:intent`,
             signal,
-          }),
+          });
+        },
         INTENT_TIMEOUT_MS + INTENT_TIMEOUT_MARGIN_MS,
       );
       const derivationId = randomUUID();

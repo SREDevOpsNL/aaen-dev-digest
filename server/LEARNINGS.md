@@ -778,6 +778,17 @@ correction. Repo-intel remains server-scoped;
   `server/src/adapters/git/diff-parser.ts`, `server/test/diff-loader.test.ts`
   (PR 7 deletes `old.txt`).
 
+- **2026-12-29** — A change inside a shared loader can break a time limit in
+  another module. `loadDiff` became a GitHub fetch in #115, and the intent
+  derivation called it *before* its 35 s deadline started, although SPEC-03
+  gives that limit to the whole derivation. "Waiting for intent…" could then
+  last minutes on a slow network, and no test failed. Put the loading inside
+  the deadline, and give a loader that has a fallback its own shorter limit, or
+  a slow source uses up the time of the work after it. Evidence:
+  `runDerivation` in `server/src/modules/intent/service.ts`,
+  `gitTimeoutMs` in `server/src/modules/reviews/diff-loader.ts`,
+  `server/test/intent-timeout.it.test.ts` ("derives from the stored patches").
+
 ## Session Notes
 
 ## Open Questions

@@ -1,6 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type { UnifiedDiff } from '@devdigest/shared';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
+import { withTimeout } from '../../platform/resilience.js';
 import * as schema from '../../db/schema.js';
 import type { ReviewRepository, PullRow } from './repository.js';
 
@@ -15,6 +16,11 @@ export interface LoadDiffOptions {
    * from `pr_files`, and they add no network call.
    */
   experiment?: boolean;
+  /**
+   * Stop waiting for git after this long and use the stored patches. The git
+   * work is not cancelled; it ends by its own limits. No limit when unset.
+   */
+  gitTimeoutMs?: number;
 }
 
 /**
@@ -29,17 +35,12 @@ export async function loadDiff(
   workspaceId: string,
   pull: PullRow,
   repoRow: typeof schema.repos.$inferSelect,
-  { log = () => {}, experiment = false }: LoadDiffOptions = {},
+  { log = () => {}, experiment = false, gitTimeoutMs = 0 }: LoadDiffOptions = {},
 ): Promise<UnifiedDiff> {
   let reason = 'experiment run';
   if (!experiment) {
     try {
-      const ref = { owner: repoRow.owner, name: repoRow.name };
-      const { baseSha } = await container.git.fetchPullHead(ref, pull.number, {
-        baseBranch: pull.base,
-        headSha: pull.headSha,
-      });
-      const diff = await container.git.diff(ref, baseSha, pull.headSha);
+      const diff = await withTimeout(localDiff(container, pull, repoRow), gitTimeoutMs);
       if (diff.files.length > 0) {
         log(`Diff source: local git (${pull.base}...${pull.headSha.slice(0, 7)})`);
         logLeftOut(log, filesWithoutText(diff), 'no text patch');
@@ -52,6 +53,19 @@ export async function loadDiff(
   }
   log(`Diff source: stored GitHub patches (pr_files) — ${reason}`);
   return diffFromPrFiles(repo, pull.id, { log, pull });
+}
+
+async function localDiff(
+  container: Container,
+  pull: PullRow,
+  repoRow: typeof schema.repos.$inferSelect,
+): Promise<UnifiedDiff> {
+  const ref = { owner: repoRow.owner, name: repoRow.name };
+  const { baseSha } = await container.git.fetchPullHead(ref, pull.number, {
+    baseBranch: pull.base,
+    headSha: pull.headSha,
+  });
+  return container.git.diff(ref, baseSha, pull.headSha);
 }
 
 /** Paths git reports as changed that have no hunks to review (binary, mode or rename only). */

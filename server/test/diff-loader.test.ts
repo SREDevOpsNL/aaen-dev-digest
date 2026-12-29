@@ -249,6 +249,17 @@ describe('loadDiff with a failing or unused git client', () => {
     expectFallback(await load(client), /fatal: bad object/);
   });
 
+  it('stops waiting for git at the limit, and a later failure of it goes unnoticed', async () => {
+    const client = new MockGitClient();
+    let fail!: (err: Error) => void;
+    vi.spyOn(client, 'fetchPullHead').mockReturnValue(new Promise((_, reject) => (fail = reject)));
+
+    expectFallback(await load(client, {}, { gitTimeoutMs: 20 }), /timed out after 20ms/);
+    // An unhandled rejection would fail the test run.
+    fail(new Error('killed'));
+    await new Promise((resolve) => setImmediate(resolve));
+  });
+
   it('reports files that are not stored and patches from an older head', async () => {
     const client = new MockGitClient({ diff: '' });
     const { log } = await load(client, { filesCount: 5, filesHeadSha: 'e'.repeat(40) });
