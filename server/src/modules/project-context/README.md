@@ -52,14 +52,14 @@ an agent, skill or repository cascades to its rows.
 Request and response shapes:
 [`contracts/project-context.ts`](../../vendor/shared/contracts/project-context.ts).
 
-- **Repository state** (`repoStatus`, `service.ts:294`): `cloning` while the
+- **Repository state** (`repoStatus`, `service.ts:311`): `cloning` while the
   newest clone job is queued or running; `unavailable` when it failed or `HEAD`
   cannot be read; otherwise `ready`. The listing also answers `unavailable` when
-  the tree or a document cannot be read (`service.ts:67-75`).
-- **Preview** reads only a path that is in the listing (`service.ts:105-115`);
+  the tree or a document cannot be read (`service.ts:73-81`).
+- **Preview** reads only a path that is in the listing (`service.ts:111-121`);
   anything else is a 404 before any read. A listed file that is too large or not
   text is a 422 `not_attachable`.
-- **Save** (`service.ts:205`) replaces the whole list in one transaction, with
+- **Save** (`service.ts:211`) replaces the whole list in one transaction, with
   the owner row locked, so the later of two saves wins. It changes no agent or
   skill version. Only **newly added** entries are checked against `HEAD`, so a
   stale entry can be kept and reordered. Errors are 422: `path_not_found`,
@@ -90,10 +90,10 @@ The review run and the PR Brief (`../brief/inputs.ts`) are the callers.
 Every route resolves the workspace first, and a resource outside it is a 404:
 
 - listing and preview check the repository before any Git call (`ownedRepo`,
-  `service.ts:288`);
+  `service.ts:305`);
 - an attachment read checks the owner; a save checks the owner and every
   `repo_id`, and checks both again inside the transaction
-  (`service.ts:219-234`);
+  (`service.ts:225-240`);
 - attachment reads, "used by" and clone-job queries filter by `workspace_id`;
   a save's replace deletes by an owner id the service has already verified and
   locked in the workspace ([`repository.ts`](repository.ts)).
@@ -126,7 +126,7 @@ Counts are cached in memory by blob id (5,000 entries), per service instance.
 ## Where the clone is found
 
 The module reads `<DEVDIGEST_CLONE_DIR>/<owner>/<name>` (`clonePathFor`,
-`adapters/git/simple-git.ts:48`). It does **not** use `repos.clone_path`.
+`adapters/git/simple-git.ts:60`). It does **not** use `repos.clone_path`.
 
 A relative `DEVDIGEST_CLONE_DIR` is resolved against the server's working
 directory (`platform/config.ts:232-234`). With `./clones`, each worktree then

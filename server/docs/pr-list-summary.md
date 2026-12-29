@@ -20,7 +20,7 @@ The acceptance criteria are in
 3. **Diff-stat backfill:** GitHub's list payload has no diff stats, so freshly
    imported PRs read 0/0/0. Up to 10 of them per request, only those without a
    stored snapshot (`files_head_sha IS NULL`), are backfilled from
-   the PR detail endpoint (`BACKFILL_LIMIT`, `routes.ts:103`). Later polls
+   the PR detail endpoint (`BACKFILL_LIMIT`, `routes.ts:111`). Later polls
    chip away at the remainder.
 
 ## 2. Review status
@@ -45,7 +45,7 @@ own scope:
 | Field | Scope | Rule |
 | --- | --- | --- |
 | `score` | Newest successful review overall, by `reviews.created_at` | Its 0–100 score. |
-| `cost_usd` | **All** successful runs | Sum of provider-reported `agent_runs.cost_usd`, **once per distinct run** (`routes.ts:179`). If any of them has no reported cost, the total is `null` (unknown), never a partial sum. |
+| `cost_usd` | **All** successful runs | Sum of provider-reported `agent_runs.cost_usd`, **once per distinct run** (`routes.ts:185`). If any of them has no reported cost, the total is `null` (unknown), never a partial sum. |
 | `has_successful_review` | Any successful run | Lets the UI tell "no review" (empty Cost cell) from "unknown cost" (`—`). |
 | `findings_by_severity`, `finding_previews` | **Each agent's latest successful run** | The union of those reviews' findings (below). `null` / `[]` when the union is empty. |
 
@@ -61,8 +61,8 @@ The selection rules are pure functions in
 database:
 
 - **Agent identity** is `coalesce(reviews.agent_id, agent_runs.agent_id)`
-  (`routes.ts:141`).
-  - The agent's name is joined on that **same** expression (`routes.ts:156`),
+  (`routes.ts:147`).
+  - The agent's name is joined on that **same** expression (`routes.ts:162`),
     so grouping and the shown name never disagree.
   - Rows where both ids are null form one unattributed group.
 - **"Latest"** is decided by `compareReviewRuns` (`status.ts:81`):
@@ -72,7 +72,7 @@ database:
 
   An overlapping run that started later therefore wins even if it finished
   first, and ties resolve the same way every time. `latestReviewPerAgent`
-  (`status.ts:95`) keeps one review per `(PR, agent)` (`routes.ts:187`).
+  (`status.ts:95`) keeps one review per `(PR, agent)` (`routes.ts:193`).
 - **No fallback:** an agent's latest review replaces its older findings even
   when it found nothing. A newer *failed* run is not eligible, so that agent's
   last successful review stays.
@@ -81,9 +81,9 @@ database:
     row no longer exists or for the unattributed group.
   - They are sorted by `sortFindingPreviews` (`status.ts:106`): severity
     (Critical, Warning, Suggestion, then unknown), the newer run, file, and
-    line (`routes.ts:237`).
+    line (`routes.ts:243`).
   - The rationale is whitespace-collapsed and cut to 180 characters with `…`
-    (`FINDING_PREVIEW_MAX_LENGTH`, `routes.ts:16`). The stored rationale is
+    (`FINDING_PREVIEW_MAX_LENGTH`, `routes.ts:25`). The stored rationale is
     unchanged.
 
 The findings query loads only the winning reviews' findings, so its cost does

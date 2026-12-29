@@ -37,7 +37,7 @@ database.
 - `repos.clone_path` stays null in the seed, so repo-intel and `/workspace` treat
   the repository as not cloned. Project Context does not use it: it reads
   `<DEVDIGEST_CLONE_DIR>/acme/payments-api` directly
-  (`server/src/adapters/git/simple-git.ts:49`, and `repoStatus` in
+  (`server/src/adapters/git/simple-git.ts:61`, and `repoStatus` in
   `server/src/modules/project-context/service.ts`).
 
 ## Assertions
