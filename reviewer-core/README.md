@@ -4,7 +4,7 @@ Pure review logic: **diff → prompt → LLM → grounded findings**. No databas
 GitHub, or filesystem; the only side effect is an LLM call through an **injected**
 `LLMProvider`, which is what makes it mock-testable.
 
-In the starter the **server** (`@devdigest/api`) is its only consumer — for local
+The **server** (`@devdigest/api`) is its only consumer today — for local
 reviews in the studio. (The CI runner that runs the same engine in GitHub Actions
 is added back in the Export-to-CI lesson, L06.) The server wires it via a tsconfig
 path alias (`@devdigest/reviewer-core` → `../reviewer-core/src`) and consumes the
@@ -15,7 +15,7 @@ emits JS — its `build` is a type-check.
 
 ```mermaid
 flowchart LR
-  IN["inputs<br/>diff · system prompt · repo map"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
+  IN["inputs<br/>diff · system prompt · PR description · intent<br/>skills · repo map · callers"] --> PROMPT["assemblePrompt()<br/>prompt.ts"]
   PROMPT --> WRAP["wrapUntrusted() + INJECTION_GUARD<br/>fence untrusted content vs prompt injection"]
   WRAP --> LLM["LLMProvider (injected)<br/>llm/openrouter.ts"]
   LLM --> STRUCT["structured output<br/>llm/structured.ts<br/>Zod → JSON Schema · parse-with-repair"]
@@ -28,24 +28,32 @@ in the diff is dropped, so the engine can't hallucinate locations. The score is
 recomputed deterministically from the **surviving** findings, not trusted from the
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
-The engine also accepts optional prompt slots the **course lessons** start
-feeding it — `skills` (L02), `memory` (L07), `specs` (L05), `callers` — plus a
-`reduce()`/map-reduce path and a `toReview()` CI payload helper used from L06.
-In the starter the server passes only the diff, system prompt, and repo map; the
-extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
+Every prompt slot except the diff and the system prompt is optional, and an
+omitted slot leaves no section. The server fills these when it has a value: the
+PR description, the PR `intent` (L03), enabled `skills` (L02), the repo map,
+`specs` (L05: repository documents attached to the agent or its enabled skills), and
+`callers`. No caller fills `memory` (planned for L07) yet.
+
+Map-reduce is operational: an agent can select it, or `auto` can choose it for a
+large multi-file diff. The `toReviewPayload()` helper formats a GitHub review
+for the CI runner planned for L06; today only tests call it. The engine also
+derives the PR intent itself (`src/intent/`, `deriveIntent`).
 
 ## Public API
 
 Exported from `src/index.ts`: `assemblePrompt` / `renderSkillsSection` /
 `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
-/ `parseWithRepair` (structured output), plus the `run` entrypoint and
-`reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
+/ `parseWithRepair` (structured output), `reviewPullRequest` (the entry point),
+`reduceReviews` / `sliceDiff` (map-reduce), `toReviewPayload` / `countBlockers`
+(output), `deriveIntent` and its helpers (PR intent), and `OpenRouterProvider`.
+The file is the full list. Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
 ## Testing
 
 `npm test` (vitest) — hermetic units with a stubbed `LLMProvider`: prompt
-assembly, the grounding gate, `toReview` selection, and a full `run`. No keys,
+assembly, the grounding gate, `toReviewPayload`, PR intent, and a full
+`reviewPullRequest`. No keys,
 no network. `npm run typecheck` doubles as the build. See
 [`../TESTING.md`](../TESTING.md).

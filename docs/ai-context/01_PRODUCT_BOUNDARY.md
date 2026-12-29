@@ -2,7 +2,10 @@
 
 > **Document role:** Canonical statement of what is operational, partially wired,
 > or scaffolded in the current product.
-> **Last verified:** 2026-10-11 against the integrated L01 (severity filters,
+> **Last verified:** 2026-12-24, by reading the source at `fef5cf4` and the HW2
+> records (nothing was run): the PR-list preview, HW2 experiments, and schema
+> rows. The remaining rows were last verified on 2026-10-11, or on the date of
+> the evidence they link, against the integrated L01 (severity filters,
 > review cost, findings previews) and L02 (skills, conventions) implementation
 > on the L02 branch after `main` was merged into it. Package typechecks and
 > lint, unit and Docker-backed persistence tests, and hermetic browser flows
@@ -37,11 +40,11 @@ flow, read
 | Pull-request import | Operational | PR lists and details are fetched from GitHub and persisted; cached data remains readable when GitHub is unavailable. |
 | PR browsing | Operational | The UI provides repository PR lists and PR overview, findings, and files-changed views. |
 | Run-scoped severity filters | Operational | Each review run shows Critical, Warning, and Suggestion counters that filter its persisted findings; selecting the active severity clears the filter. Filtering is client-side and never calls a model. |
-| PR-list review summary and findings previews | Operational | The PR list shows cost summed across successful review runs (empty when a PR has no successful review), plus severity counts and a read-only preview of the newest completed review's findings. Settled Timeline run tiles show the same counts and preview for their own run. |
+| PR-list review summary and findings previews | Operational | The PR list shows cost summed across successful review runs (empty when a PR has no successful review), plus severity counts and a read-only preview of the findings from each agent's latest successful review. Settled Timeline run tiles show the same counts and preview for their own run. |
 | Agent management | Operational | Users can create, update, enable/disable, delete, and version reviewer configurations. |
 | Reusable review Skills | Operational | Users can create, edit, version (diff a previous version against the current body and restore it as a new version), enable, delete, import local text (recorded with source `imported_file`), and reuse Skills across agents. Ordered globally enabled Skills are fenced as untrusted review criteria and persisted in prompt traces. URL/community import, Evals, Stats, and CI execution remain explicitly unavailable. |
 | Conventions Extractor | Operational | Users can scan a bounded code-selected repository sample, triage mechanically grounded house-rule candidates, and turn accepted rules into an editable disabled Skill (default name `repo-conventions`) with source evidence, created and linked to a chosen agent in one request. An agent holds at most four Skills; the API enforces it. Extraction requires a configured external model. |
-| HW2 controlled skill experiments | Scaffolded | Opt-in instrumentation (off by default; `DEVDIGEST_EXPERIMENT_*` on a disposable `scripts/e2e.sh --serve` stack only) and a runner exist: single-attempt requests pinned to one OpenRouter provider, provenance from OpenRouter metadata, fail-closed preflight and identity checks, a crash-safe ledger. No experiment has been run, so no Skill effect is claimed. |
+| HW2 controlled skill experiments | Scaffolded | Opt-in instrumentation (off by default; `DEVDIGEST_EXPERIMENT_*` on a disposable `scripts/e2e.sh --serve` stack only) and a runner exist: single-attempt requests pinned to one OpenRouter provider, provenance from OpenRouter metadata, fail-closed preflight and identity checks, a crash-safe ledger. Only Gate 3 exploration has run (2026-10-21 and 22): two completed requests, both for experiment 18, and two that failed with HTTP 429. Experiment 17 has no completed request, and the confirmatory runs (Gate 4) have not started, so no Skill effect is claimed. Status: [Gate 3 plan](../plans/HW2-gate3-plan.md#gate-3-status-and-remaining-work). |
 | PR Intent Layer | Operational | Opening a PR generates its intent once through a rate-limited, workspace-scoped operation (reading never calls a model) and caches it in `pr_intent`. The classifier sees bounded two-tier evidence (file manifest with hunk headers, plus budgeted line excerpts) and a linked issue only when a closing keyword identifies exactly one; citations are checked for presence against the lines it was shown, and uncited statements are marked unverified. The PR Overview card shows purpose, author claim, scope, confidence, discrepancies and freshness; stale intent (new head, changed context or prompt version) offers a manual Recompute, and a failed Recompute keeps the previous intent. A review batch reuses fresh intent, refreshes stale intent once, or reviews without it on failure; reviewers get it as untrusted data under a trusted scope policy that never removes or downgrades real defects. Its effect on review quality is experimental: no improvement in significant-defect recall is claimed (see `docs/plans/L03-intent-evaluation.md`). Each run trace keeps an immutable copy; classifier cost is kept on the cache, outside run and PR-list totals. Requires a configured model for the `review_intent` feature (default unchanged). |
 | Project context / specs | Operational | Users browse a cloned repository's Markdown documents (view-only, at the clone's `HEAD`), with token counts and "used by", and attach them in order to agents and skills. A review puts the attached documents of the PR's repository into the prompt as untrusted data, whole or not at all, and the run trace records what was included or skipped and the text sent. Limits: no editing or upload; the version is the clone's `HEAD`, not the PR branch; 500 listed documents, 256 KiB per document, 20 attachments per agent or skill; 8,000 tokens in total and 4,000 per document by default, not reduced for a model's context length; experiment runs get none. Details: [review runs](../../server/docs/review-runs.md#project-context). |
 | One-agent review | Operational | A selected agent can review a PR even when that agent is disabled for “run all.” |
@@ -105,8 +108,11 @@ flow, read
 - Local: database, repository clone, settings, run history, findings, and secret
   file.
 - GitHub-bound: repository/PR reads, clone authentication, and inline comments.
-- LLM-bound during review: diff, PR description, agent prompt, enabled linked
-  skill text, attached project documents, and enabled repository-derived context.
+- LLM-bound during review: diff, PR description, PR intent, agent prompt,
+  enabled linked skill text, repository documents attached to the agent or those
+  skills, and enabled repository-derived context.
+- LLM-bound outside review: bounded PR evidence and at most one linked issue for
+  PR intent, and the sampled source files for a Conventions scan.
 
 ### Runtime topology
 
@@ -128,12 +134,15 @@ following table families must not be cited as proof of operational product
 features without registered modules and an end-to-end path:
 
 - `memory`;
-- `code_chunks`, general `symbols`/`references`, `onboarding`;
+- `code_chunks`, `onboarding`;
 - `pr_brief`;
 - `eval_*`, `conformance_checks`, `composed_reviews`;
 - `ci_installations`, `ci_runs`;
 - `multi_agent_runs`;
 - `installed_plugins`, `digests`.
+
+`symbols` and `references` are not on this list: repository intelligence fills
+them, and Blast Radius reads them.
 
 ## Boundary maintenance rule
 

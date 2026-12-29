@@ -1,6 +1,7 @@
 # Skills for Review Agents
 
 **Status:** implemented and verified (2026-09-25)
+**Changed since:** this spec describes the first slice. Restoring a previous version (as a new version) has shipped, and the API now enforces the limit of four skills per agent. The [product boundary](../docs/ai-context/01_PRODUCT_BOUNDARY.md) has the current behaviour.
 **Packages touched:** server, client, reviewer-core integration, seed data, docs
 **Design reference:** attached `DevDigest Design (design with Skills).html`, Skills rail/editor and Agent editor Skills tab
 
