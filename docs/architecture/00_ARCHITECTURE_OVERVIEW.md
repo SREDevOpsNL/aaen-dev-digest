@@ -312,7 +312,8 @@ not prevent later agents from running.
    for example offline, without a clone, for a seeded demo PR, for a deleted PR
    ref, or after a force-push that the stored PR does not yet reflect. An intent
    derived on its own, outside a review, waits at most 10 s for git before it
-   uses this source, and the fetch is then cancelled.
+   uses this source, and the fetch is then cancelled. No intent is derived from
+   patches known to be of an older head.
 
 The fetch uses the clone's `origin`, so a private repository is reached with the
 token that was stored there at clone time.

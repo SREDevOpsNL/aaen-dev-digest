@@ -13,6 +13,23 @@ This report is valid only for that commit. It replaces the report on `f9b469a`. 
 
 **Tests:** all test results come from new runs on the merge commit `2447c08`. The commit after it, `aa5d4fc`, is reported to change only Markdown.
 
+## Final update of 2026-12-29: PASS on `f6213f6`
+
+- **verified_sha:** `f6213f64be35261fabad6118d91cbc1ca8b772bf` (branch `feat/l05-brief-skeleton`). Only Markdown changed after it.
+- **Scope:** everything since `4fde6ab`: the intent derivation's time limits, no intent from patches of an older head, and 38 corrected line references in documents.
+- **Counts:** 112 of 112 acceptance criteria met; 137 of 141 plan rows met, 4 not verifiable (45, 103, 130, 135), as before.
+
+The verifier judged again the criteria on the intent, the snapshot and the "no diff code" rule (AC-8, 24 to 26, 36, 75, 80 to 99). All are met. The brief module did not change.
+
+**Supplied results** on `f6213f6`: server typecheck clean, 605 unit tests passed, 340 tests with Postgres passed (1 skipped). On `7459a50`, after which no client file changed: client lint clean and 283 tests passed. Browser flows were not run locally on this commit; CI runs them.
+
+**Architecture review** of the whole branch, skeleton included: three rounds. Its findings (abandoned git fetches, intents from older patches) are fixed, and nothing above a suggestion is open. No separate security review was run.
+
+**Closed:** both findings of the update below. **Known and accepted:**
+
+- If GitHub cannot be reached on the first opening of a PR whose head has moved, the intent shows as failed until Recompute or a review.
+- Stored patches with no recorded commit (PRs stored before that column existed) still count as current.
+
 ## Update of 2026-12-29: PASS on `4fde6ab`
 
 - **verified_sha:** `4fde6ab5c4721c6d1f6e137c9e976aba580bf5a9` (branch `feat/l05-brief-skeleton`)
@@ -35,7 +52,7 @@ The verifier read the diff again and judged 52 criteria and 27 plan rows whose f
 
 **Findings, not blocking:** since #115, deriving an intent on first open fetches from GitHub before its own time limit starts, so "Waiting for intent…" can last longer on a slow network. `server/docs/review-runs.md` cites line numbers in `run-executor.ts` that #115 moved.
 
-The rest of this file is the report on `aa5d4fc`.
+Below this update is the report on `aa5d4fc`.
 
 ## 1. Verdict
 
