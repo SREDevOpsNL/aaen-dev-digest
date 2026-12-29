@@ -95,10 +95,11 @@ What the server does is in
 | Last | `OverviewTab` | The PR description. |
 
 The two columns stack on a narrow screen. Risk areas and Review focus appear
-only with a stored brief.
+only with a stored brief. While the first brief is generated, placeholders stand
+in for them and for the summary (`PrBrief/BriefSkeleton`).
 
 - **Hooks** (`src/lib/hooks/brief.ts`): `usePrBrief`, `useGenerateBrief`,
-  `usePrBlast`. Only a click starts a generation.
+  `useBriefGenerating`, `usePrBlast`. Only a click starts a generation.
 - The button is disabled while a generation runs, and while an intent request
   started from this page runs (`useIntentRunning`).
 - A failure shows the client's own message for the error code, a retry, and the
