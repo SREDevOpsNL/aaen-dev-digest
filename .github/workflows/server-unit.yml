@@ -93,7 +93,6 @@ jobs:
         working-directory: reviewer-core
         run: npm ci
 
-      # Inlined rather than `pnpm test:unit`: server/package.json is
-      # skip-worktree (a local variant), so the committed package.json may
-      # not carry the split scripts. Run vitest directly.
+      # Run vitest directly: server/package.json defines only `test`, with no
+      # `test:unit` / `test:integration` split.
       - run: pnpm exec vitest run --exclude '**/*.it.test.ts'
