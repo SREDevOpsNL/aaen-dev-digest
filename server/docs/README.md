@@ -31,3 +31,5 @@ unbuilt work ([`../specs/`](../specs/README.md)), rejected approaches
   cancellation, reaping, SSE, and cost.
 - [`pr-list-summary.md`](pr-list-summary.md) — `GET /repos/:id/pulls`: GitHub
   sync, review status, score, cost, and per-agent FINDINGS with previews.
+- [`pr-brief.md`](pr-brief.md) — the PR Why + Risk Brief: the PR snapshot rule,
+  one generation from inputs to save, error codes, storage, logs and limits.

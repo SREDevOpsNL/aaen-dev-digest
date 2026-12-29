@@ -574,6 +574,21 @@ Evidence: client/eslint.config.mjs:15, client/package.json:10,
   devdigest-postgres` followed by `docker restart devdigest-postgres` restores
   the port binding; the `devdigest_pgdata` volume is untouched.
 
+- **2026-12-26** — Three ways a check looked green, or a file changed, without
+  anyone noticing on this Windows and WSL setup:
+  - **`wsl.exe -- script 'cmd'` runs an extra shell** that expands `$variables`
+    first. Here the log paths became empty, no check ran, and every reported exit
+    status was 0. Use `wsl.exe -e`, or put the script on stdin, and read pass
+    counts, not only exit statuses.
+  - **A vitest `-t` filter that matches nothing exits 0**, so a mutation check
+    can look like "the test did not fail".
+  - **An Edit or Write over `\\wsl.localhost` drops the executable bit**
+    (`100755` to `100644`). Check `git diff --summary` after editing a script.
+
+- **2026-12-26** — pnpm 11 stops the frozen install in `server/` and `client/`
+  with `ERR_PNPM_IGNORED_BUILDS` and writes a `pnpm-workspace.yaml` into each.
+  CI uses pnpm 10: use the Node 22 toolchain, and delete those two files.
+
 ## Session Notes
 
 ## Open Questions

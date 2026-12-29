@@ -33,6 +33,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import { InvalidStructuredOutputError } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { GitPathNotFoundError } from './git/errors.js';
 import { createHash } from 'node:crypto';
@@ -94,9 +95,18 @@ export class MockLLMProvider implements LLMProvider {
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     this.calls.push({ method: 'completeStructured', req });
+    // Like a real adapter in single-request mode: one request, then the checks.
+    req.singleRequest?.onHttpRequest?.();
     const fixture = this.opts.structuredBySchema?.[req.schemaName] ?? this.opts.structured ?? {};
     const parsed = (req.schema as z.ZodType<T>).safeParse(fixture);
     if (!parsed.success) {
+      if (req.singleRequest) {
+        throw new InvalidStructuredOutputError({
+          tokensIn: 100,
+          tokensOut: 50,
+          providerCostUsd: this.opts.providerCostUsd ?? null,
+        });
+      }
       throw new Error(`MockLLMProvider fixture failed schema: ${parsed.error.message}`);
     }
     return {
@@ -190,6 +200,11 @@ export class MockGitHubClient implements GitHubClient {
       linked_issue: null,
     };
     return { ...base, ...this.opts.detail };
+  }
+
+  /** The same head `getPullRequest` reports, so a refresh sees no push. */
+  async getPullHeadSha(repo: RepoRef, n: number): Promise<string> {
+    return (await this.getPullRequest(repo, n)).head_sha;
   }
 
   async postReview(_repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }> {

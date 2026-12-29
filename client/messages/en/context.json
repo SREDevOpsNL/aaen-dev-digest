@@ -7,7 +7,7 @@
   "noMatches": "No documents match this filter.",
   "rootFolder": "Repository root",
   "documents": "Documents",
-  "providerNotice": "Attached documents are sent to the model provider on every run and are stored in the run trace.",
+  "providerNotice": "Attached documents are sent to the model provider on every run and are stored in the run trace. They are also sent to the model that writes PR briefs.",
   "loadError": "Couldn’t load the project context",
   "cloning": "Repository is still cloning",
   "cloningBody": "The documents appear here when the clone finishes.",

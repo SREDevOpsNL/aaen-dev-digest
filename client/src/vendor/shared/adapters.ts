@@ -48,6 +48,30 @@ export interface CompletionResult {
   costUsd: number | null;
 }
 
+export interface SingleRequestOptions {
+  /** Called for each HTTP request actually sent to the provider. */
+  onHttpRequest?: () => void;
+}
+
+/** What a call spent, also when its answer was refused. */
+export interface StructuredUsage {
+  tokensIn: number;
+  tokensOut: number;
+  /** Provider-reported USD cost; null when not reported. */
+  providerCostUsd: number | null;
+}
+
+/**
+ * A single-request call whose answer is not plain JSON matching the schema.
+ * It carries usage numbers and never any of the answer's text.
+ */
+export class InvalidStructuredOutputError extends Error {
+  constructor(readonly usage: StructuredUsage) {
+    super('The model answer is not valid JSON for the response schema');
+    this.name = 'InvalidStructuredOutputError';
+  }
+}
+
 /**
  * Structured-output request. `schema` is a Zod schema; `schemaName` names the
  * tool / json_schema. `maxRetries` controls reprompt-on-error.
@@ -78,6 +102,13 @@ export interface StructuredRequest<T> {
    * not support it ignore it.
    */
   reasoning?: { effort?: 'low' | 'medium' | 'high'; max_tokens?: number };
+  /**
+   * One HTTP request for the whole call (PR Brief, SPEC-07 AC-70 and AC-71):
+   * no SDK resend, no retry, no reprompt and no price lookup, and the answer
+   * must be plain JSON matching `schema`. Absent for every other caller, whose
+   * behaviour is unchanged.
+   */
+  singleRequest?: SingleRequestOptions;
   /**
    * HW2 controlled-experiment mode (opt-in; absent for every ordinary call).
    * A request carrying it makes exactly one HTTP request (no SDK transport
@@ -287,9 +318,17 @@ export interface OpenPrPayload {
   body: string;
 }
 
+/** Options of a read that a caller may cancel. */
+export interface GitHubReadOptions {
+  /** When it fires, the open request is cancelled and no retry starts. */
+  signal?: AbortSignal;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
-  getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
+  getPullRequest(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<PrDetail>;
+  /** The PR's head commit SHA as GitHub reports it now. */
+  getPullHeadSha(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<string>;
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;
   /** List inline review comments on a PR (for the "Files changed" tab). */
   listReviewComments(repo: RepoRef, n: number): Promise<PrReviewComment[]>;
@@ -300,7 +339,7 @@ export interface GitHubClient {
     input: CreateReviewCommentInput,
   ): Promise<PrReviewComment>;
   openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }>;
-  getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  getIssue(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

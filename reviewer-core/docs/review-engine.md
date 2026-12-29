@@ -123,6 +123,43 @@ and Anthropic providers live in the server's adapters.
     headers; any other error that coincides with the abort is replaced by the
     signal's own reason.
 
+## One-request calls
+
+A caller that must send at most one HTTP request sets
+`StructuredRequest.singleRequest`. All three providers then take a separate path
+that shares `sendSingleRequest`
+([`openrouter.ts`](../src/llm/openrouter.ts)):
+
+- SDK resends off, no `withRetry`, no reprompt, no price estimate, and no
+  redirect;
+- one abort signal over headers and body;
+- the answer is parsed strictly, without `parseWithRepair`: fenced or wrapped
+  JSON is invalid;
+- an invalid answer throws `InvalidStructuredOutputError` with token and cost
+  numbers and no text; a failed request throws `ProviderRequestError` with a
+  label and status only, a passed deadline a `TimeoutError`, and a cancelled
+  call the caller's reason;
+- `onHttpRequest` fires for each request really sent.
+
+Without the field, calls keep the repair and retry behaviour above.
+
+## PR Brief (SPEC-07)
+
+`src/brief/` holds the engine half of the PR Brief; reading the database,
+GitHub, the clone and settings is the server's job
+([server PR Brief](../../server/docs/pr-brief.md)).
+
+- `buildBriefRequest` (`brief/request.ts`) assembles the request within
+  8,000 tokens, with a token counter passed in. Files are paths, counts and line
+  ranges, so no patch text can enter. Every input is fenced as untrusted data.
+- `brief/prompt.ts` holds the fixed instructions and `BRIEF_PROMPT_VERSION`;
+  bump it when the instructions, request format or response schema change. The
+  review's injection guard is not used here.
+- `checkBriefAnswer` (`brief/check.ts`) removes unknown files, resolves focus
+  lines, applies the item and text limits and counts every removal.
+- `generateBrief` (`brief/generate.ts`) makes one single-request call and runs
+  the check. A blank summary is an invalid answer.
+
 ## PR intent (L03)
 
 `src/intent/` holds the pure half of the intent layer:
@@ -166,3 +203,7 @@ enters the review prompt is in [prompt assembly](prompt-assembly.md).
 - `test/prompt.test.ts`: the injection guard, the PR-description section, and
   the linked-skills trust boundary.
 - `test/to-review.test.ts`: the CI gate and inline anchoring.
+- `test/openrouter-single-request.test.ts`: one HTTP request in every failure
+  case of a one-request call.
+- `test/brief-request.test.ts` and `test/brief-check.test.ts`: the brief's
+  request and answer rules.

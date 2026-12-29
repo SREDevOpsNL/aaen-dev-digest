@@ -11,10 +11,21 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  GitHubReadOptions,
 } from '@devdigest/shared';
-import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { untilAborted, withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+
+/**
+ * Per-request Octokit options of a cancellable read; nothing without a signal.
+ * `retries: 0` turns off Octokit's own retry plugin for the request: an abort
+ * surfaces there as a retryable status 500, and its backoff ignores the signal.
+ * `withRetry` still retries.
+ */
+function cancellable(signal: AbortSignal | undefined) {
+  return signal ? { request: { signal, retries: 0 } } : {};
+}
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -67,71 +78,77 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  async getPullRequest(repo: RepoRef, n: number): Promise<PrDetail> {
-    return withRetry(() =>
-      withTimeout(
-        (async () => {
-          const { data: pr } = await this.octokit.rest.pulls.get({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-          });
-          const { data: files } = await this.octokit.rest.pulls.listFiles({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-            per_page: 100,
-          });
-          const { data: commits } = await this.octokit.rest.pulls.listCommits({
-            owner: repo.owner,
-            repo: repo.name,
-            pull_number: n,
-            per_page: 100,
-          });
-          const linkedIssue = await this.resolveLinkedIssue(repo, pr.body ?? '');
-          return {
-            number: pr.number,
-            title: pr.title,
-            author: pr.user?.login ?? 'unknown',
-            branch: pr.head.ref,
-            base: pr.base.ref,
-            head_sha: pr.head.sha,
-            additions: pr.additions,
-            deletions: pr.deletions,
-            files_count: pr.changed_files,
-            status: mapStatus(pr.state, Boolean(pr.merged_at)) as PrStatus,
-            opened_at: pr.created_at,
-            updated_at: pr.updated_at,
-            body: pr.body,
-            files: files.map((f) => ({
-              path: f.filename,
-              additions: f.additions,
-              deletions: f.deletions,
-              patch: f.patch,
-            })),
-            commits: commits.map((c) => ({
-              sha: c.sha,
-              message: c.commit.message,
-              author: c.commit.author?.name ?? c.author?.login ?? 'unknown',
-              committed_at: c.commit.author?.date,
-            })),
-            linked_issue: linkedIssue,
-          };
-        })(),
-        TIMEOUT,
-      ),
-    );
+  /** One cancellable read, with the usual timeout and retries. */
+  private read<T>(fn: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+    return withRetry(() => untilAborted(withTimeout(fn(), TIMEOUT), signal), { signal });
   }
 
-  /** linked issue via regex on PR body (#123 / closes #123). */
-  private async resolveLinkedIssue(repo: RepoRef, body: string): Promise<IssueMeta | undefined> {
-    const m = body.match(/(?:closes|fixes|resolves)?\s*#(\d+)/i);
-    if (!m?.[1]) return undefined;
-    try {
-      return await this.getIssue(repo, Number(m[1]));
-    } catch {
-      return undefined;
-    }
+  async getPullRequest(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<PrDetail> {
+    const signal = options?.signal;
+    return this.read(async () => {
+      const { data: pr } = await this.octokit.rest.pulls.get({
+        owner: repo.owner,
+        repo: repo.name,
+        pull_number: n,
+        ...cancellable(signal),
+      });
+      signal?.throwIfAborted();
+      const { data: files } = await this.octokit.rest.pulls.listFiles({
+        owner: repo.owner,
+        repo: repo.name,
+        pull_number: n,
+        per_page: 100,
+        ...cancellable(signal),
+      });
+      signal?.throwIfAborted();
+      const { data: commits } = await this.octokit.rest.pulls.listCommits({
+        owner: repo.owner,
+        repo: repo.name,
+        pull_number: n,
+        per_page: 100,
+        ...cancellable(signal),
+      });
+      return {
+        number: pr.number,
+        title: pr.title,
+        author: pr.user?.login ?? 'unknown',
+        branch: pr.head.ref,
+        base: pr.base.ref,
+        head_sha: pr.head.sha,
+        additions: pr.additions,
+        deletions: pr.deletions,
+        files_count: pr.changed_files,
+        status: mapStatus(pr.state, Boolean(pr.merged_at)) as PrStatus,
+        opened_at: pr.created_at,
+        updated_at: pr.updated_at,
+        body: pr.body,
+        files: files.map((f) => ({
+          path: f.filename,
+          additions: f.additions,
+          deletions: f.deletions,
+          patch: f.patch,
+        })),
+        commits: commits.map((c) => ({
+          sha: c.sha,
+          message: c.commit.message,
+          author: c.commit.author?.name ?? c.author?.login ?? 'unknown',
+          committed_at: c.commit.author?.date,
+        })),
+      };
+    }, signal);
+  }
+
+  async getPullHeadSha(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<string> {
+    const signal = options?.signal;
+    return this.read(async () => {
+      const { data: pr } = await this.octokit.rest.pulls.get({
+        owner: repo.owner,
+        repo: repo.name,
+        pull_number: n,
+        ...cancellable(signal),
+      });
+      return pr.head.sha;
+    }, signal);
   }
 
   async postReview(
@@ -348,12 +365,17 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  async getIssue(repo: RepoRef, n: number): Promise<IssueMeta> {
-    const res = await withRetry(() =>
-      withTimeout(
-        this.octokit.rest.issues.get({ owner: repo.owner, repo: repo.name, issue_number: n }),
-        TIMEOUT,
-      ),
+  async getIssue(repo: RepoRef, n: number, options?: GitHubReadOptions): Promise<IssueMeta> {
+    const signal = options?.signal;
+    const res = await this.read(
+      () =>
+        this.octokit.rest.issues.get({
+          owner: repo.owner,
+          repo: repo.name,
+          issue_number: n,
+          ...cancellable(signal),
+        }),
+      signal,
     );
     return {
       number: res.data.number,

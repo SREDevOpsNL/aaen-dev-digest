@@ -12,8 +12,11 @@ import {
 import { API_CONTRACT_SEED_SKILLS } from './seed-skills.js';
 import { EXPERIMENT_FIXTURES, SYNTHETIC_CONVENTIONS, patchStats } from './seed-fixtures.js';
 import { assertDisposableDatabase } from './disposable.js';
-import type { IntentAnalysis } from '@devdigest/shared';
-import { INTENT_PROMPT_VERSION } from '@devdigest/reviewer-core';
+import { DEMO_BRIEF, DEMO_FILES } from './seed-demo-pr.js';
+import { lineFacts, resolveFocusLine, type IntentAnalysis, type PrBrief } from '@devdigest/shared';
+import { BRIEF_PROMPT_VERSION, INTENT_PROMPT_VERSION } from '@devdigest/reviewer-core';
+import { briefFingerprint } from '../modules/brief/helpers.js';
+import { snapshotAgrees } from '../modules/pulls/snapshot.js';
 import { contextHash, identifyLinkedIssue, issueHash } from '../modules/intent/helpers.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 
@@ -149,6 +152,7 @@ export async function seed(
         branch: 'feat/rate-limit-public',
         base: 'main',
         headSha: 'a1b2c3d4e5f6',
+        // The files seeded below belong to this head.
         filesHeadSha: 'a1b2c3d4e5f6',
         additions: 247,
         deletions: 38,
@@ -158,13 +162,8 @@ export async function seed(
       })
       .returning();
 
-    // pr_files (subset)
-    await db.insert(t.prFiles).values([
-      { prId: pr!.id, path: 'src/middleware/ratelimit.ts', additions: 84, deletions: 0 },
-      { prId: pr!.id, path: 'src/api/public/webhooks.ts', additions: 31, deletions: 6 },
-      { prId: pr!.id, path: 'src/config.ts', additions: 4, deletions: 0 },
-      { prId: pr!.id, path: 'src/api/users.ts', additions: 7, deletions: 2 },
-    ]);
+    // pr_files (subset), with patches that hold the lines the findings name
+    await db.insert(t.prFiles).values(DEMO_FILES.map((file) => ({ prId: pr!.id, ...file })));
 
     // pr_commits
     await db.insert(t.prCommits).values({
@@ -246,6 +245,9 @@ export async function seed(
     },
     filesExcerpted: 2,
   });
+
+  // ---- demo PR brief for #482 (L05) ----
+  await seedDemoBrief(db, pr!.id);
 
   // ---- HW2 experiment fixtures: PRs #501 and #502 (opt-in, disposable only) ----
   if (options.experimentFixtures) await seedExperimentFixtures(db, workspaceId, repoId);
@@ -448,6 +450,54 @@ export async function seed(
   }
 
   return { workspaceId, userId };
+}
+
+/**
+ * Store the demo brief of #482 (SPEC-07 AC-101, 102), labelled `demo`. No file
+ * is changed. It is added only when none is stored, the stored snapshot agrees
+ * (it would be stale from the start otherwise) and every file and line it names
+ * is in the stored files.
+ */
+async function seedDemoBrief(db: Db, prId: string): Promise<void> {
+  const [pr] = await db.select().from(t.pullRequests).where(eq(t.pullRequests.id, prId));
+  if (!pr?.filesHeadSha || !snapshotAgrees(pr)) return;
+  const files = await db.select().from(t.prFiles).where(eq(t.prFiles.prId, prId));
+  const patches = new Map(files.map((file) => [file.path, file.patch]));
+  const linesExist = DEMO_BRIEF.review_focus.every(({ file, line }) => {
+    const target = resolveFocusLine(lineFacts(patches.get(file)), line);
+    return target.kind === 'kept';
+  });
+  const filesExist = DEMO_BRIEF.risks.every((risk) => risk.file_refs.every((file) => patches.has(file)));
+  if (!linesExist || !filesExist) return;
+
+  const at = '2026-10-01T00:00:00.000Z';
+  const brief: PrBrief = {
+    ...DEMO_BRIEF,
+    meta: {
+      snapshot_sha: pr.filesHeadSha,
+      prompt_version: BRIEF_PROMPT_VERSION,
+      fingerprint: briefFingerprint({ title: pr.title, body: pr.body, files }),
+      started_at: at,
+      finished_at: at,
+      provider: 'seed',
+      model: 'seed',
+      tokens_in: 0,
+      tokens_out: 0,
+      cost_usd: null,
+      // What is true of the seed: the cached intent, no index, issue or documents.
+      inputs: {
+        files: { loaded: files.length, total: Math.max(pr.filesCount, files.length) },
+        intent: { status: 'used', reason: null },
+        blast: { status: 'missing', reason: 'no_data' },
+        issue: { status: 'none', reason: null },
+        documents: { status: 'none', reason: null, sent: [] },
+      },
+      cuts: [],
+      omitted: [],
+      demo: true,
+    },
+  };
+  await db.insert(t.prBrief).values({ prId, json: brief }).onConflictDoNothing();
 }
 
 /**

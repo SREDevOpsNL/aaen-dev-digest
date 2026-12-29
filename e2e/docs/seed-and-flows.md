@@ -15,7 +15,8 @@ into a disposable `devdigest_e2e` database.
 | Workspace, system user, settings | The default workspace, which every API call resolves to. |
 | Repository | `acme/payments-api`, the **only** repository in a fresh database. The seed sets no `clone_path` and builds no clone; see [the fixture clone](#the-fixture-clone). |
 | Pull request #482 | "Add rate limiting to public API endpoints", status `needs_review`, so it is visible under the PR list's default filter. |
-| PR #482 files and commit | `src/middleware/ratelimit.ts`, `src/api/public/webhooks.ts`, `src/config.ts`, `src/api/users.ts`; commit `a1b2c3d…` "Add token-bucket rate limiter". |
+| PR #482 files and commit | `src/middleware/ratelimit.ts`, `src/api/public/webhooks.ts`, `src/config.ts`, `src/api/users.ts`, each with a patch; commit `a1b2c3d…` "Add token-bucket rate limiter". The snapshot SHA equals the head, and the PR reports 9 files. |
+| PR #482 brief | A demo PR Brief, labelled and not stale: three risks and four Review focus items, among them `src/api/users.ts` line 48 ([`seed-demo-pr.ts`](../../server/src/db/seed-demo-pr.ts)). |
 | PR #482 review | Verdict `request_changes`, score 61. Two findings: CRITICAL "Hardcoded Stripe secret key in commit" and WARNING "N+1 query in user list endpoint". |
 | PR #482 intent | A fresh cached intent ("Adds a token-bucket rate limiter…", medium confidence, derived with `seed`), so opening the PR derives nothing. |
 | Fixture PRs | #501 "Add coupon discounts to checkout totals" and #502 "Return payment amounts as decimal strings". Each has files, a commit, and a fresh intent, and **no** reviews or runs. |
@@ -74,10 +75,11 @@ says why.
 | `13-api-contract` | `{BASE}/agents` | API Contract Reviewer's three skills ("3 / 4 attached"), plus fixture PRs #501 and #502. |
 | `14-agent-skill-count` | `{BASE}/agents` | The linked-skill counts ("3 skills", "4 skills"). |
 | `15-project-context` | `{BASE}/` | [The fixture clone](#the-fixture-clone), and General Reviewer with no document attached. It attaches one and removes it again. |
+| `16-pr-brief` | `{BASE}/` | PR #482's demo brief, its patches (line 48 of `src/api/users.ts`) and its cached intent. |
 
-**First-repository assumption.** Eight flows enter at `{BASE}/` and follow the
+**First-repository assumption.** Nine flows enter at `{BASE}/` and follow the
 home redirect to the **first** repository: `01`, `02`, `04`, `05`, `07a`, `09`,
-`10`, and `15`. A database with other imported repositories, such as a dev DB, sends
+`10`, `15`, and `16`. A database with other imported repositories, such as a dev DB, sends
 them to the wrong place. Use `npm run e2e:hermetic`, never
 `docker compose down -v`.
 
@@ -108,7 +110,7 @@ intercept these calls; see [`../LEARNINGS.md`](../LEARNINGS.md).
   shows which flows assert seeded text, and counts such as "4 / 4 attached" are
   asserted too.
 - **Prefer adding** rows (a new PR) **to changing** existing ones. A second
-  repository would break the eight flows that rely on the first-repository
+  repository would break the nine flows that rely on the first-repository
   redirect.
 - **Seeding a completed run** would change the PR list, the Timeline, and
   which Review-runs accordion opens first for #482. Flow `04` asserts the

@@ -25,6 +25,18 @@ has the 0.45.1 entry; this page links to them rather than repeating them.
 | `mouse move x y`, `mouse down`, `mouse up` | Real input at viewport coordinates, e.g. dragging a scrollbar thumb. | Never by itself; pair it with an assertion. |
 | `scroll <dir> <px> --selector <css>` | Scrolling an element in place. | No match. |
 | `set viewport w h` | Pinning layout before coordinate-based steps. | Never. |
+| `network requests [--filter <part>] [--method <M>]`, `network requests --clear` | Reading or emptying agent-browser's own request log, which survives navigation and reload. | Never by itself; add `assert.stdoutIncludes`. |
+
+## Proving that no request was sent
+
+`16-pr-brief` checks that nothing was written with `network requests`. Traps:
+
+- **One method per step.** A comma list in `--method` matches nothing and still
+  prints "No requests captured", so the check would pass whatever was sent.
+- **A very large burst is only partly kept.** Keep each recorded segment short,
+  and clear the log before it.
+- **Add a positive control.** Assert in the same segment that a request you
+  expect is there (the GET of `/brief`); an empty log then fails.
 
 ## Writing assertions
 

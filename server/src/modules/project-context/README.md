@@ -83,7 +83,7 @@ repository, path, commit, content SHA-256, tokens and source.
 - A failed Git call throws `ContextUnavailableError`; the caller decides how to
   degrade.
 
-The review run is the one caller today.
+The review run and the PR Brief (`../brief/inputs.ts`) are the callers.
 
 ## Tenancy
 
@@ -116,9 +116,10 @@ Document text is untrusted, and the tokenizer's cost grows with the square of
 the length of one unbroken piece. `countDocumentTokens` (`tokens.ts:39`)
 therefore counts a run of letters, punctuation or whitespace longer than 16
 UTF-8 bytes in slices, so a count for such text can differ from a single-pass
-count. It also splits `<|` before counting, because the tokenizer rejects
-special tokens. Listing, preview, attachments, save checks and the loader all
-use this function.
+count. The text itself is counted as it is: the tokenizer adapter treats
+special-token text (`<|endoftext|>`) as ordinary text. Listing, preview,
+attachments, save checks, the loader and the PR Brief budget all use this
+function.
 
 Counts are cached in memory by blob id (5,000 entries), per service instance.
 

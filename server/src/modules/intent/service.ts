@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import type { IntentAnalysis, IntentRunSnapshot, PrIntentView, UnifiedDiff } from '@devdigest/shared';
 import { deriveIntent, INTENT_PROMPT_VERSION } from '@devdigest/reviewer-core';
 import type { Container } from '../../platform/container.js';
@@ -58,6 +59,11 @@ export interface IntentLog {
   warn(msg: string): void;
 }
 
+/** Where the one record of a first-open derivation goes (pino-compatible). */
+export interface IntentRecordLog {
+  info(record: object, msg: string): void;
+}
+
 /**
  * In-flight derivations per PR, shared by every IntentService instance of one
  * container: first-open, Recompute and review batches all join the same call,
@@ -92,13 +98,30 @@ export class IntentService {
   }
 
   /**
+   * The same view for a PR and files the caller already read together (the PR
+   * Brief's captured snapshot), so freshness is judged against exactly those.
+   * It checks no tenancy: `pull` and `repo` must be the workspace's.
+   */
+  async viewOfSnapshot(
+    workspaceId: string,
+    pull: PullRow,
+    repo: RepoRow,
+    files: PrFileRow[],
+  ): Promise<PrIntentView> {
+    const ctx = this.contextOf(workspaceId, pull, repo, files);
+    return this.toView(ctx, await this.intents.get(pull.id));
+  }
+
+  /**
    * First-open generation: derives only when nothing usable is cached. A stale,
    * failed or skipped intent is left as is — the user decides with Recompute.
+   * A derivation it starts is logged as one `intent_generation` record
+   * (SPEC-07 AC-75); one it joins or does not need is not.
    */
-  async ensure(workspaceId: string, prId: string): Promise<PrIntentView> {
+  async ensure(workspaceId: string, prId: string, log?: IntentRecordLog): Promise<PrIntentView> {
     const ctx = await this.context(workspaceId, prId);
     const row = await this.intents.get(prId);
-    if (!row || (!row.analysis && row.status === 'legacy')) await this.derive(ctx);
+    if (!row || (!row.analysis && row.status === 'legacy')) await this.derive(ctx, undefined, undefined, log);
     return this.toView(ctx, await this.intents.get(prId));
   }
 
@@ -193,7 +216,10 @@ export class IntentService {
   }
 
   private async contextFor(workspaceId: string, pull: PullRow, repo: RepoRow): Promise<PrContext> {
-    const files = await this.reviews.getPrFiles(pull.id);
+    return this.contextOf(workspaceId, pull, repo, await this.reviews.getPrFiles(pull.id));
+  }
+
+  private contextOf(workspaceId: string, pull: PullRow, repo: RepoRow, files: PrFileRow[]): PrContext {
     const linked = identifyLinkedIssue(pull.body, { owner: repo.owner, name: repo.name });
     return {
       workspaceId,
@@ -235,7 +261,12 @@ export class IntentService {
    * joins work started with older inputs. The issue is read before the key
    * (pass `issue` when the caller already read it; `undefined` = read it here).
    */
-  private async derive(ctx: PrContext, diff?: UnifiedDiff, issue?: LinkedIssue | null): Promise<DerivationResult> {
+  private async derive(
+    ctx: PrContext,
+    diff?: UnifiedDiff,
+    issue?: LinkedIssue | null,
+    log?: IntentRecordLog,
+  ): Promise<DerivationResult> {
     const startedAt = derivationStartedAt();
     const linkedIssue =
       issue !== undefined
@@ -251,9 +282,42 @@ export class IntentService {
     const key = `${ctx.pull.id}:${ctx.pull.headSha}:${ctx.contextHash}:${issueHash(linkedIssue)}`;
     const existing = byKey.get(key);
     if (existing) return existing;
-    const run = this.runDerivation(ctx, linkedIssue, startedAt, diff).finally(() => byKey.delete(key));
+    const run = this.recorded(ctx, log, () => this.runDerivation(ctx, linkedIssue, startedAt, diff)).finally(
+      () => byKey.delete(key),
+    );
     byKey.set(key, run);
     return run;
+  }
+
+  /** Run one derivation and, with a `log`, write its record: codes and numbers only. */
+  private async recorded(
+    ctx: PrContext,
+    log: IntentRecordLog | undefined,
+    run: () => Promise<DerivationResult>,
+  ): Promise<DerivationResult> {
+    if (!log) return run();
+    const started = performance.now();
+    let result: DerivationResult | undefined;
+    try {
+      result = await run();
+      return result;
+    } finally {
+      const done = result?.ok ? result : null;
+      log.info(
+        {
+          event: 'intent_generation',
+          pr_id: ctx.pull.id,
+          provider: done?.provider ?? null,
+          model: done?.model ?? null,
+          tokens_in: done?.tokensIn ?? null,
+          tokens_out: done?.tokensOut ?? null,
+          cost_usd: done?.providerCostUsd ?? null,
+          duration_ms: Math.round(performance.now() - started),
+          outcome: result ? (result.ok ? 'ok' : result.status) : 'failed',
+        },
+        'intent_generation',
+      );
+    }
   }
 
   private async runDerivation(

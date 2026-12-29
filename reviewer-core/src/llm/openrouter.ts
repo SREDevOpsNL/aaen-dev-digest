@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import OpenAI, { type ClientOptions } from 'openai';
 import type {
   LLMProvider,
   ModelInfo,
@@ -11,6 +11,7 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
+import { InvalidStructuredOutputError } from '@devdigest/shared';
 import { toJsonSchema, parseWithRepair } from './structured.js';
 import {
   GENERATION_ID,
@@ -72,7 +73,7 @@ export interface OpenRouterProviderOptions {
   maxRetries?: number;
   /** Injected cost estimator; returns USD or null when the model is unknown. */
   estimateCost?: (model: string, tokensIn: number, tokensOut: number) => number | null;
-  /** HTTP for the metadata endpoints (generation lookup, model endpoints); tests inject one. */
+  /** HTTP for the metadata endpoints and single-request calls; tests inject one. */
   fetchImpl?: typeof fetch;
   /** Delay between generation-lookup polls; tests inject one. */
   sleep?: (ms: number) => Promise<void>;
@@ -82,6 +83,121 @@ export interface OpenRouterProviderOptions {
   generationLookupReadTimeoutMs?: number;
   /** Timeout of a model-endpoints read (default `METADATA_TIMEOUT_MS`). */
   metadataTimeoutMs?: number;
+}
+
+/**
+ * A failed single-request call. The SDK's own error can carry the provider's
+ * body, also in its message, so only the label and the HTTP status remain.
+ */
+export class ProviderRequestError extends Error {
+  constructor(
+    label: string,
+    readonly status: number | null,
+  ) {
+    super(status === null ? `${label} request failed` : `${label} request failed with status ${status}`);
+    this.name = 'ProviderRequestError';
+  }
+}
+
+/** How much later than the request's own deadline an SDK's timer may fire. */
+const SDK_TIMEOUT_MARGIN_MS = 5_000;
+
+/** What a single-request call needs from its caller. */
+export interface SingleRequestPlan {
+  /** Provider name for error messages. */
+  label: string;
+  /** Bounds the whole request, headers and body. */
+  timeoutMs: number;
+  signal?: AbortSignal;
+  onHttpRequest?: () => void;
+  fetchImpl?: typeof fetch;
+}
+
+/** What `send` must build its SDK client and request from. */
+export interface SingleRequestTransport {
+  fetch: typeof fetch;
+  signal: AbortSignal;
+  /** For the SDK client: later than `signal`, which is the real deadline. */
+  sdkTimeoutMs: number;
+}
+
+/**
+ * `response` with its whole body already read. `fetch`'s own signal is not
+ * enough for that: on Node 22 it stops reaching the body once the request object
+ * is collected, which can happen any time after the headers. Cancelling the
+ * reader closes the connection.
+ */
+async function readWhole(response: Response, signal: AbortSignal): Promise<Response> {
+  if (!response.body) return response;
+  const reader = response.body.getReader();
+  const cancel = () => void reader.cancel(signal.reason).catch(() => undefined);
+  if (signal.aborted) cancel();
+  else signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const chunks: Uint8Array[] = [];
+    for (let part = await reader.read(); !part.done; part = await reader.read()) chunks.push(part.value);
+    // A cancelled reader ends like a complete body.
+    signal.throwIfAborted();
+    const { status, statusText, headers } = response;
+    return new Response(Buffer.concat(chunks), { status, statusText, headers });
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+/** `work`, or the signal's reason as soon as it fires, whatever `work` does then. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+/**
+ * The transport of a single-request call (SPEC-07 AC-70, AC-71), shared by the
+ * three adapters. `send` must use a client with SDK resends off. `fetch` reports
+ * each HTTP request, follows no redirect (which would be a second one) and reads
+ * the body under the signal. The call never outlives the signal.
+ *
+ * Throws the caller's reason when `signal` fired, a `TimeoutError` at the
+ * deadline, and otherwise a `ProviderRequestError`.
+ */
+export async function sendSingleRequest<R>(
+  plan: SingleRequestPlan,
+  send: (transport: SingleRequestTransport) => Promise<R>,
+): Promise<R> {
+  plan.signal?.throwIfAborted();
+  // The SDKs' own timers stop at the response headers; this signal does not.
+  const deadline = AbortSignal.timeout(plan.timeoutMs);
+  const signal = plan.signal ? AbortSignal.any([plan.signal, deadline]) : deadline;
+  const counting: typeof fetch = async (input, init) => {
+    plan.onHttpRequest?.();
+    return readWhole(await (plan.fetchImpl ?? fetch)(input, { ...init, redirect: 'error' }), signal);
+  };
+  try {
+    return await unlessAborted(
+      send({ fetch: counting, signal, sdkTimeoutMs: plan.timeoutMs + SDK_TIMEOUT_MARGIN_MS }),
+      signal,
+    );
+  } catch (err) {
+    plan.signal?.throwIfAborted();
+    deadline.throwIfAborted();
+    const status = (err as { status?: unknown } | null)?.status;
+    throw new ProviderRequestError(plan.label, typeof status === 'number' ? status : null);
+  }
+}
+
+/** `value` as an answer of `schema`, or the usage of the refused call. No repair. */
+export function strictAnswer<T>(
+  schema: StructuredRequest<T>['schema'],
+  value: unknown,
+  usage: InvalidStructuredOutputError['usage'],
+): T {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  throw new InvalidStructuredOutputError(usage);
 }
 
 /**
@@ -151,6 +267,7 @@ export class OpenRouterProvider implements LLMProvider {
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     if (req.experiment) return this.completeExperiment(req);
+    if (req.singleRequest) return this.completeSingle(req);
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const maxRetries = req.maxRetries ?? 2;
     const messages = [...req.messages];
@@ -226,6 +343,74 @@ export class OpenRouterProvider implements LLMProvider {
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
     throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+  }
+
+  /**
+   * One HTTP request for the whole call: no SDK resend, no reprompt, no cost
+   * estimate (it can read the model list) and no JSON repair. The body is the
+   * one an ordinary first attempt sends.
+   */
+  private async completeSingle<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    const jsonSchema = toJsonSchema(req.schema, req.schemaName);
+    const openrouter = this.id === 'openrouter';
+    const body: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
+      model: req.model,
+      messages: [...req.messages],
+      temperature: req.temperature ?? 0,
+      ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+      },
+      ...(openrouter && req.sessionId ? { session_id: req.sessionId } : {}),
+      ...(openrouter && req.reasoning ? { reasoning: req.reasoning } : {}),
+      ...(openrouter ? { usage: { include: true } } : {}),
+    };
+    const res = await sendSingleRequest(
+      {
+        label: openrouter ? 'OpenRouter' : 'OpenAI',
+        timeoutMs:
+          req.timeoutMs !== undefined && req.timeoutMs > 0 ? Math.min(req.timeoutMs, this.timeoutMs) : this.timeoutMs,
+        signal: req.signal,
+        onHttpRequest: req.singleRequest?.onHttpRequest,
+        fetchImpl: this.fetchImpl,
+      },
+      ({ fetch, signal, sdkTimeoutMs }) =>
+        new OpenAI({
+          apiKey: this.apiKey,
+          baseURL: this.baseURL,
+          maxRetries: 0,
+          timeout: sdkTimeoutMs,
+          fetch: fetch as unknown as ClientOptions['fetch'],
+        }).chat.completions.create(body, { signal }),
+    );
+    // HTTP 200 with only an `error` in the body: there is no answer to check.
+    const choice = res.choices?.[0];
+    if (!choice) throw new ProviderRequestError(openrouter ? 'OpenRouter' : 'OpenAI', 200);
+
+    const raw = choice.message?.content ?? '';
+    const tokensIn = res.usage?.prompt_tokens ?? 0;
+    const tokensOut = res.usage?.completion_tokens ?? 0;
+    const apiCost = (res.usage as { cost?: number } | null | undefined)?.cost;
+    const providerCostUsd =
+      openrouter && typeof apiCost === 'number' && Number.isFinite(apiCost) && apiCost >= 0 ? apiCost : null;
+    const usage = { tokensIn, tokensOut, providerCostUsd };
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      throw new InvalidStructuredOutputError(usage);
+    }
+    return {
+      data: strictAnswer(req.schema, json, usage),
+      model: req.model,
+      tokensIn,
+      tokensOut,
+      providerCostUsd,
+      costUsd: providerCostUsd,
+      raw,
+      attempts: 1,
+    };
   }
 
   /**

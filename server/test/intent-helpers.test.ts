@@ -19,6 +19,25 @@ describe('identifyLinkedIssue', () => {
     expect(identifyLinkedIssue('Fixes #12 and also fixes #12', repo)).toEqual({ status: 'identified', number: 12 });
   });
 
+  it('takes a colon and newlines between the keyword and the number', () => {
+    for (const body of ['fix: #1', 'fix : #1', 'fix\n#1', 'fix:\n#1', 'fix\n:\n\n#1', 'fix \r\n #1']) {
+      expect(identifyLinkedIssue(body, repo), body).toEqual({ status: 'identified', number: 1 });
+    }
+    for (const body of ['fix:#1', 'fix#1', 'fix :: #1']) {
+      expect(identifyLinkedIssue(body, repo), body).toEqual({ status: 'none' });
+    }
+  });
+
+  // A pattern that backtracks quadratically takes over 10 s here, past the limit.
+  it('reads a long run of spaces after a keyword in linear time', async () => {
+    // Vitest starts the limit's timer only once the test has yielded, and a
+    // synchronous run can exceed it only if the timer is read afterwards.
+    const yieldToTimers = () => new Promise((resolve) => setTimeout(resolve, 0));
+    await yieldToTimers();
+    expect(identifyLinkedIssue(`fix${' '.repeat(65_000)}x`, repo)).toEqual({ status: 'none' });
+    await yieldToTimers();
+  }, 2_000);
+
   it('never treats a bare #N mention as the linked issue', () => {
     expect(identifyLinkedIssue('See #471 for background', repo)).toEqual({ status: 'none' });
     expect(identifyLinkedIssue('#5 is related', repo)).toEqual({ status: 'none' });

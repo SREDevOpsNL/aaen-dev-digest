@@ -33,6 +33,9 @@
   "diffViewer": {
     "noDiffText": "No diff text available (binary or unfetched patch).",
     "noChangedFiles": "No changed files.",
+    "lineGone": "The linked line is no longer in this diff, so the top of the file is shown.",
+    "olderCommit": "This link was made for an older commit, so the line may have moved.",
+    "fileNotInDiff": "File not in this PR's diff",
     "commentPlaceholder": "Leave a comment… (⌘/Ctrl+Enter to post)",
     "post": "Comment",
     "posting": "Posting…",

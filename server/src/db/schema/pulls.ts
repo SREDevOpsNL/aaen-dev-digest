@@ -18,7 +18,10 @@ export const pullRequests = pgTable(
     branch: text('branch').notNull(),
     base: text('base').notNull(),
     headSha: text('head_sha').notNull(),
-    // Head that supplied pr_files. Legacy snapshots stay unverified until detail refresh.
+    /**
+     * Head SHA the stored snapshot (files, commits, description, statistics)
+     * belongs to; null = unknown, until a detail refresh.
+     */
     filesHeadSha: text('files_head_sha'),
     lastReviewedSha: text('last_reviewed_sha'),
     additions: integer('additions').notNull().default(0),
@@ -28,6 +31,10 @@ export const pullRequests = pgTable(
     body: text('body'),
     openedAt: timestamp('opened_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
+    /** Start of the detail refresh that stored the snapshot. */
+    snapshotStartedAt: timestamp('snapshot_started_at', { withTimezone: true }),
+    /** When the list sync or polling last stored a different head SHA. */
+    headSyncedAt: timestamp('head_synced_at', { withTimezone: true }),
   },
   (t) => ({
     uq: uniqueIndex('pr_repo_number_uq').on(t.repoId, t.number), // idempotent import

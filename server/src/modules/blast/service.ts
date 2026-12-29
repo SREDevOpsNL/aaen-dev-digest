@@ -21,18 +21,18 @@ export class BlastService {
     const pull = await getBlastSnapshot(this.container.db, workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
 
-    const { paths } = pull;
-    const ctx = { storedFiles: paths.length, prFilesCount: pull.filesCount };
-
+    // Files of another head, or of an unknown one, say nothing about this head.
     const response =
-      paths.length === 0 || pull.filesHeadSha !== pull.headSha
+      pull.paths.length > 0 && pull.filesHeadSha !== pull.headSha
         ? noPrFilesResponse(
-            { ...ctx, elapsedMs: performance.now() - started },
-            paths.length === 0 ? 'no_pr_files' : 'stale_pr_files',
+            {
+              storedFiles: pull.paths.length,
+              prFilesCount: pull.filesCount,
+              elapsedMs: performance.now() - started,
+            },
+            'stale_pr_files',
           )
-        : await this.container.repoIntel
-            .getBlastRadius(pull.repoId, paths, { indexOnly: true })
-            .then((result) => toBlastResponse(result, { ...ctx, elapsedMs: performance.now() - started }));
+        : await this.forFiles(pull.repoId, pull.paths, pull.filesCount, started);
 
     log?.info(
       {
@@ -47,5 +47,24 @@ export class BlastService {
       'blast_radius',
     );
     return response;
+  }
+
+  /**
+   * Blast data for file paths and a file count the caller already holds, so a
+   * caller with a captured snapshot (PR Brief) does not read the PR again. It
+   * checks neither tenancy nor age: `repoId` must come from a PR of the caller's
+   * workspace, and the files must belong to the head the caller asks about.
+   */
+  async forFiles(
+    repoId: string,
+    filePaths: readonly string[],
+    prFilesCount: number,
+    started: number = performance.now(),
+  ): Promise<BlastRadiusResponse> {
+    const paths = [...new Set(filePaths)];
+    const ctx = { storedFiles: paths.length, prFilesCount };
+    if (paths.length === 0) return noPrFilesResponse({ ...ctx, elapsedMs: performance.now() - started });
+    const result = await this.container.repoIntel.getBlastRadius(repoId, paths, { indexOnly: true });
+    return toBlastResponse(result, { ...ctx, elapsedMs: performance.now() - started });
   }
 }
