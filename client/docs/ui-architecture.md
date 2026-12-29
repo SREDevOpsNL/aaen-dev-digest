@@ -9,8 +9,9 @@ each screen is in the
 ## Routing
 
 Next.js 15 App Router under `src/app/`. Pages stay thin. Most are client
-components that read route params and the query string; `agents/page.tsx` and
-`settings/[section]/page.tsx` are server components that render client children.
+components that read route params and the query string; `agents/page.tsx`,
+`repos/[repoId]/context/page.tsx`, and `settings/[section]/page.tsx` are server
+components that render client children.
 
 - `/` redirects to the **first** repository's PR list, or offers onboarding
   when there is none.
@@ -20,6 +21,8 @@ components that read route params and the query string; `agents/page.tsx` and
   lives in the query string, so links and reloads keep it: `?tab=overview |
   findings | diff`, and `?trace=<runId>` opens the run-trace drawer.
 - `/repos/[repoId]/conventions` is the Conventions Extractor (L02).
+- `/repos/[repoId]/context` is Project Context. `?path=` selects the previewed
+  document.
 - `/skills` and `/skills/[id]` are the Skills Lab and skill detail (L02).
 - `/agents`, `/agents/[id]`, `/settings/[section]`, and `/onboarding`.
 
@@ -61,9 +64,9 @@ component → hook (src/lib/hooks/*) → api.get/post (src/lib/api.ts) → fetch
     server restart.
 - **Hooks** are grouped by domain: `core.ts` (settings, repos, pulls),
   `reviews.ts`, `trace.ts`, `agents.ts`, `repo-intel.ts`, `skills.ts`,
-  `conventions.ts`, and `intent.ts`. All of them are re-exported from
-  `src/lib/hooks/index.ts`. Server state stays
-  in TanStack Query and is never copied into `useState`.
+  `conventions.ts`, `intent.ts`, and `project-context.ts`. All of them are
+  re-exported from `src/lib/hooks/index.ts`. Server state stays in TanStack
+  Query and is never copied into `useState`.
 - **Defaults** ([`src/lib/providers.tsx`](../src/lib/providers.tsx)):
   `retry: 1`, `staleTime: 30s`, and no refetch on window focus.
   - Query errors toast only for network or 5xx failures; an expected 404 stays
@@ -77,11 +80,15 @@ component → hook (src/lib/hooks/*) → api.get/post (src/lib/api.ts) → fetch
   | `usePrActiveRuns` | `["pr-active-runs", prId]` | 4s while any run is `running`, else off. |
   | `usePrRuns` | `["pr-runs", prId]` | 4s while any run is `running`, else off. |
   | `useRepoIntelStatus` | `["repo-intel-state", repoId]` | 1.5s while indexing, when the caller passes `poll`. |
+  | `useContextListing` | `["context-listing", repoId]` | 3s while the listing's state is `cloning`, else off. |
 
 - **Invalidation** happens where the mutation is defined:
   - `useRunReview`, `useFindingAction`, and `useDeleteReview` refresh
     `["reviews", prId]`.
   - `useDeleteRun` refreshes both `pr-runs` and `reviews`.
+  - Saving an agent's or skill's context list (`useSetAgentContext`,
+    `useSetSkillContext`, `useAttachContextDoc`) refreshes that owner's list and
+    `context-listing`; a skill save also refreshes `agent-context`.
   - When a live run settles, the PR page also invalidates `pr-active-runs` and
     `pr-runs`, and refetches reviews (`pulls/[number]/page.tsx`).
 - **Types** come from `@devdigest/shared`, the hand-maintained mirror in
