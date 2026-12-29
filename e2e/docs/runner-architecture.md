@@ -10,7 +10,7 @@ is in [seed-and-flows.md](seed-and-flows.md).
 [`run.ts`](../run.ts), plus the helpers in [`lib/assert.ts`](../lib/assert.ts):
 
 1. **Discover:** every `specs/*.flow.json` file, sorted lexically
-   (`run.ts:56`). The order is the filename order: `07a-…` runs after
+   (`loadFlows`). The order is the filename order: `07a-…` runs after
    `07-…` and before `08-…`. Markdown in `specs/` is ignored.
 2. **Substitute:** each step's `cmd` is passed as argv to `agent-browser`,
    after `{BASE}` becomes `E2E_BASE_URL` with any trailing slash removed
@@ -22,20 +22,21 @@ is in [seed-and-flows.md](seed-and-flows.md).
      they time out and exit non-zero.
    - **Output:** an optional `assert.stdoutIncludes` adds a substring check,
      which is how `eval` assertions work.
-   - **Timeout:** each command has `E2E_STEP_TIMEOUT` ms (default 60,000;
-     `run.ts:41`).
+   - **Timeout:** each command has `E2E_STEP_TIMEOUT` ms (default 60,000).
 4. **On failure:** the flow stops at the first failing step, saves a
-   best-effort screenshot to `test-results/<flow>-fail.png` (`run.ts:86`), and
+   best-effort screenshot to `test-results/<flow>-fail.png` (`runFlow`), and
    the runner moves on to the next flow. One failing flow does not hide the
    others.
 5. **Session and exit:**
+   - After every flow, pass or fail, the runner restores the default 1280x577
+     viewport.
    - All flows share **one** agent-browser session (the daemon keeps the page),
      which is closed at the end.
    - The process exits 1 if any flow failed, after a PASS/FAIL summary with
      each failing step.
 
-**Shared session.** A flow inherits the previous flow's page, cookies, storage,
-and viewport. Every flow therefore starts with `open`. A flow that changes
+**Shared session.** A flow inherits the previous flow's page, cookies, and
+storage. Every flow therefore starts with `open`. A flow that changes
 something lasting must keep it local or undo it. `07a`, for example, stubs
 `fetch` only in the document it opened, and it ends by restoring the default
 1280x577 viewport, because its 760px viewport broke a later flow's layout.
@@ -48,10 +49,10 @@ can run beside a dev stack:
 | Step | Detail |
 | --- | --- |
 | Ports | Postgres `:5433`, API `:3101`, web `:3100`; override with `E2E_PG_PORT`, `E2E_API_PORT`, `E2E_WEB_PORT`. |
-| Clone directory | A fresh `mktemp -d` directory exported as `DEVDIGEST_CLONE_DIR`, holding [the fixture clone](seed-and-flows.md#the-fixture-clone) (`e2e.sh:152-157`). |
-| Postgres | `docker run --rm` of `pgvector/pgvector:pg16` with **no volume**, so it is empty on every run (`e2e.sh:162`); waits up to 60s for health. The database is `devdigest_e2e`, and the container is `devdigest-e2e-postgres` (override with `E2E_PG_CONTAINER`). Because that default name is fixed, never run two default suites at once. |
+| Clone directory | A fresh `mktemp -d` directory exported as `DEVDIGEST_CLONE_DIR`, holding [the fixture clone](seed-and-flows.md#the-fixture-clone). |
+| Postgres | `docker run --rm` of `pgvector/pgvector:pg16` with **no volume**, so it is empty on every run; waits up to 60s for health. The database is `devdigest_e2e`, and the container is `devdigest-e2e-postgres` (override with `E2E_PG_CONTAINER`). Because that default name is fixed, never run two default suites at once. |
 | Dependencies | `pnpm install` in `server/` and `client/` only if `node_modules` is missing; `npm ci` in `reviewer-core/`, whose source the API imports. |
-| Data | `db:migrate` and `db:seed` with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, guarded to refuse any `DATABASE_URL` not on the isolated port (`e2e.sh:196`). See [seed and flows](seed-and-flows.md). |
+| Data | `db:migrate` and `db:seed` with `DEVDIGEST_SEED_EXPERIMENT_FIXTURES=1`, guarded to refuse any `DATABASE_URL` not on the isolated port. See [seed and flows](seed-and-flows.md). |
 | API | `pnpm exec tsx src/server.ts`: no watcher, so nothing restarts mid-suite. |
 | Web | `pnpm exec next dev -p 3100`, with `NEXT_PUBLIC_API_BASE` pointing at `:3101`. |
 | Run | `cd e2e && npm test` against `http://localhost:3100`. |
@@ -95,6 +96,8 @@ hermetic stack:
 - **Web:** a **production build** (`pnpm build`, then `pnpm start`), not
   `next dev`. A flow that passes locally can still fail on a production-only
   difference, and the reverse.
+- **MCP check:** once the API is up, the job builds `devdigest-mcp` and runs
+  `mcp/scripts/smoke-live.mjs` against it. The hermetic script does not.
 - **Browser:** `agent-browser install --with-deps`, then `npm ci && npm test`.
 - **Artifacts:** on failure, `e2e/test-results/**` (the screenshots) is
   uploaded.

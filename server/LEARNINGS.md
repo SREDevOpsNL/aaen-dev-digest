@@ -100,6 +100,27 @@ correction. Repo-intel remains server-scoped;
   (`rateLimit` registration), `server/test/experiment-rate-limit.test.ts`, and
   the simulation logs in `~/.devdigest/hw2-experiments/integration-20261024b/sim/`.
 
+- **2026-12-28** — The `mkdir` command is not a portable lock; only the
+  `mkdir(2)` call is. In uutils coreutils (Ubuntu 26.04 ships 0.8.0 to 0.10.0,
+  and `ubuntu-latest` runners now use 26.04), `mkdir` without `-p` checks
+  `exists()`, calls `mkdir(2)`, and then treats any error as success if the
+  path is a directory. Two callers that both pass the first check both exit 0.
+  Upstream 0.12.0 has the fix (`Err(_) if config.recursive && path.is_dir()`).
+  - **Effect:** two X3 lifecycles held `authorization.lock` at once. It showed
+    as a rare CI failure of both "two concurrent lifecycles" tests (runs
+    51944114572 and 52378537186, first attempts), never on GNU coreutils.
+  - **Reproduced:** with a stand-in `mkdir` that does the same three steps,
+    the old block fails both tests with CI's `rmdir: failed to remove
+    .../authorization.lock`.
+  - **Fix:** the guide's block calls `os.mkdir` through `python3 -I`.
+
+  A rerun that passes hides this kind of failure: a run's conclusion shows
+  only its last attempt, so check the attempt count too. Evidence:
+  `src/uu/mkdir/src/mkdir.rs` in uutils/coreutils at 0.10.0 and 0.12.0, the X3
+  lifecycle in `docs/plans/HW2-experiment-operator-guide.md`, and
+  `server/test/hw2-settlement-runbook.test.ts` ("the lock holds even where the
+  mkdir command reports success").
+
 ## Codebase Patterns & Tool / Library Notes
 
 - **2026-09-17** — `run-executor` fills only three of `assemblePrompt`'s optional
@@ -688,6 +709,17 @@ correction. Repo-intel remains server-scoped;
   called). Both now 404 a repo outside the workspace
   (`test/routes-smoke.it.test.ts`). `blast` checks via `getPull`.
 
+- **2026-12-24** — Even with a healthy clone, `loadDiff` cannot use the local
+  Git diff for an open PR, so reviews run on the stored `pr_files` patches. The
+  clone is depth 1 of the default branch, `sync()` fetches only that branch, and
+  `fetchPullHead` has no caller, so the head SHA is missing and `git diff
+  base...head` fails with `Invalid symmetric difference expression`. `loadDiff`
+  swallows the error, and `diffFromPrFiles` skips a file without a patch; neither
+  is logged. This is a different cause from the missing-clone entry above.
+  **Not fixed yet.** Evidence: `SimpleGitClient` against a throwaway repository
+  failed after `clone({ depth: 1 })` and after `sync()`, and succeeded after
+  `fetchPullHead`. Not observed in a running app.
+
 - **2026-12-24** — A wall-clock latency assertion inside a DB-backed test
   fails under the full parallel suite. `project-context-routes.it.test.ts`
   asserts that a cold listing of 500 documents takes under 3 s. Run alone, it
@@ -723,6 +755,28 @@ correction. Repo-intel remains server-scoped;
   time limit, so a guard for this must yield before and after the call.
   Evidence: `CLOSING_REF` in `server/src/modules/intent/helpers.ts`,
   `server/test/intent-helpers.test.ts`.
+
+- **2026-12-29** — Correction to the 2026-12-24 `loadDiff` entry ("Not fixed
+  yet"): it is fixed. `loadDiff` calls `fetchPullHead` before the local diff. In
+  a shallow clone the fetch alone is not enough: at a small depth git can find
+  no merge base, or an older one than the real one, which puts base-branch
+  changes into `base...head`. `fetchPullHead` accepts a merge base only when no
+  commit between the two tips and it is listed in `.git/shallow`, and deepens
+  otherwise. `git fetch --depth` can also shorten history fetched earlier, so
+  its first depth is not below `sync()`'s. Experiment runs now read `pr_files`
+  without trying git, so the `MockGitClient` note above no longer affects them;
+  it still applies to other runs. Evidence: `server/test/diff-loader.test.ts`;
+  forcing the merge base to be trusted fails its older-merge-base case. Not
+  observed in a running app.
+
+- **2026-12-29** — `parseUnifiedDiff` dropped every deleted file from real
+  `git diff` output: `+++ /dev/null` left the file without a path, and files
+  without a path are filtered out. It stayed hidden because the `pr_files`
+  rebuild writes `+++ b/<path>` for every file, and the local diff never
+  succeeded. When a dormant code path goes live, test it against real tool
+  output for added, deleted, renamed and binary files. Evidence:
+  `server/src/adapters/git/diff-parser.ts`, `server/test/diff-loader.test.ts`
+  (PR 7 deletes `old.txt`).
 
 ## Session Notes
 

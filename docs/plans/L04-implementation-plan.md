@@ -1,6 +1,9 @@
 # L04 implementation plan (v2): `devdigest-mcp` lab, then Blast Radius
 
-**Status:** proposed, 2026-12-22. Replaces the first plan after review.
+**Status:** implemented by 2026-12-23. Written 2026-12-22 as the replacement for
+the first plan. Current behaviour is in the
+[`devdigest-mcp`](../../specs/04-devdigest-mcp.md) and
+[Blast Radius](../../specs/05-blast-radius.md) specs.
 **Checked against:** `origin/main` at `b5d2e44`, the local dev database (read
 only), and the Claude Code and MCP SDK docs on 2026-12-22. No API route was
 called live.

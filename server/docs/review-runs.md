@@ -4,7 +4,7 @@ How one click on **Run Review** becomes persisted runs, reviews, findings, and
 traces. The engine itself (prompt, LLM call, grounding, score) is
 reviewer-core's; see
 [`../../reviewer-core/docs/review-engine.md`](../../reviewer-core/docs/review-engine.md).
-The full route list is in [`../README.md`](../README.md#api-map-starter). How PR
+The full route list is in [`../README.md`](../README.md#api-map). How PR
 intent is derived and cached is in the
 [architecture overview](../../docs/architecture/00_ARCHITECTURE_OVERVIEW.md#prompt-construction-and-trust-model).
 
@@ -32,9 +32,12 @@ rate-limited to 10 per minute.
 ### Shared pre-work, once per batch
 
 1. **Load the diff.** `loadDiff`
-   ([`diff-loader.ts`](../src/modules/reviews/diff-loader.ts)) prefers
-   `git diff base...head` from the clone. If that fails, it rebuilds a unified
-   diff from the persisted `pr_files` patches.
+   ([`diff-loader.ts`](../src/modules/reviews/diff-loader.ts)) fetches the PR
+   head and base branch into the clone and takes `git diff base...head`. If that
+   fails or is empty, it rebuilds a unified diff from the persisted `pr_files`
+   patches. The run log says which source was used, why it fell back, and which
+   files have no patch text. Experiment runs use `pr_files` only; see
+   [diff acquisition](../../docs/architecture/00_ARCHITECTURE_OVERVIEW.md#6-diff-acquisition).
 2. **Resolve one PR intent for the whole batch** (`run-executor.ts:172`). A
    fresh cached intent is reused; a missing or stale one is derived once. If
    derivation fails, the batch reviews without intent; this step never throws.

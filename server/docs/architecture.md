@@ -85,11 +85,10 @@ that constructs adapters:
 - **Lazy and cached:** `git`, `codeIndex`, `repoIntel`, `depgraph`,
   `tokenizer`, `priceBook`, and the shared `agentsRepo`, `reviewRepo`, and
   `reposRepo` (`container.ts:93-149`).
-- **Lazy and secret-backed:** `github()` (`container.ts:162`), `llm(id)`
-  (`container.ts:179`), and `embedder()` (`container.ts:210`). Each one throws
+- **Lazy and secret-backed:** `github()`, `llm(id)`, and `embedder()`. Each one throws
   `ConfigError` when its key is missing; `embedder()` also throws when
   `EMBEDDINGS_ENABLED` is off, before any OpenAI client exists.
-  `invalidateSecretCaches()` (`container.ts:229`) drops the cached clients after
+  `invalidateSecretCaches()` drops the cached clients after
   Settings saves a key.
 
 Tests pass `ContainerOverrides` (mock LLM, git, GitHub, repo-intel, …) through

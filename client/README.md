@@ -1,10 +1,10 @@
 # `@devdigest/web` — the studio (Next.js 15)
 
 The DevDigest UI: import repos, browse pull requests, run and read AI reviews,
-and author agents. App Router + React Server/Client components, data via
-**TanStack Query** hooks over the Fastify API. (Course lessons add screens to
-the starter surface; Memory, Eval, multi-agent, CI and dashboard screens are not
-built.)
+and author agents, skills and conventions. App Router + React Server/Client
+components, data via **TanStack Query** hooks over the Fastify API. (Course
+lessons add screens to the starter surface; Memory, Eval, multi-agent, CI and
+dashboard screens are not built.)
 
 - **Stack:** Next.js 15 (App Router), React 19, TanStack Query, `next-intl`
   (messages in `messages/<locale>/*.json`), `recharts`, `mermaid`,
@@ -28,14 +28,17 @@ flowchart TD
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
-  SKILL["/skills/:id<br/>skill editor<br/>(context tab)"]
+  SKILLS["/skills"] --> SKILL["/skills/:id<br/>editor · context · versions"]
+  CONV["/repos/:repoId/conventions<br/>scan · triage · create skill"]
   CTX["/repos/:repoId/context<br/>Project Context"]
   PR --> TRACE["run trace drawer<br/>Prompt Assembly → Project Context"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
-  PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)<br/>GET/POST /pulls/:id/brief · GET /pulls/:id/blast-radius"| API
-  AGENTS -->|"/agents · /agents/:id"| API
+  PR -->|"GET /pulls/:id · /pulls/:id/(reviews|runs|comments|intent)<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)<br/>GET/POST /pulls/:id/brief · GET /pulls/:id/blast-radius"| API
+  AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
+  SKILLS -->|"/skills · /skills/:id/(versions|agents)"| API
+  CONV -->|"/repos/:id/conventions/(extract|skill) · /conventions/:id"| API
   CTX -->|"GET /repos/:id/context · /repos/:id/context/file<br/>GET/PUT /(agents|skills)/:id/context<br/>POST /repos/:id/refresh"| API
   AGENT -->|"GET/PUT /agents/:id/context"| API
   SKILL -->|"GET/PUT /skills/:id/context"| API
@@ -45,7 +48,8 @@ flowchart TD
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated
-`_components/<Name>/` folders, each with its own `*.test.tsx`.
+`_components/<Name>/` folders, with a `*.test.tsx` beside the component where
+one exists ([coverage rule](AGENTS.md#boundaries)).
 
 ### Project Context screens
 

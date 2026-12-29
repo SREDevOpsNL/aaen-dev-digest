@@ -33,8 +33,10 @@ What grounding does **not** do:
 - merge duplicate findings from map-reduce chunks;
 - move a finding to the nearest changed line.
 
-A finding that cites an unchanged line in a changed file is dropped, even if
-the issue is real.
+**Unchanged lines:** a hunk's context lines count as covered, because the diff
+parser adds them to `newLineNumbers`. A finding on an unchanged line is
+therefore kept when that line is inside a hunk. It is dropped when the line is
+outside every hunk, even if the issue is real.
 
 ## Score
 

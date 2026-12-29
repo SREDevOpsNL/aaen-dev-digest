@@ -18,6 +18,8 @@ export function parseUnifiedDiff(raw: string): UnifiedDiff {
   let current: UnifiedDiff['files'][number] | null = null;
   let hunk: DiffHunk | null = null;
   let newLineCursor = 0;
+  /** The `--- a/<path>` header: the only path a deleted file has. */
+  let oldPath = '';
 
   const flushHunk = () => {
     if (current && hunk) current.hunks.push(hunk);
@@ -34,15 +36,19 @@ export function parseUnifiedDiff(raw: string): UnifiedDiff {
       flushFile();
       // path resolved from +++ line below; placeholder for now
       current = { path: '', additions: 0, deletions: 0, hunks: [] };
+      oldPath = '';
       continue;
     }
     if (line.startsWith('+++ ')) {
       if (!current) current = { path: '', additions: 0, deletions: 0, hunks: [] };
       const p = line.slice(4).replace(/^b\//, '').trim();
-      current.path = p === '/dev/null' ? current.path : p;
+      current.path = p === '/dev/null' ? current.path || oldPath : p;
       continue;
     }
-    if (line.startsWith('--- ')) continue;
+    if (line.startsWith('--- ')) {
+      if (!hunk) oldPath = line.slice(4).replace(/^a\//, '').trim();
+      continue;
+    }
     const hh = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
     if (hh) {
       flushHunk();

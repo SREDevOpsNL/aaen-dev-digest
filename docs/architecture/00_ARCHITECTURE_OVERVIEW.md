@@ -2,7 +2,10 @@
 
 > **Document role:** Canonical curated explanation of how the current DevDigest
 > system works.
-> **Last verified:** 2026-10-11 against the integrated L01 (severity filters,
+> **Last verified:** 2026-12-24, by reading the source at `fef5cf4` (nothing was
+> run): the module registry (again at `27c3efe`), repo intelligence, diff acquisition, the PR-list
+> summary, and the API surface. The remaining sections were last verified on
+> 2026-10-11 against the integrated L01 (severity filters,
 > review cost, findings previews) and L02 (skills, conventions) implementation
 > on the L02 branch after `main` was merged into it. Package typechecks and
 > lint, unit and Docker-backed persistence tests, and hermetic browser flows
@@ -30,6 +33,10 @@ Its current operational capabilities centre on:
 - attaching a repository's Markdown documents to agents and skills and giving
   them to reviewers as project context;
 - writing a PR brief (summary, risks, lines to read first) from prepared facts;
+- mapping a PR's blast radius from the repository index (PR Overview card, API
+  and MCP);
+- giving a coding agent the same reviews, findings and conventions through the
+  `devdigest-mcp` server;
 - executing one or all enabled AI reviewer configurations;
 - grounding findings against actual changed lines;
 - persisting reviews, findings, run status, and execution traces;
@@ -47,6 +54,8 @@ as operational in the product-boundary document.
 ```mermaid
 flowchart LR
     USER["Developer"] --> UI["Next.js studio<br/>localhost:3000"]
+    AGENT["MCP client<br/>(Claude Code)"] -->|"stdio"| MCP["devdigest-mcp"]
+    MCP -->|"REST"| API
     UI -->|"REST + SSE"| API["Fastify API<br/>localhost:3001"]
     API --> DB[("Postgres 16<br/>pgvector enabled")]
     API -->|"PR data + comments"| GITHUB["GitHub API"]
@@ -97,6 +106,7 @@ consumed through TypeScript path aliases or vendored source.
 | `server/` | HTTP API, persistence, GitHub/Git/LLM adapters, background work, repo indexing, review orchestration | Fastify 5, Drizzle ORM, Postgres |
 | `reviewer-core/` | Pure review pipeline from prepared diff/context to structured grounded review | TypeScript, Zod contracts, injected `LLMProvider` |
 | `e2e/` | Deterministic browser journeys against the real seeded stack | agent-browser runner |
+| `mcp/` | `devdigest-mcp`: five task-shaped tools for an MCP client, over the HTTP API; holds no secret | MCP SDK over stdio |
 | `server/src/vendor/shared/` | Shared Zod contracts and adapter interfaces used by the API and reviewer | TypeScript/Zod |
 | `client/src/vendor/shared/` | Client-side mirror of shared contracts | TypeScript/Zod |
 
@@ -116,8 +126,14 @@ The active modules are:
 - agents;
 - reviews and runs;
 - repository intelligence;
-- [project context](../../server/src/modules/project-context/README.md);
-- [PR brief](../../server/docs/pr-brief.md).
+- skills;
+- conventions;
+- PR intent;
+- blast radius;
+- [project context](../../server/src/modules/project-context/README.md) (L05);
+- [PR brief](../../server/docs/pr-brief.md) (L05);
+- experiments (HW2; every route returns 404 unless experiment mode is
+  configured).
 
 ## Runtime request path
 
@@ -188,7 +204,7 @@ flowchart LR
     WALK --> GRAPH["dependency-cruiser import graph"]
     AST --> FACTS[("symbols · references · file facts")]
     GRAPH --> EDGES[("file edges")]
-    FACTS --> RANK["PageRank + git hotness"]
+    FACTS --> RANK["PageRank"]
     EDGES --> RANK
     RANK --> MAP["Token-budgeted repo map"]
     RANK --> DB[("file rank + repo map cache")]
@@ -200,12 +216,23 @@ files, skips common dependency/build directories, skips files larger than 400
 KB, and bounds indexing to 5,000 supported files. It does not yet apply
 `.gitignore` directly.
 
-The index provides these inputs to the current review flow:
+File rank is PageRank only. The `file_rank.hotness` column exists but is always
+0, because the clone is shallow and has no change history to measure.
+
+The current review flow reads these inputs from the index:
 
 - a cached repository skeleton/repo map;
-- signatures of callers of symbols in changed files;
 - importance percentile for changed files;
 - a task note when changed files fall in the top 5% by dependency importance.
+
+It also adds up to 10 signatures of callers of symbols in changed files. These
+do **not** come from the index: `getCallerSignatures` parses the changed files
+and searches the clone's source for each symbol during the review. It uses the
+index only to order the callers by file rank.
+
+Two other features read the index: the Conventions Extractor takes its code
+sample from the top-ranked files, and Blast Radius is computed from the index
+alone.
 
 Enrichment is best-effort. An unindexed, partial, disabled, or failed index does
 not block review; the prompt degrades toward diff-only review. Repo intelligence
@@ -264,12 +291,30 @@ not prevent later agents from running.
 
 ### 6. Diff acquisition
 
-The server first requests a real local Git diff for `base...head`. If the clone
-is not ready or the diff cannot be produced, it constructs a unified diff from
-the persisted GitHub patch fragments in `pr_files`.
+`loadDiff` has two sources:
 
-This fallback makes seeded/offline review data usable, but only files with
-persisted patch text can participate in the reconstructed diff.
+1. A local Git diff for `base...head`, tried first. The clone is shallow and
+   holds only the default branch, so `fetchPullHead` first fetches the PR's
+   `pull/<n>/head` ref and the tip of its base branch into `refs/devdigest/`. It
+   deepens the history (50, 250, then 1000 commits) until the merge base is
+   reliable, and never moves `HEAD` or the working tree. The diff is taken at
+   the PR's stored head commit.
+2. A unified diff rebuilt from the persisted GitHub patch fragments in
+   `pr_files`, used when the fetch or the Git diff fails or the diff is empty:
+   for example offline, without a clone, for a seeded demo PR, for a deleted PR
+   ref, or after a force-push that the stored PR does not yet reflect.
+
+The fetch uses the clone's `origin`, so a private repository is reached with the
+token that was stored there at clone time.
+
+The run log names the source, the reason for a fallback, and the files left out
+of the review because they have no patch text. The rebuilt diff also lacks files
+beyond the 100 that are stored per PR; the log gives their count. The local diff
+includes text files that GitHub returns without a patch because they are too
+large, so such a PR produces a longer prompt than the stored patches would.
+
+HW2 experiment runs skip the fetch and use `pr_files` only, so their prompt
+matches the frozen diff hash.
 
 ### 7. Project context
 
@@ -480,7 +525,7 @@ Run cost is shown on the PR list as the sum of provider-reported costs from
 all successful review runs for that PR; a PR with no successful review renders an
 empty Cost cell. It is also shown inline beside each reviewer-run timestamp and
 in the General Reviewer trace drawer beside Duration, Tokens, and Findings.
-Score uses the newest completed review. The PR-list FINDINGS column and its
+Score uses the newest successful review. The PR-list FINDINGS column and its
 popup use each agent's latest successful review run instead, so a PR reviewed by
 several agents shows all of their current findings:
 
@@ -515,7 +560,7 @@ calls GitHub and does not persist a second local comment copy.
 | Project context | `GET /repos/:id/context`, `GET /repos/:id/context/file`, `GET/PUT /agents/:id/context`, `GET/PUT /skills/:id/context` |
 | PR intent | `GET /pulls/:id/intent` (cache only), `POST /pulls/:id/intent` (first-open generation), `POST /pulls/:id/intent/recompute`; the POSTs are rate-limited |
 | PR brief | `GET /pulls/:id/brief` (stored only), `POST /pulls/:id/brief` (generate, rate-limited) |
-| Experiments (HW2, opt-in) | `GET /experiments/identity`, `GET /experiments/endpoints`, `POST /experiments/runs`, `GET /experiments/slots/:slotId`; 404 unless the server runs with a complete experiment configuration (disposable stack only) |
+| Experiments (HW2, opt-in) | `GET /experiments/identity`, `GET /experiments/endpoints`, `POST /experiments/preview`, `POST /experiments/runs`, `GET /experiments/slots/:slotId`; 404 unless the server runs with a complete experiment configuration (disposable stack only) |
 | Reviews | `POST /pulls/:id/review`, review/finding reads and actions |
 | Runs | Active/history reads, cancel/delete, SSE events, and persisted trace |
 
@@ -589,7 +634,9 @@ Each package owns its own suite:
 - server unit tests replace external adapters with mocks;
 - server integration tests use real Postgres through testcontainers;
 - reviewer-core tests use an injected fake LLM and no network;
-- browser end-to-end flows run against the seeded real stack without a live LLM.
+- browser end-to-end flows run against the seeded real stack without a live LLM;
+- `mcp` tests fake `fetch` and check the built server over stdio, and the e2e
+  workflow also runs that build against the seeded API.
 
 Tests are intentionally seam-oriented: routes, adapters, contracts, review
 pipeline behavior, persistence, and primary browser journeys.
