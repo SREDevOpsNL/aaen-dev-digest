@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,25 +29,47 @@ let cloneCount = 0;
 /** PR 7: forked long before the tip of main, and merged a later main into itself. */
 let head: string;
 
+/** Background maintenance stays off; a failure carries everything git said. */
 function git(dir: string, ...args: string[]): string {
-  return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], {
-    cwd: dir,
-    encoding: 'utf8',
-  }).trim();
+  const config = ['user.name=t', 'user.email=t@t', 'commit.gpgsign=false', 'maintenance.auto=false', 'gc.auto=0'];
+  return run(dir, [...config.flatMap((c) => ['-c', c]), ...args]);
 }
 
-function commit(file: string, body = file): string {
-  writeFileSync(join(upstream, file), `${body}\n`);
+function run(dir: string, args: string[], input?: string): string {
+  const { status, signal, stdout, stderr, error } = spawnSync('git', args, { cwd: dir, input, encoding: 'utf8' });
+  if (status !== 0) {
+    throw new Error(
+      `git ${args.join(' ')}: status ${status}, signal ${signal}, ${error?.message ?? ''}\nstdout: ${stdout}\nstderr: ${stderr}`,
+    );
+  }
+  return stdout.trim();
+}
+
+/**
+ * `count` empty commits on `branch` from one `fast-import` process. They change
+ * no file, so a checked-out `branch` stays clean.
+ */
+function emptyCommits(branch: string, count: number): void {
+  const now = Math.floor(Date.now() / 1000);
+  const stream = Array.from({ length: count }, (_, i) => {
+    const from = i === 0 ? `from refs/heads/${branch}^0\n` : '';
+    return `commit refs/heads/${branch}\ncommitter t <t@t> ${now} +0000\ndata 6\nfiller\n${from}\n`;
+  }).join('');
+  run(upstream, ['fast-import', '--quiet'], stream);
+}
+
+function commit(file: string): string {
+  writeFileSync(join(upstream, file), `${file}\n`);
   git(upstream, 'add', '-A');
   git(upstream, 'commit', '-qm', file);
   return git(upstream, 'rev-parse', 'HEAD');
 }
 
 /** A depth-1 clone (or a full one) of `upstream` under its own clone directory. */
-async function cloned(depth: number | undefined = 1) {
+async function cloned(depth: number | null = 1) {
   const client = new SimpleGitClient(join(root, `clones-${++cloneCount}`));
   const ref = { owner: 'acme', name: 'app' };
-  await client.clone(ref, pathToFileURL(upstream).href, depth ? { depth } : {});
+  await client.clone(ref, pathToFileURL(upstream).href, depth === null ? {} : { depth });
   return { client, ref, path: client.clonePathFor(ref) };
 }
 
@@ -95,7 +117,7 @@ beforeAll(() => {
   git(upstream, 'update-ref', 'refs/pull/7/head', head);
   git(upstream, 'checkout', '-q', 'main');
   // More than the first fetch depth, so the merge base is out of its reach.
-  for (let i = 0; i < 60; i++) commit('main-later.txt', String(i));
+  emptyCommits('main', 60);
 }, 60_000);
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -125,10 +147,17 @@ describe('loadDiff with a real clone', () => {
   });
 
   it('does not truncate a full clone', async () => {
-    const { client, path } = await cloned(undefined);
+    // A PR on the tip of main: a `--depth` fetch would stop as soon as it had the
+    // merge base and leave the clone shallow.
+    git(upstream, 'checkout', '-qb', 'recent', 'main');
+    const recent = commit('recent.txt');
+    git(upstream, 'checkout', '-q', 'main');
+    git(upstream, 'update-ref', 'refs/pull/11/head', recent);
+    const { client, path } = await cloned(null);
+    expect(git(path, 'rev-parse', '--is-shallow-repository')).toBe('false');
 
-    expect((await load(client)).paths).toEqual(PR_FILES);
-    expect(existsSync(join(path, '.git', 'shallow'))).toBe(false);
+    expect((await load(client, { number: 11, headSha: recent })).paths).toEqual(['recent.txt']);
+    expect(git(path, 'rev-parse', '--is-shallow-repository')).toBe('false');
   });
 
   it('follows a force-pushed PR', async () => {
@@ -181,7 +210,7 @@ describe('loadDiff with a real clone', () => {
     git(upstream, 'checkout', '-qb', 'base2', 'main');
     const fork = git(upstream, 'rev-parse', 'HEAD');
     const merged = commit('main-change.txt');
-    for (let i = 0; i < 60; i++) commit('later.txt', String(i));
+    emptyCommits('base2', 60);
     git(upstream, 'checkout', '-qb', 'side', fork);
     commit('side.txt');
     git(upstream, 'checkout', '-q', 'base2');
