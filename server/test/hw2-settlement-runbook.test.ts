@@ -450,6 +450,21 @@ describe('X3 first use and authorization (guide blocks, verbatim)', () => {
     expect(existsSync(authorizationLock()), report).toBe(false);
   }, 30_000);
 
+  it('12. the lock holds even where the mkdir command reports success for a directory that exists', async () => {
+    // uutils mkdir (Ubuntu 26.04) does so when it loses a race: exists() is false, mkdir(2) fails, is_dir() is true, exit 0.
+    const root = stacks({ [X]: X_LEDGER, [X2]: X2_LEDGER, [X3]: null });
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'mkdir'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    mkdirSync(authorizationLock()); // another lifecycle holds it
+    const { code, out } = await x3(await stackApi(), `${check}\nAUTHORIZED_BUDGET=0.01\n${X3_LIFECYCLE}`, { PATH: `${bin}:${process.env.PATH ?? ''}` });
+    expect(code, out).toBe(1);
+    expect(out).toContain('another lifecycle holds');
+    expect(pnpmLog()).toBe('');
+    expect(existsSync(join(root, X3, 'capability.json'))).toBe(false);
+    expect(existsSync(authorizationLock())).toBe(true);
+  });
+
   it("13. another stack's live capability stops the check: its spend is in no ledger yet", async () => {
     const root = stacks({ [X]: X_LEDGER, [X2]: X2_LEDGER, [X3]: null, [X4]: null });
     writeFileSync(join(root, X4, 'capability.json'), '{}');
