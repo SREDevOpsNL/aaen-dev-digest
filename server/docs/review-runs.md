@@ -32,12 +32,11 @@ rate-limited to 10 per minute.
 ### Shared pre-work, once per batch
 
 1. **Load the diff.** `loadDiff`
-   ([`diff-loader.ts`](../src/modules/reviews/diff-loader.ts)) tries
-   `git diff base...head` in the clone first. If that fails or is empty, it
-   rebuilds a unified diff from the persisted `pr_files` patches. For an open
-   PR, expect the rebuilt diff: nothing fetches the PR's head commit into the
-   clone. The run log does not say which source was used or which files had no
-   patch; see
+   ([`diff-loader.ts`](../src/modules/reviews/diff-loader.ts)) fetches the PR
+   head and base branch into the clone and takes `git diff base...head`. If that
+   fails or is empty, it rebuilds a unified diff from the persisted `pr_files`
+   patches. The run log says which source was used, why it fell back, and which
+   files have no patch text. Experiment runs use `pr_files` only; see
    [diff acquisition](../../docs/architecture/00_ARCHITECTURE_OVERVIEW.md#6-diff-acquisition).
 2. **Resolve one PR intent for the whole batch** (`run-executor.ts:172`). A
    fresh cached intent is reused; a missing or stale one is derived once. If

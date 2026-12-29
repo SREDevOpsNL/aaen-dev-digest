@@ -687,6 +687,28 @@ correction. Repo-intel remains server-scoped;
   removes only secret keys. Run it with
   `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
 
+- **2026-12-29** — Correction to the 2026-12-24 `loadDiff` entry ("Not fixed
+  yet"): it is fixed. `loadDiff` calls `fetchPullHead` before the local diff. In
+  a shallow clone the fetch alone is not enough: at a small depth git can find
+  no merge base, or an older one than the real one, which puts base-branch
+  changes into `base...head`. `fetchPullHead` accepts a merge base only when no
+  commit between the two tips and it is listed in `.git/shallow`, and deepens
+  otherwise. `git fetch --depth` can also shorten history fetched earlier, so
+  its first depth is not below `sync()`'s. Experiment runs now read `pr_files`
+  without trying git, so the `MockGitClient` note above no longer affects them;
+  it still applies to other runs. Evidence: `server/test/diff-loader.test.ts`;
+  forcing the merge base to be trusted fails its older-merge-base case. Not
+  observed in a running app.
+
+- **2026-12-29** — `parseUnifiedDiff` dropped every deleted file from real
+  `git diff` output: `+++ /dev/null` left the file without a path, and files
+  without a path are filtered out. It stayed hidden because the `pr_files`
+  rebuild writes `+++ b/<path>` for every file, and the local diff never
+  succeeded. When a dormant code path goes live, test it against real tool
+  output for added, deleted, renamed and binary files. Evidence:
+  `server/src/adapters/git/diff-parser.ts`, `server/test/diff-loader.test.ts`
+  (PR 7 deletes `old.txt`).
+
 ## Session Notes
 
 ## Open Questions

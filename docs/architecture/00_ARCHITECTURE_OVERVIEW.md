@@ -285,19 +285,28 @@ not prevent later agents from running.
 
 `loadDiff` has two sources:
 
-1. A local Git diff for `base...head`, tried first.
+1. A local Git diff for `base...head`, tried first. The clone is shallow and
+   holds only the default branch, so `fetchPullHead` first fetches the PR's
+   `pull/<n>/head` ref and the tip of its base branch into `refs/devdigest/`. It
+   deepens the history (50, 250, then 1000 commits) until the merge base is
+   reliable, and never moves `HEAD` or the working tree. The diff is taken at
+   the PR's stored head commit.
 2. A unified diff rebuilt from the persisted GitHub patch fragments in
-   `pr_files`, used when the Git diff fails or is empty.
+   `pr_files`, used when the fetch or the Git diff fails or the diff is empty:
+   for example offline, without a clone, for a seeded demo PR, for a deleted PR
+   ref, or after a force-push that the stored PR does not yet reflect.
 
-**For an open PR, expect the second one.** The clone is a depth-1 clone of the
-default branch, a refresh fetches only that branch, and nothing fetches the PR's
-head commit (`fetchPullHead` has no caller). Git therefore cannot resolve
-`base...head`. The failure is swallowed: the run log does not say which source
-was used.
+The fetch uses the clone's `origin`, so a private repository is reached with the
+token that was stored there at clone time.
 
-The rebuilt diff contains only files with persisted patch text. A file that
-GitHub returned without a patch is left out of the review, and the run log does
-not mention it.
+The run log names the source, the reason for a fallback, and the files left out
+of the review because they have no patch text. The rebuilt diff also lacks files
+beyond the 100 that are stored per PR; the log gives their count. The local diff
+includes text files that GitHub returns without a patch because they are too
+large, so such a PR produces a longer prompt than the stored patches would.
+
+HW2 experiment runs skip the fetch and use `pr_files` only, so their prompt
+matches the frozen diff hash.
 
 ### 7. Project context
 

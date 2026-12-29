@@ -31,6 +31,18 @@ const TREE_CACHE_SIZE = 8;
 const RESYNC_FETCH_DEPTH = 50;
 
 /**
+ * Depths tried by `fetchPullHead` until the merge base is reliable. The first is
+ * not below RESYNC_FETCH_DEPTH: `fetch --depth` can also shorten history.
+ */
+const PULL_FETCH_DEPTHS = [RESYNC_FETCH_DEPTH, 250, 1000];
+
+/** A PR fetch that prints nothing for this long is killed. */
+const PULL_FETCH_TIMEOUT_MS = 60_000;
+
+/** A branch name that is safe inside a refspec. */
+const BRANCH_NAME = /^(?!.*\.\.)[^\s:*?[\\^~]+$/;
+
+/**
  * GitClient over simple-git. Repos clone to
  * `<cloneDir>/<owner>/<repo>`. We NEVER execute repo code — only git ops.
  */
@@ -62,12 +74,25 @@ export class SimpleGitClient implements GitClient {
     }
   }
 
+  private readonly locks = new Map<string, Promise<unknown>>();
+
+  /**
+   * One history-changing operation per clone at a time: two concurrent shallow
+   * fetches fail on `.git/shallow`.
+   */
+  private locked<T>(repo: RepoRef, fn: () => Promise<T>): Promise<T> {
+    const key = this.clonePathFor(repo);
+    const run = (this.locks.get(key) ?? Promise.resolve()).then(fn, fn);
+    this.locks.set(key, run.catch(() => undefined));
+    return run;
+  }
+
   async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }> {
     const dest = this.clonePathFor(repo);
     await mkdir(join(this.cloneDir, repo.owner), { recursive: true });
     if (await this.exists(join(dest, '.git'))) {
       // already cloned → fetch latest
-      await simpleGit(dest).fetch();
+      await this.locked(repo, async () => simpleGit(dest).fetch());
       return { path: dest };
     }
     // A prior clone may have timed out mid-write, leaving a partial dir without
@@ -80,9 +105,71 @@ export class SimpleGitClient implements GitClient {
     return { path: dest };
   }
 
-  async fetchPullHead(repo: RepoRef, n: number): Promise<void> {
-    // Fetch the PR head ref into a local ref (GitHub exposes pull/<n>/head).
-    await this.git(repo).fetch(['origin', `pull/${n}/head:pr-${n}`]);
+  async fetchPullHead(
+    repo: RepoRef,
+    n: number,
+    { baseBranch, headSha }: { baseBranch: string; headSha: string },
+  ): Promise<{ baseSha: string }> {
+    assertFullSha(headSha);
+    if (!Number.isInteger(n) || n <= 0) throw new Error('Expected a PR number');
+    if (!BRANCH_NAME.test(baseBranch)) throw new Error('Expected a branch name');
+    const path = this.clonePathFor(repo);
+    // Without its own `.git`, git would search parent directories and fetch into
+    // whichever repository contains the clone directory.
+    if (!(await this.exists(join(path, '.git')))) throw new Error('No local clone of the repository');
+
+    return this.locked(repo, async () => {
+      const g = simpleGit(path, { timeout: { block: PULL_FETCH_TIMEOUT_MS } });
+      const git = (...args: string[]) => g.raw([`--git-dir=${join(path, '.git')}`, ...args]);
+      const baseRef = `refs/devdigest/pull/${n}/base`;
+      // `+`: a force-pushed PR (or a rewritten base) must still update the ref.
+      const refspecs = [
+        `+refs/heads/${baseBranch}:${baseRef}`,
+        `+refs/pull/${n}/head:refs/devdigest/pull/${n}/head`,
+      ];
+      const shallow = (await git('rev-parse', '--is-shallow-repository')).trim() === 'true';
+      let problem = '';
+      // A full clone is never given `--depth`, which would truncate it.
+      for (const depth of shallow ? PULL_FETCH_DEPTHS : [null]) {
+        await git(
+          'fetch',
+          '--no-tags',
+          '--no-recurse-submodules',
+          ...(depth ? [`--depth=${depth}`] : []),
+          'origin',
+          ...refspecs,
+        );
+        const baseSha = (await git('rev-parse', baseRef)).trim();
+        // `--quiet` commands that find nothing print nothing.
+        if (!(await git('rev-parse', '--verify', '--quiet', `${headSha}^{commit}`)).trim()) {
+          problem = 'The stored head commit is not in the fetched PR (was it force-pushed? refresh the PR)';
+          continue;
+        }
+        if (await this.hasReliableMergeBase(path, git, baseSha, headSha)) return { baseSha };
+        problem = 'No reliable merge base within the fetched history';
+      }
+      throw new Error(problem);
+    });
+  }
+
+  /**
+   * In a shallow clone git may find no merge base, or an older one than the real
+   * one, which would put base-branch changes into the diff. The answer is exact
+   * when no commit between the two tips and the merge base is a shallow boundary.
+   */
+  private async hasReliableMergeBase(
+    path: string,
+    git: (...args: string[]) => Promise<string>,
+    base: string,
+    head: string,
+  ): Promise<boolean> {
+    const mergeBase = (await git('merge-base', base, head)).trim();
+    if (!mergeBase) return false;
+    const shallowFile = join(path, '.git', 'shallow');
+    if (!(await this.exists(shallowFile))) return true;
+    const boundary = new Set((await readFile(shallowFile, 'utf8')).split('\n').filter(Boolean));
+    const outside = await git('rev-list', base, head, `^${mergeBase}`);
+    return !outside.split('\n').some((commit) => boundary.has(commit));
   }
 
   async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
@@ -92,10 +179,12 @@ export class SimpleGitClient implements GitClient {
     // Fetch a bounded depth (> the shallow CLONE_DEPTH) so the prior indexed sha
     // is usually reachable for an incremental diff; the indexer falls back to a
     // full reindex when it isn't.
-    const g = this.git(repo);
-    await g.fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
-    await g.reset(['--hard', `origin/${branch}`]);
-    return { head: (await g.revparse(['HEAD'])).trim() };
+    return this.locked(repo, async () => {
+      const g = this.git(repo);
+      await g.fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
+      await g.reset(['--hard', `origin/${branch}`]);
+      return { head: (await g.revparse(['HEAD'])).trim() };
+    });
   }
 
   async currentHead(repo: RepoRef): Promise<string> {
@@ -103,7 +192,20 @@ export class SimpleGitClient implements GitClient {
   }
 
   async diff(repo: RepoRef, base: string, head: string): Promise<UnifiedDiff> {
-    const raw = await this.git(repo).diff([`${base}...${head}`]);
+    // The flags keep user git config from changing the format the parser reads.
+    const raw = await this.git(repo).raw([
+      `--git-dir=${join(this.clonePathFor(repo), '.git')}`,
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      `${base}...${head}`,
+      '--',
+    ]);
     return parseUnifiedDiff(raw);
   }
 
