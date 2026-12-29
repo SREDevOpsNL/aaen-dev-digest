@@ -146,9 +146,15 @@ export class ReviewRunExecutor {
 
     let diff: UnifiedDiff;
     try {
-      diff = await runLog.step('Loading PR diff', () => loadDiff(this.container, this.repo, workspaceId, pull, repo), {
-        kind: 'tool',
-      });
+      diff = await runLog.step(
+        'Loading PR diff',
+        () =>
+          loadDiff(this.container, this.repo, workspaceId, pull, repo, {
+            log: (message) => runLog.info(message),
+            experiment: Boolean(experiment),
+          }),
+        { kind: 'tool' },
+      );
     } catch (err) {
       runLog.error(`Failed to load PR diff: ${(err as Error).message}`);
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);
@@ -448,7 +454,7 @@ export class ReviewRunExecutor {
     experiment: ExperimentRunContext,
   ): Promise<{ ok: boolean; reason: string | null; block: ExperimentRunTrace }> {
     const runLog = new RunLogger(this.container.runBus, [], undefined, { prId: pull.id });
-    const diff = await loadDiff(this.container, this.repo, workspaceId, pull, repo);
+    const diff = await loadDiff(this.container, this.repo, workspaceId, pull, repo, { experiment: true });
     const intent = await this.intents.forReviewBatch(workspaceId, pull, repo, diff, undefined, { derive: false });
     const llm = await this.container.llm(agent.provider as Provider);
     const { promptInput, sessionId } = await this.buildPromptInput(pull, repo, diff, agent, intent, runLog);

@@ -687,6 +687,19 @@ correction. Repo-intel remains server-scoped;
   removes only secret keys. Run it with
   `DEVDIGEST_LATENCY_BENCH=1 pnpm exec vitest run test/project-context-routes.it.test.ts -t 'within 3 s'`.
 
+- **2026-12-29** — Correction to the 2026-12-24 `loadDiff` entry ("Not fixed
+  yet"): it is fixed. `loadDiff` calls `fetchPullHead` before the local diff. In
+  a shallow clone the fetch alone is not enough: at a small depth git can find
+  no merge base, or an older one than the real one, which puts base-branch
+  changes into `base...head`. `fetchPullHead` accepts a merge base only when no
+  commit between the two tips and it is listed in `.git/shallow`, and deepens
+  otherwise. `git fetch --depth` can also shorten history fetched earlier, so
+  its first depth is not below `sync()`'s. Experiment runs now read `pr_files`
+  without trying git, so the `MockGitClient` note above no longer affects them;
+  it still applies to other runs. Evidence: `server/test/diff-loader.test.ts`;
+  forcing the merge base to be trusted fails its older-merge-base case. Not
+  observed in a running app.
+
 ## Session Notes
 
 ## Open Questions

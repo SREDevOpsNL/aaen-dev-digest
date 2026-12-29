@@ -354,7 +354,17 @@ export interface GitTreeEntry {
 
 export interface GitClient {
   clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }>;
-  fetchPullHead(repo: RepoRef, n: number): Promise<void>;
+  /**
+   * Fetch PR `n`'s head and the tip of its base branch, with enough history that
+   * `diff(repo, baseSha, headSha)` compares against the true merge base. Never
+   * moves HEAD or the working tree. Rejects when the clone, the remote, the PR
+   * ref or `headSha` (a full commit id) is not available.
+   */
+  fetchPullHead(
+    repo: RepoRef,
+    n: number,
+    target: { baseBranch: string; headSha: string },
+  ): Promise<{ baseSha: string }>;
   currentHead(repo: RepoRef): Promise<string>;
   diff(repo: RepoRef, base: string, head: string): Promise<UnifiedDiff>;
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
