@@ -49,6 +49,7 @@ export const s = {
     cursor: "pointer",
     overflowWrap: "anywhere",
   } satisfies CSSProperties,
+  skeleton: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
   link: {
     background: "none",
     border: "none",

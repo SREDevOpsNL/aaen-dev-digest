@@ -151,6 +151,19 @@ function refreshedSnapshot(err: unknown): boolean {
   return (err.details as { snapshot_refreshed?: unknown } | undefined)?.snapshot_refreshed === true;
 }
 
+/** State of the PR's latest generation, whichever component started it. */
+function useLastGeneration(prId: string | null | undefined) {
+  return useMutationState({
+    filters: { mutationKey: generateKey(prId), exact: true },
+    select: (m) => m.state,
+  }).at(-1);
+}
+
+/** A generation of this PR's brief is running. */
+export function useBriefGenerating(prId: string | null | undefined): boolean {
+  return useLastGeneration(prId)?.status === "pending";
+}
+
 /**
  * Generate or regenerate. The state is read from the mutation cache, so it
  * stays when the block is left and opened again, and is gone after a reload.
@@ -174,10 +187,7 @@ export function useGenerateBrief(prId: string) {
       if (refreshedSnapshot(err)) void reloadSnapshot(qc, id);
     },
   });
-  const last = useMutationState({
-    filters: { mutationKey: generateKey(prId), exact: true },
-    select: (m) => m.state,
-  }).at(-1);
+  const last = useLastGeneration(prId);
   return {
     generate: () => mutation.mutate(prId),
     isGenerating: mutation.isPending || last?.status === "pending",
