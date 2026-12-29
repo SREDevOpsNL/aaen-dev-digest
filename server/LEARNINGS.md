@@ -700,6 +700,15 @@ correction. Repo-intel remains server-scoped;
   forcing the merge base to be trusted fails its older-merge-base case. Not
   observed in a running app.
 
+- **2026-12-29** — `parseUnifiedDiff` dropped every deleted file from real
+  `git diff` output: `+++ /dev/null` left the file without a path, and files
+  without a path are filtered out. It stayed hidden because the `pr_files`
+  rebuild writes `+++ b/<path>` for every file, and the local diff never
+  succeeded. When a dormant code path goes live, test it against real tool
+  output for added, deleted, renamed and binary files. Evidence:
+  `server/src/adapters/git/diff-parser.ts`, `server/test/diff-loader.test.ts`
+  (PR 7 deletes `old.txt`).
+
 ## Session Notes
 
 ## Open Questions
